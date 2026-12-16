@@ -61,6 +61,7 @@ interface OwnerDashboardViewProps {
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
   initialTab?: DashboardTab;
+  tabSyncSeq?: number;
   onToggleLang: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -80,6 +81,7 @@ export function OwnerDashboardView({
   themeMode,
   onChangeTheme,
   initialTab,
+  tabSyncSeq,
   onToggleLang,
   onSignIn,
   onSignOut,
@@ -99,7 +101,7 @@ export function OwnerDashboardView({
     if (initialTab) {
       setActiveTab(initialTab);
     }
-  }, [initialTab]);
+  }, [initialTab, tabSyncSeq]);
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
@@ -115,8 +117,12 @@ export function OwnerDashboardView({
   const initializedShopRef = useRef<string | null>(null);
   const seenOrderIdsRef = useRef<Set<string>>(new Set());
   const seenCallIdsRef = useRef<Set<string>>(new Set());
+  const shopSubdataCacheRef = useRef<Map<string, { menuItems: MenuItem[]; tables: DiningTable[] }>>(
+    new Map()
+  );
 
   const activeShop = restaurants.find((r) => r.id === selectedShopId) || restaurants[0] || null;
+  const activeShopId = activeShop?.id ?? null;
 
   const loadShops = useCallback(async () => {
     if (!uid) return;
@@ -143,23 +149,32 @@ export function OwnerDashboardView({
   }, [authReady, uid, loadShops]);
 
   const loadShopSubdata = useCallback(async () => {
-    if (!uid || !activeShop) return;
+    if (!uid || !activeShopId) return;
     try {
       const [itemsData, tablesData] = await Promise.all([
-        fetchOwnerMenuItems(activeShop.id, uid),
-        fetchOwnerTables(activeShop.id, uid),
+        fetchOwnerMenuItems(activeShopId, uid),
+        fetchOwnerTables(activeShopId, uid),
       ]);
+      shopSubdataCacheRef.current.set(activeShopId, {
+        menuItems: itemsData,
+        tables: tablesData,
+      });
       setMenuItems(itemsData);
       setTables(tablesData);
     } catch (err) {
       console.error('Failed to load shop subdata:', err);
     }
-  }, [uid, activeShop]);
+  }, [uid, activeShopId]);
 
   useEffect(() => {
-    if (!authReady || !uid || !activeShop) return;
+    if (!authReady || !uid || !activeShopId) return;
+    const cached = shopSubdataCacheRef.current.get(activeShopId);
+    if (cached) {
+      setMenuItems(cached.menuItems);
+      setTables(cached.tables);
+    }
     void loadShopSubdata();
-  }, [authReady, uid, activeShop, loadShopSubdata]);
+  }, [authReady, uid, activeShopId, loadShopSubdata]);
 
   // Unlock Web Audio cleanly on first user interaction
   useEffect(() => {
@@ -172,9 +187,9 @@ export function OwnerDashboardView({
     };
   }, []);
 
-  // Real-time orders & table service calls listener strictly gated on authReady && uid && activeShop
+  // Real-time orders & table service calls listener strictly gated on authReady && uid && activeShopId
   useEffect(() => {
-    if (!authReady || !uid || !activeShop) {
+    if (!authReady || !uid || !activeShopId) {
       setOrders([]);
       setFreshOrderAlert(null);
       initializedShopRef.current = null;
@@ -182,7 +197,7 @@ export function OwnerDashboardView({
       seenCallIdsRef.current.clear();
       return;
     }
-    const shopId = activeShop.id;
+    const shopId = activeShopId;
     const unsubscribe = subscribeToOwnerOrders(shopId, (liveOrders) => {
       setOrders(liveOrders);
 
@@ -227,7 +242,7 @@ export function OwnerDashboardView({
       }
     });
     return unsubscribe;
-  }, [authReady, uid, activeShop]);
+  }, [authReady, uid, activeShopId]);
 
   const foodOrders = useMemo(
     () => orders.filter((o) => !isServiceCallOrder(o)),

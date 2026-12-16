@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Check,
-  Clock,
   Download,
   Minus,
   Pencil,
   Plus,
   QrCode,
+  Search,
   Trash2,
-  Users,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -113,6 +112,9 @@ export function OwnerTablesQrPanel({
   const [editError, setEditError] = useState<string | null>(null);
   const [editSavedNotice, setEditSavedNotice] = useState(false);
 
+  const [tableSearch, setTableSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'occupied' | 'free'>('all');
+  const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hiddenSvgWrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -168,19 +170,42 @@ export function OwnerTablesQrPanel({
     return map;
   }, [orders]);
 
-  // Group tables subtly by zone only when more than 1 zone exists
-  const zoneSections = useMemo(() => {
-    const map = new Map<string, DiningTable[]>();
+  const uniqueZones = useMemo(() => {
+    const set = new Set<string>();
     for (const tbl of tables) {
-      const z = (tbl.zone || '').trim() || (lang === 'my' ? 'ပင်မခန်းမ' : 'Main Floor');
-      const list = map.get(z);
-      if (list) list.push(tbl);
-      else map.set(z, [tbl]);
+      const z = (tbl.zone || '').trim();
+      if (z) set.add(z);
     }
-    return Array.from(map.entries()).map(([zoneName, list]) => ({ zoneName, tables: list }));
-  }, [tables, lang]);
+    return Array.from(set);
+  }, [tables]);
 
-  const showZoneHeaders = zoneSections.length > 1;
+  const statusCounts = useMemo(() => {
+    let occupied = 0;
+    for (const tbl of tables) {
+      if (tableActivity.has(tbl.code.toUpperCase())) occupied += 1;
+    }
+    return {
+      all: tables.length,
+      occupied,
+      free: Math.max(0, tables.length - occupied),
+    };
+  }, [tables, tableActivity]);
+
+  const filteredTables = useMemo(() => {
+    const q = tableSearch.trim().toLowerCase();
+    return tables.filter((tbl) => {
+      const isOccupied = tableActivity.has(tbl.code.toUpperCase());
+      if (statusFilter === 'occupied' && !isOccupied) return false;
+      if (statusFilter === 'free' && isOccupied) return false;
+      if (zoneFilter !== 'ALL' && (tbl.zone || '').trim() !== zoneFilter) return false;
+      if (!q) return true;
+      return (
+        tbl.code.toLowerCase().includes(q) ||
+        tbl.label.toLowerCase().includes(q) ||
+        (tbl.zone || '').toLowerCase().includes(q)
+      );
+    });
+  }, [tables, tableActivity, statusFilter, zoneFilter, tableSearch]);
 
   // Render crisp high-resolution QR Card PNG whenever qrTable opens
   useEffect(() => {
@@ -464,18 +489,28 @@ export function OwnerTablesQrPanel({
   function renderTableTile(table: DiningTable) {
     const active = tableActivity.get(table.code.toUpperCase());
     const isOccupied = Boolean(active);
+    const hasPending = Boolean(active?.hasPending);
     const elapsed = active ? formatTableElapsed(active.oldestMs, nowMs, lang) : null;
+    const zoneName = (table.zone || '').trim();
+
+    const cardSurfaceClass = isOccupied
+      ? hasPending
+        ? 'bg-amber-50/60 dark:bg-amber-950/25 border-amber-300/90 dark:border-amber-700/80 hover:border-amber-400 dark:hover:border-amber-600'
+        : 'bg-emerald-50/45 dark:bg-emerald-950/20 border-emerald-300/80 dark:border-emerald-800/70 hover:border-emerald-400/90 dark:hover:border-emerald-700'
+      : 'bg-white dark:bg-zinc-900 border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700';
+
+    const footerClass = isOccupied
+      ? hasPending
+        ? 'border-t border-amber-200/70 dark:border-amber-800/60 bg-amber-100/50 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 text-amber-950 dark:text-amber-200'
+        : 'border-t border-emerald-200/70 dark:border-emerald-800/60 bg-emerald-100/45 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200'
+      : 'border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200';
 
     return (
       <div
         key={table.id}
-        className={`rounded-[22px] flex flex-col justify-between overflow-hidden transition-all duration-150 ${
-          isOccupied
-            ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-[0_8px_24px_rgba(9,9,11,0.18)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)]'
-            : 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 border border-zinc-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none hover:border-zinc-300 dark:hover:border-zinc-700'
-        }`}
+        className={`rounded-2xl border flex flex-col justify-between overflow-hidden transition-colors duration-150 ${cardSurfaceClass}`}
       >
-        {/* Tap Table Tile Body -> Opens QR & Edit/Delete CRUD Dialog */}
+        {/* Tap Card Body -> Opens QR & Edit/Delete Sheet */}
         <button
           type="button"
           onClick={() => openTableDialog(table)}
@@ -484,121 +519,235 @@ export function OwnerTablesQrPanel({
               ? `${table.code} QR နှင့် စားပွဲပြင်ဆင်ရန်`
               : `Manage ${table.code} and QR code`
           }
-          className="group w-full flex-1 p-4 pb-3 flex flex-col justify-between gap-4 text-left cursor-pointer active:opacity-80 transition-opacity"
+          className="group w-full flex-1 p-4 flex flex-col justify-between gap-3.5 text-left cursor-pointer active:opacity-80 transition-opacity"
         >
-          {/* Top Row: Bold Architectural Table Code + Live Elapsed / Seat Count */}
-          <div className="flex items-start justify-between gap-2 w-full">
-            <span
-              className={`font-mono text-[22px] sm:text-2xl font-extrabold tracking-tight leading-none tabular-nums ${
-                isOccupied ? 'text-white dark:text-zinc-950' : 'text-zinc-950 dark:text-zinc-50'
-              }`}
-            >
+          {/* Top Row: Table Code + Subtle QR/Manage Affordance */}
+          <div className="flex items-center justify-between gap-2 w-full">
+            <span className="font-mono text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 tabular-nums leading-none">
               {table.code}
             </span>
 
-            {isOccupied ? (
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-white/75 dark:text-zinc-950/75 tabular-nums pt-0.5 shrink-0">
-                <span
-                  className={`w-2 h-2 rounded-full shrink-0 ${
-                    active?.hasPending
-                      ? 'bg-amber-400 dark:bg-amber-500'
-                      : 'bg-emerald-400 dark:bg-emerald-600'
-                  }`}
-                />
-                {elapsed && <span>{elapsed}</span>}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums pt-0.5 shrink-0">
-                <Users className="w-3 h-3 shrink-0" />
-                <span>{table.seats}</span>
-              </span>
-            )}
+            <span
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                isOccupied
+                  ? hasPending
+                    ? 'bg-amber-200/55 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200'
+                    : 'bg-emerald-200/50 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-100'
+              }`}
+            >
+              <QrCode className="w-4 h-4" />
+            </span>
           </div>
 
-          {/* Middle Info: Running Bill (Occupied) OR Calm Label (Free) */}
-          <div className="w-full min-w-0">
-            {active ? (
-              <div>
-                <p className="font-mono text-[17px] sm:text-lg font-bold tracking-tight text-white dark:text-zinc-950 tabular-nums leading-tight truncate">
-                  {formatCurrency(active.total, restaurant.currency)}
-                </p>
-                <p className="text-[11px] font-medium text-white/55 dark:text-zinc-950/60 truncate mt-1">
-                  {table.label} ·{' '}
-                  {lang === 'my' ? `${active.count} ခု` : `${active.count} orders`}
-                </p>
-              </div>
-            ) : (
-              <div>
-                <p className="text-[13px] font-semibold text-zinc-800 dark:text-zinc-200 truncate leading-snug">
-                  {table.label}
-                </p>
-                <p className="text-[11px] text-zinc-400 dark:text-zinc-500 truncate mt-0.5">
-                  {lang === 'my' ? 'အားလပ်နေသည်' : 'Available'}
-                </p>
-              </div>
-            )}
-          </div>
+          {/* Middle Info: Running Total + Status (Occupied) OR Label + Zone/Seats (Free) */}
+          {active ? (
+            <div className="w-full min-w-0 space-y-1">
+              <p className="font-mono text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50 tabular-nums leading-tight truncate">
+                {formatCurrency(active.total, restaurant.currency)}
+              </p>
+              <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                {table.label}
+              </p>
+              <p className="text-[11px] font-medium truncate flex items-center gap-1.5">
+                <span
+                  className={
+                    hasPending
+                      ? 'font-semibold text-amber-700 dark:text-amber-300'
+                      : 'font-semibold text-emerald-700 dark:text-emerald-300'
+                  }
+                >
+                  {hasPending
+                    ? lang === 'my'
+                      ? 'စောင့်ဆိုင်း'
+                      : 'Pending'
+                    : lang === 'my'
+                      ? 'အသုံးပြုနေ'
+                      : 'Occupied'}
+                </span>
+                <span className="text-zinc-400 dark:text-zinc-500" aria-hidden="true">
+                  ·
+                </span>
+                <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {lang === 'my' ? `${active.count} ခု` : `${active.count} order${active.count > 1 ? 's' : ''}`}
+                  {elapsed ? ` · ${elapsed}` : ''}
+                </span>
+              </p>
+            </div>
+          ) : (
+            <div className="w-full min-w-0 space-y-1">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                {table.label}
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                {zoneName ? `${zoneName} · ` : ''}
+                <span className="font-mono tabular-nums">{table.seats}</span>{' '}
+                {lang === 'my' ? 'ခုံ' : 'seats'}
+              </p>
+            </div>
+          )}
         </button>
 
-        {/* Bottom Action: ONLY Take Order / Add Order Enters Order Page */}
-        <div className="px-3 pb-3 pt-0.5">
-          <button
-            type="button"
-            onClick={() => onTakeTableOrder(table.code)}
-            className={`w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl transition-all active:scale-[0.97] whitespace-nowrap cursor-pointer ${
-              isOccupied
-                ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-950 dark:hover:bg-zinc-100 hover:text-white dark:hover:text-zinc-950'
-            }`}
-          >
-            {isOccupied ? (
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span>
-              {isOccupied
-                ? lang === 'my'
-                  ? 'ထပ်မှာမည်'
-                  : 'Add Order'
-                : lang === 'my'
-                  ? 'အော်ဒါမှာမည်'
-                  : 'Take Order'}
-            </span>
-          </button>
-        </div>
+        {/* Clean Hairline Footer Action Strip */}
+        <button
+          type="button"
+          onClick={() => onTakeTableOrder(table.code)}
+          className={`w-full min-h-[42px] px-4 flex items-center justify-between gap-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${footerClass}`}
+        >
+          <span>
+            {isOccupied
+              ? lang === 'my'
+                ? 'ထပ်မှာမည်'
+                : 'Add Order'
+              : lang === 'my'
+                ? 'အော်ဒါမှာမည်'
+                : 'Take Order'}
+          </span>
+          {isOccupied ? (
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
+          )}
+        </button>
       </div>
     );
   }
 
+  const hasActiveFilters =
+    Boolean(tableSearch.trim()) || statusFilter !== 'all' || zoneFilter !== 'ALL';
+
+  function clearAllFilters() {
+    setTableSearch('');
+    setStatusFilter('all');
+    setZoneFilter('ALL');
+  }
+
   return (
     <div className="space-y-4">
-      {/* Ultra-Clean Top Action Row */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-zinc-950 dark:bg-zinc-100" />
-            <span>{lang === 'my' ? 'အသုံးပြုနေ' : 'Occupied'}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700" />
-            <span>{lang === 'my' ? 'အားလပ်' : 'Free'}</span>
-          </span>
+      {/* Unified Search + Add Bar */}
+      <div className="flex items-center gap-2.5">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={tableSearch}
+            onChange={(e) => setTableSearch(e.target.value)}
+            placeholder={
+              lang === 'my'
+                ? 'စားပွဲနံပါတ် သို့မဟုတ် ဇုန် ရှာရန်...'
+                : 'Search table, label, or zone...'
+            }
+            aria-label={lang === 'my' ? 'စားပွဲ ရှာရန်' : 'Search tables'}
+            className="w-full min-h-[44px] pl-10 pr-9 py-2 text-base sm:text-sm bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200/90 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+          />
+          {tableSearch && (
+            <button
+              type="button"
+              aria-label={lang === 'my' ? 'ရှာဖွေမှု ရှင်းရန်' : 'Clear search'}
+              onClick={() => setTableSearch('')}
+              className="w-7 h-7 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         <button
           type="button"
           onClick={openAddSheet}
-          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer shrink-0"
+          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4 shrink-0" />
           <span>{t.addTableBtn}</span>
         </button>
       </div>
 
-      {/* Spatial POS Floor Grid */}
+      {/* Interactive Filter Toolbar: Occupancy Status + Zone Tabs */}
+      {tables.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="inline-flex items-center p-1 bg-zinc-200/70 dark:bg-zinc-800/80 rounded-xl self-start">
+            {(
+              [
+                {
+                  id: 'all' as const,
+                  label: lang === 'my' ? 'အားလုံး' : 'All',
+                  count: statusCounts.all,
+                },
+                {
+                  id: 'occupied' as const,
+                  label: lang === 'my' ? 'အသုံးပြုနေ' : 'Occupied',
+                  count: statusCounts.occupied,
+                },
+                {
+                  id: 'free' as const,
+                  label: lang === 'my' ? 'အားလပ်' : 'Free',
+                  count: statusCounts.free,
+                },
+              ] as const
+            ).map((opt) => {
+              const active = statusFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.id)}
+                  className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      active ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-400 dark:text-zinc-500'
+                    }`}
+                  >
+                    {opt.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {uniqueZones.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button
+                type="button"
+                onClick={() => setZoneFilter('ALL')}
+                className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  zoneFilter === 'ALL'
+                    ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                    : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                }`}
+              >
+                {lang === 'my' ? 'ဇုန်အားလုံး' : 'All Zones'}
+              </button>
+              {uniqueZones.map((zName) => {
+                const active = zoneFilter === zName;
+                return (
+                  <button
+                    key={zName}
+                    type="button"
+                    onClick={() => setZoneFilter(zName)}
+                    className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
+                        : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                    }`}
+                  >
+                    {zName}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Unified Spatial Floor Grid */}
       {tables.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 sm:p-12 text-center shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 sm:p-12 text-center">
           <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-3">
             <UtensilsCrossed className="w-5 h-5" />
           </div>
@@ -626,27 +775,29 @@ export function OwnerTablesQrPanel({
             </button>
           </div>
         </div>
-      ) : showZoneHeaders ? (
-        <div className="space-y-5">
-          {zoneSections.map((section) => (
-            <section key={section.zoneName} className="space-y-2">
-              <div className="flex items-baseline justify-between px-1">
-                <h2 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide leading-[1.5]">
-                  {section.zoneName}
-                </h2>
-                <span className="font-mono text-xs font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
-                  {section.tables.length}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-3.5">
-                {section.tables.map((table) => renderTableTile(table))}
-              </div>
-            </section>
-          ))}
+      ) : filteredTables.length === 0 ? (
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center">
+          <div className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-2.5">
+            <Search className="w-4 h-4" />
+          </div>
+          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
+            {lang === 'my'
+              ? 'ကိုက်ညီသော စားပွဲ မတွေ့ပါ။'
+              : 'No tables match the current filter.'}
+          </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="min-h-[38px] px-4 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 rounded-xl cursor-pointer transition-colors"
+            >
+              {lang === 'my' ? 'စစ်ထုတ်မှု အားလုံးရှင်းမည်' : 'Clear filters'}
+            </button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-3.5">
-          {tables.map((table) => renderTableTile(table))}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+          {filteredTables.map((table) => renderTableTile(table))}
         </div>
       )}
 

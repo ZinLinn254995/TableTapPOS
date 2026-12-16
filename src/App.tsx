@@ -10,7 +10,7 @@ import { OwnerDashboardView, type DashboardTab } from './components/OwnerDashboa
 import { OfflineIndicator } from './components/OfflineIndicator';
 
 type AppRoute =
-  | { view: 'owner'; tab?: DashboardTab }
+  | { view: 'owner'; tab?: DashboardTab; tabSeq?: number }
   | { view: 'menu'; shopId: string; tableCode?: string; fromOwnerApp: boolean; returnTab?: DashboardTab };
 
 function parseInitialRoute(historyState?: unknown): AppRoute {
@@ -70,7 +70,7 @@ function TableTapApp() {
     } else {
       window.history.pushState({ tab: nextRoute.tab }, '', url.toString());
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   useEffect(() => {
@@ -152,9 +152,42 @@ function TableTapApp() {
     navigate({ view: 'owner' });
   }
 
+  const keepOwnerMounted = route.view === 'owner' || route.fromOwnerApp;
+
   return (
     <>
-      {route.view === 'menu' ? (
+      {keepOwnerMounted && (
+        <div
+          className={route.view === 'menu' ? 'hidden' : undefined}
+          aria-hidden={route.view === 'menu' || undefined}
+        >
+          <OwnerDashboardView
+            user={user}
+            authReady={authReady}
+            signingIn={signingIn}
+            authError={authError}
+            lang={lang}
+            themeMode={themeMode}
+            onChangeTheme={setThemeMode}
+            initialTab={route.view === 'owner' ? route.tab : undefined}
+            tabSyncSeq={route.view === 'owner' ? route.tabSeq : undefined}
+            onToggleLang={toggleLang}
+            onSignIn={handleOwnerSignIn}
+            onSignOut={handleOwnerSignOut}
+            onPreviewCustomerMenu={(shopId, tableCode, returnTab) =>
+              navigate({
+                view: 'menu',
+                shopId,
+                tableCode,
+                fromOwnerApp: true,
+                returnTab,
+              })
+            }
+          />
+        </div>
+      )}
+
+      {route.view === 'menu' && (
         <CustomerMenuView
           restaurantId={route.shopId}
           initialTableCode={route.tableCode}
@@ -170,31 +203,9 @@ function TableTapApp() {
                   navigate({
                     view: 'owner',
                     tab: targetTab || route.returnTab || 'tables',
+                    tabSeq: Date.now(),
                   })
               : undefined
-          }
-        />
-      ) : (
-        <OwnerDashboardView
-          user={user}
-          authReady={authReady}
-          signingIn={signingIn}
-          authError={authError}
-          lang={lang}
-          themeMode={themeMode}
-          onChangeTheme={setThemeMode}
-          initialTab={route.tab}
-          onToggleLang={toggleLang}
-          onSignIn={handleOwnerSignIn}
-          onSignOut={handleOwnerSignOut}
-          onPreviewCustomerMenu={(shopId, tableCode, returnTab) =>
-            navigate({
-              view: 'menu',
-              shopId,
-              tableCode,
-              fromOwnerApp: true,
-              returnTab,
-            })
           }
         />
       )}

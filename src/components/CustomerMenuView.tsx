@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
@@ -45,6 +45,7 @@ import {
   deleteCustomerHistoryOrder,
   fetchPublicMenuItems,
   fetchPublicTables,
+  getCachedShopBundle,
   getRestaurantById,
   isServiceCallOrder,
   orderToServiceRequest,
@@ -144,19 +145,35 @@ export function CustomerMenuView({
   onReturnToDashboard,
 }: CustomerMenuViewProps) {
   const t = copy[lang];
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const canGoBackToOwner = Boolean(fromOwnerApp && onReturnToDashboard);
 
-  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [tables, setTables] = useState<DiningTable[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialBundle = useMemo(() => getCachedShopBundle(restaurantId), [restaurantId]);
+  const hasInitialBundle = Boolean(
+    initialBundle.restaurant &&
+      (!initialBundle.restaurant.isActive ||
+        (initialBundle.menuItems !== null && initialBundle.tables !== null))
+  );
+
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(initialBundle.restaurant);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(initialBundle.menuItems ?? []);
+  const [tables, setTables] = useState<DiningTable[]>(initialBundle.tables ?? []);
+  const [loading, setLoading] = useState(!hasInitialBundle);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pausedByRules, setPausedByRules] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
-  const [selectedTable, setSelectedTable] = useState<string>(
-    initialTableCode ? sanitizeCode(initialTableCode, 'T-01') : ''
-  );
+  const [selectedTable, setSelectedTable] = useState<string>(() => {
+    if (initialTableCode) return sanitizeCode(initialTableCode, 'T-01');
+    if (initialBundle.tables && initialBundle.tables.length > 0) {
+      return initialBundle.tables[0].code;
+    }
+    if (initialBundle.restaurant && !initialBundle.restaurant.isActive) {
+      return 'COUNTER';
+    }
+    return '';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
 
@@ -215,7 +232,31 @@ export function CustomerMenuView({
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      setLoading(true);
+      const cached = getCachedShopBundle(restaurantId);
+      const hasCompleteCache = Boolean(
+        cached.restaurant &&
+          (!cached.restaurant.isActive || (cached.menuItems !== null && cached.tables !== null))
+      );
+
+      if (hasCompleteCache) {
+        setRestaurant(cached.restaurant);
+        setMenuItems(cached.menuItems ?? []);
+        setTables(cached.tables ?? []);
+        if (!initialTableCode) {
+          if (cached.tables && cached.tables.length > 0) {
+            setSelectedTable((prev) => prev || cached.tables![0].code);
+          } else if (cached.restaurant && !cached.restaurant.isActive) {
+            setSelectedTable((prev) => prev || 'COUNTER');
+          }
+        }
+        setLoading(false);
+        if (refreshNonce === 0 && cached.isFresh) {
+          return;
+        }
+      } else {
+        setLoading(true);
+      }
+
       setErrorMsg(null);
       setPausedByRules(false);
       try {
@@ -246,18 +287,18 @@ export function CustomerMenuView({
         setTables(shopTables);
 
         if (!initialTableCode && shopTables.length > 0) {
-          setSelectedTable(shopTables[0].code);
+          setSelectedTable((prev) => prev || shopTables[0].code);
         } else if (!initialTableCode) {
-          setSelectedTable('COUNTER');
+          setSelectedTable((prev) => prev || 'COUNTER');
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !hasCompleteCache) {
           const raw = err instanceof Error ? err.message : '';
           if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
             setPausedByRules(true);
           } else {
             setErrorMsg(
-              lang === 'my'
+              langRef.current === 'my'
                 ? 'ဆိုင်အချက်အလက်များ ဖတ်ယူ၍မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။'
                 : 'Unable to load menu right now. Please check your connection and try again.'
             );
@@ -271,7 +312,7 @@ export function CustomerMenuView({
     return () => {
       cancelled = true;
     };
-  }, [restaurantId, initialTableCode, refreshNonce, lang]);
+  }, [restaurantId, initialTableCode, refreshNonce]);
 
   // Live restaurant open/paused status sync
   useEffect(() => {
@@ -312,8 +353,10 @@ export function CustomerMenuView({
     return unsub;
   }, [restaurantId, initialTableCode]);
 
+  const isShopActive = Boolean(restaurant?.isActive);
+
   useEffect(() => {
-    if (!restaurant || !restaurant.isActive) {
+    if (!isShopActive) {
       setAllCustomerHistory([]);
       return;
     }
@@ -327,7 +370,7 @@ export function CustomerMenuView({
       }
     );
     return unsub;
-  }, [restaurantId, restaurant]);
+  }, [restaurantId, isShopActive]);
 
   const activeTableCode = (selectedTable || 'COUNTER').toUpperCase();
 

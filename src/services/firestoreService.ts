@@ -111,6 +111,57 @@ export function ensureOwnerProfile(user: User): Promise<void> {
   return task;
 }
 
+// --- 1b. In-Memory Session Cache (Zero-Spinner Page Transitions) ---
+
+interface CacheEntry<T> {
+  data: T;
+  fetchedAt: number;
+}
+
+const SHOP_CACHE_FRESH_MS = 60_000;
+const restaurantCache = new Map<string, CacheEntry<Restaurant>>();
+const menuItemsCache = new Map<string, CacheEntry<MenuItem[]>>();
+const ownerTablesCache = new Map<string, CacheEntry<DiningTable[]>>();
+const publicTablesCache = new Map<string, CacheEntry<DiningTable[]>>();
+
+export function getCachedShopBundle(restaurantId: string): {
+  restaurant: Restaurant | null;
+  menuItems: MenuItem[] | null;
+  tables: DiningTable[] | null;
+  isFresh: boolean;
+} {
+  const now = Date.now();
+  const rEntry = restaurantCache.get(restaurantId);
+  const mEntry = menuItemsCache.get(restaurantId);
+  const pubTEntry = publicTablesCache.get(restaurantId);
+  const ownTEntry = ownerTablesCache.get(restaurantId);
+
+  const tables = pubTEntry
+    ? pubTEntry.data
+    : ownTEntry
+      ? ownTEntry.data.filter((t) => t.isActive)
+      : null;
+
+  const tablesFetchedAt = pubTEntry?.fetchedAt ?? ownTEntry?.fetchedAt ?? 0;
+
+  const isFresh = Boolean(
+    rEntry &&
+      now - rEntry.fetchedAt < SHOP_CACHE_FRESH_MS &&
+      (!rEntry.data.isActive ||
+        (mEntry &&
+          now - mEntry.fetchedAt < SHOP_CACHE_FRESH_MS &&
+          tables !== null &&
+          now - tablesFetchedAt < SHOP_CACHE_FRESH_MS))
+  );
+
+  return {
+    restaurant: rEntry?.data ?? null,
+    menuItems: mEntry?.data ?? null,
+    tables,
+    isFresh,
+  };
+}
+
 // --- 2. Restaurants ---
 
 export async function fetchPublicRestaurants(): Promise<Restaurant[]> {
@@ -133,10 +184,15 @@ export async function fetchOwnerRestaurants(ownerId: string): Promise<Restaurant
   try {
     const q = query(collection(db, 'restaurants'), where('ownerId', '==', ownerId), limit(10));
     const snap = await getDocs(q);
-    const list: Restaurant[] = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<Restaurant, 'id'>),
-    }));
+    const now = Date.now();
+    const list: Restaurant[] = snap.docs.map((d) => {
+      const shop: Restaurant = {
+        id: d.id,
+        ...(d.data() as Omit<Restaurant, 'id'>),
+      };
+      restaurantCache.set(shop.id, { data: shop, fetchedAt: now });
+      return shop;
+    });
     return list.sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -150,11 +206,16 @@ export async function getRestaurantById(restaurantId: string): Promise<Restauran
   const path = `restaurants/${restaurantId}`;
   try {
     const snap = await getDoc(doc(db, 'restaurants', restaurantId));
-    if (!snap.exists()) return null;
-    return {
+    if (!snap.exists()) {
+      restaurantCache.delete(restaurantId);
+      return null;
+    }
+    const shop: Restaurant = {
       id: snap.id,
       ...(snap.data() as Omit<Restaurant, 'id'>),
     };
+    restaurantCache.set(shop.id, { data: shop, fetchedAt: Date.now() });
+    return shop;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
@@ -174,13 +235,16 @@ export function subscribeToRestaurant(
     ref,
     (snap) => {
       if (!snap.exists()) {
+        restaurantCache.delete(restaurantId);
         onChange(null);
         return;
       }
-      onChange({
+      const shop: Restaurant = {
         id: snap.id,
         ...(snap.data() as Omit<Restaurant, 'id'>),
-      });
+      };
+      restaurantCache.set(shop.id, { data: shop, fetchedAt: Date.now() });
+      onChange(shop);
     },
     (error) => {
       if (onError) onError(error);
@@ -222,10 +286,12 @@ export async function createRestaurant(input: CreateRestaurantInput): Promise<Re
       await seedSampleTables(restaurantId, input.ownerId);
     }
     const created = await getDoc(doc(db, 'restaurants', restaurantId));
-    return {
+    const createdShop: Restaurant = {
       id: restaurantId,
       ...(created.data() as Omit<Restaurant, 'id'>),
     };
+    restaurantCache.set(restaurantId, { data: createdShop, fetchedAt: Date.now() });
+    return createdShop;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -255,6 +321,7 @@ export async function updateRestaurantDetails(
       isActive: Boolean(updates.isActive),
       updatedAt: serverTimestamp(),
     });
+    restaurantCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -267,6 +334,7 @@ export async function toggleRestaurantActive(restaurantId: string, isActive: boo
       isActive: Boolean(isActive),
       updatedAt: serverTimestamp(),
     });
+    restaurantCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -283,9 +351,11 @@ export async function fetchPublicMenuItems(restaurantId: string): Promise<MenuIt
       limit(100)
     );
     const snap = await getDocs(q);
-    return snap.docs
+    const sorted = snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<MenuItem, 'id'>) }))
       .sort((a, b) => a.sortOrder - b.sortOrder);
+    menuItemsCache.set(restaurantId, { data: sorted, fetchedAt: Date.now() });
+    return sorted;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -300,9 +370,11 @@ export async function fetchOwnerMenuItems(restaurantId: string, ownerId: string)
       limit(100)
     );
     const snap = await getDocs(q);
-    return snap.docs
+    const sorted = snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<MenuItem, 'id'>) }))
       .sort((a, b) => a.sortOrder - b.sortOrder);
+    menuItemsCache.set(restaurantId, { data: sorted, fetchedAt: Date.now() });
+    return sorted;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -348,6 +420,7 @@ export async function createMenuItem(
 
   try {
     await setDoc(doc(db, 'restaurants', restaurantId, 'menuItems', itemId), payload);
+    menuItemsCache.delete(restaurantId);
     return {
       id: itemId,
       restaurantId,
@@ -390,6 +463,7 @@ export async function updateMenuItem(
       sortOrder: safeSort,
       updatedAt: serverTimestamp(),
     });
+    menuItemsCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -406,6 +480,7 @@ export async function toggleMenuItemAvailability(
       isAvailable: Boolean(isAvailable),
       updatedAt: serverTimestamp(),
     });
+    menuItemsCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -415,6 +490,7 @@ export async function deleteMenuItem(restaurantId: string, itemId: string): Prom
   const path = `restaurants/${restaurantId}/menuItems/${itemId}`;
   try {
     await deleteDoc(doc(db, 'restaurants', restaurantId, 'menuItems', itemId));
+    menuItemsCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -443,6 +519,7 @@ export async function seedSampleMenuItems(restaurantId: string, ownerId: string)
       });
     }
     await batch.commit();
+    menuItemsCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -459,10 +536,12 @@ export async function fetchPublicTables(restaurantId: string): Promise<DiningTab
       limit(50)
     );
     const snap = await getDocs(q);
-    return snap.docs
+    const active = snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<DiningTable, 'id'>) }))
       .filter((t) => t.isActive)
       .sort((a, b) => a.code.localeCompare(b.code));
+    publicTablesCache.set(restaurantId, { data: active, fetchedAt: Date.now() });
+    return active;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -477,9 +556,11 @@ export async function fetchOwnerTables(restaurantId: string, ownerId: string): P
       limit(50)
     );
     const snap = await getDocs(q);
-    return snap.docs
+    const all = snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<DiningTable, 'id'>) }))
       .sort((a, b) => a.code.localeCompare(b.code));
+    ownerTablesCache.set(restaurantId, { data: all, fetchedAt: Date.now() });
+    return all;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -512,6 +593,8 @@ export async function createDiningTable(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    ownerTablesCache.delete(restaurantId);
+    publicTablesCache.delete(restaurantId);
     return {
       id: tableId,
       restaurantId,
@@ -553,6 +636,8 @@ export async function updateDiningTable(
       isActive,
       updatedAt: serverTimestamp(),
     });
+    ownerTablesCache.delete(restaurantId);
+    publicTablesCache.delete(restaurantId);
     return { code, label, seats, zone, isActive };
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -563,6 +648,8 @@ export async function deleteDiningTable(restaurantId: string, tableId: string): 
   const path = `restaurants/${restaurantId}/tables/${tableId}`;
   try {
     await deleteDoc(doc(db, 'restaurants', restaurantId, 'tables', tableId));
+    ownerTablesCache.delete(restaurantId);
+    publicTablesCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -587,6 +674,8 @@ export async function seedSampleTables(restaurantId: string, ownerId: string): P
       });
     }
     await batch.commit();
+    ownerTablesCache.delete(restaurantId);
+    publicTablesCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
