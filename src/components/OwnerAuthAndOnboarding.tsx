@@ -1,18 +1,27 @@
 import { useState } from 'react';
-import { Check, LogIn, QrCode, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { LogIn, QrCode, Sparkles, UtensilsCrossed } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
   GENERATED_ASSETS,
-  IMAGE_PRESETS,
   type CurrencyCode,
+  type GalleryImage,
   type Restaurant,
   type ThemeMode,
 } from '../types';
 import { t } from '../i18n';
-import { createRestaurant } from '../services/firestoreService';
-import { FoodImage } from './FoodImage';
+import {
+  buildUnifiedGalleryImages,
+  createRestaurant,
+  getGalleryItemRef,
+  getGalleryRef,
+  getLocalHiddenPresetIds,
+  updateRestaurantDetails,
+  uploadGalleryImage,
+} from '../services/firestoreService';
+import type { CompressedImageResult } from '../utils/imageUpload';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeSelector } from './ThemeSelector';
+import { ImagePickerField, PENDING_GALLERY_REF } from './PhotoGallery';
 
 interface OwnerSignInScreenProps {
   themeMode: ThemeMode;
@@ -121,17 +130,44 @@ export function OwnerSignInScreen({
 
 interface CreateShopFormProps {
   ownerId: string;
+  activeShopId?: string;
+  activeShopIsActive?: boolean;
+  activeShopCurrency?: CurrencyCode;
+  galleryImages?: GalleryImage[];
+  loadingGallery?: boolean;
+  onGalleryUpdated?: (nextImages: GalleryImage[]) => void;
   onCreated: (restaurant: Restaurant) => void;
   onCancel?: () => void;
 }
 
-export function CreateShopForm({ ownerId, onCreated, onCancel }: CreateShopFormProps) {
+export function CreateShopForm({
+  ownerId,
+  activeShopId,
+  activeShopIsActive = true,
+  activeShopCurrency = 'MMK',
+  galleryImages,
+  loadingGallery = false,
+  onGalleryUpdated,
+  onCreated,
+  onCancel,
+}: CreateShopFormProps) {
+  const [localGallery, setLocalGallery] = useState<GalleryImage[]>(() =>
+    buildUnifiedGalleryImages([], new Set(getLocalHiddenPresetIds(ownerId)), ownerId)
+  );
+  const resolvedGallery = galleryImages ?? localGallery;
+  const handleGalleryUpdated = onGalleryUpdated ?? setLocalGallery;
+
   const [name, setName] = useState('');
   const [cuisine, setCuisine] = useState('Burmese Bistro & Cafe');
   const [city, setCity] = useState('Yangon');
   const [currency, setCurrency] = useState<CurrencyCode>('MMK');
   const [tagline, setTagline] = useState('');
-  const [coverImage, setCoverImage] = useState<string>(GENERATED_ASSETS.hero);
+  const [coverImage, setCoverImage] = useState<string>(() => {
+    const heroMatch = resolvedGallery.find((g) => g.dataUrl === GENERATED_ASSETS.hero);
+    if (heroMatch) return GENERATED_ASSETS.hero;
+    return resolvedGallery[0] ? getGalleryItemRef(resolvedGallery[0]) : GENERATED_ASSETS.hero;
+  });
+  const [pendingCoverUpload, setPendingCoverUpload] = useState<CompressedImageResult | null>(null);
   const [seedStarterData, setSeedStarterData] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +178,7 @@ export function CreateShopForm({ ownerId, onCreated, onCancel }: CreateShopFormP
     setSubmitting(true);
     setError(null);
     try {
+      const hasPendingCover = coverImage === PENDING_GALLERY_REF && pendingCoverUpload !== null;
       const created = await createRestaurant({
         ownerId,
         name,
@@ -149,9 +186,35 @@ export function CreateShopForm({ ownerId, onCreated, onCancel }: CreateShopFormP
         city,
         currency,
         tagline,
-        coverImage,
+        coverImage: hasPendingCover ? GENERATED_ASSETS.hero : coverImage,
         seedStarterData,
       });
+
+      if (hasPendingCover && pendingCoverUpload) {
+        try {
+          const uploaded = await uploadGalleryImage(
+            created.id,
+            ownerId,
+            pendingCoverUpload,
+            currency
+          );
+          const galleryRef = getGalleryRef(created.id, uploaded.id);
+          await updateRestaurantDetails(created.id, {
+            name: created.name,
+            cuisine: created.cuisine,
+            city: created.city,
+            tagline: created.tagline,
+            currency: created.currency,
+            coverImage: galleryRef,
+            isActive: created.isActive,
+          });
+          created.coverImage = galleryRef;
+          handleGalleryUpdated([uploaded, ...resolvedGallery]);
+        } catch {
+          // Shop already created with fallback cover; owner can re-upload in settings
+        }
+      }
+
       onCreated(created);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create restaurant');
@@ -248,35 +311,20 @@ export function CreateShopForm({ ownerId, onCreated, onCancel }: CreateShopFormP
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-2">
-            {t.coverImageLabel}
-          </label>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-            {IMAGE_PRESETS.map((preset) => {
-              const selected = coverImage === preset.url;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setCoverImage(preset.url)}
-                  className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                    selected
-                      ? 'border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
-                      : 'border-transparent hover:border-[#D8D4CA] dark:hover:border-white/20'
-                  }`}
-                >
-                  <FoodImage src={preset.url} alt={preset.label} />
-                  {selected && (
-                    <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center shadow-xs">
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <ImagePickerField
+          restaurantId={activeShopId}
+          restaurantIsActive={activeShopIsActive}
+          currency={activeShopCurrency}
+          ownerId={ownerId}
+          label={t.coverImageLabel}
+          value={coverImage}
+          onChange={setCoverImage}
+          galleryImages={resolvedGallery}
+          loadingGallery={loadingGallery}
+          onGalleryUpdated={handleGalleryUpdated}
+          pendingUpload={pendingCoverUpload}
+          onPendingUploadChange={setPendingCoverUpload}
+        />
 
         <label className="flex items-start gap-3 p-4 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] cursor-pointer">
           <input

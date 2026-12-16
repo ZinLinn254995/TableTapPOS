@@ -410,6 +410,65 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "GalleryImage": {
+      "title": "GalleryImage",
+      "description": "An uploaded photo stored in the restaurant owner's reusable image gallery, referenced via gallery://{imageId} in menu items and shop cover images.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner who uploaded the image.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-friendly label or file name for the gallery photo.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Compressed image MIME type.",
+          "enum": ["image/webp", "image/jpeg", "image/png"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Client-compressed data URL of the uploaded image (<= 250KB).",
+          "minLength": 20,
+          "maxLength": 250000
+        },
+        "width": {
+          "type": "number",
+          "description": "Image pixel width (1 to 2048)."
+        },
+        "height": {
+          "type": "number",
+          "description": "Image pixel height (1 to 2048)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the image was uploaded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the image metadata was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "mimeType",
+        "dataUrl",
+        "width",
+        "height",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -440,6 +499,10 @@
     "/restaurants/{restaurantId}/serviceRequests/{requestId}": {
       "schema": { "$ref": "#/entities/ServiceRequest" },
       "description": "Real-time table service requests sent by guests and acknowledged/completed by the restaurant owner."
+    },
+    "/galleryImages/{imageId}": {
+      "schema": { "$ref": "#/entities/GalleryImage" },
+      "description": "Reusable owner-uploaded dish and cover photos referenced by gallery://{imageId} across menus and shop profiles."
     }
   }
 }

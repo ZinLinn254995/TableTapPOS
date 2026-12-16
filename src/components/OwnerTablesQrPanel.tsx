@@ -17,6 +17,7 @@ import {
   formatCurrency,
   type DiningTable,
   type Order,
+  type PlanConfig,
   type Restaurant,
 } from '../types';
 import { t } from '../i18n';
@@ -36,6 +37,8 @@ interface OwnerTablesQrPanelProps {
   orders: Order[];
   onRefresh: () => Promise<void>;
   onTakeTableOrder: (tableCode: string) => void;
+  activePlan?: PlanConfig;
+  onOpenUpgrade?: (reason?: string) => void;
 }
 
 function drawRoundedRect(
@@ -76,7 +79,14 @@ export function OwnerTablesQrPanel({
   orders,
   onRefresh,
   onTakeTableOrder,
+  activePlan,
+  onOpenUpgrade,
 }: OwnerTablesQrPanelProps) {
+  const maxTables = activePlan?.maxTablesPerShop ?? -1;
+  const tableLimitReached = maxTables >= 0 && tables.length >= maxTables;
+  const allowQrDownload = activePlan?.features.allowQrPosterDownload ?? true;
+  const planName = activePlan?.name || 'Free Plan';
+
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [code, setCode] = useState(`T-0${tables.length + 1}`);
   const [label, setLabel] = useState(`Table ${tables.length + 1}`);
@@ -357,6 +367,12 @@ export function OwnerTablesQrPanel({
   }
 
   function openAddSheet() {
+    if (tableLimitReached) {
+      onOpenUpgrade?.(
+        `You reached the ${maxTables} tables limit per shop on ${planName}. Upgrade to Pro to add more tables.`
+      );
+      return;
+    }
     const nextNum = tables.length + 1;
     setCode(nextNum < 10 ? `T-0${nextNum}` : `T-${nextNum}`);
     setLabel(`Table ${nextNum}`);
@@ -389,9 +405,16 @@ export function OwnerTablesQrPanel({
 
   async function handleSeedTables() {
     if (seeding) return;
+    if (tableLimitReached) {
+      onOpenUpgrade?.(
+        `You reached the ${maxTables} tables limit per shop on ${planName}. Upgrade to Pro to add more tables.`
+      );
+      return;
+    }
     setSeeding(true);
     try {
-      await seedSampleTables(restaurant.id, ownerId);
+      const remainingSlots = maxTables >= 0 ? Math.max(0, maxTables - tables.length) : undefined;
+      await seedSampleTables(restaurant.id, ownerId, remainingSlots);
       await onRefresh();
     } finally {
       setSeeding(false);
@@ -634,14 +657,30 @@ export function OwnerTablesQrPanel({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={openAddSheet}
-          className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5 shrink-0" />
-          <span>Add</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {maxTables >= 0 && (
+            <button
+              type="button"
+              onClick={() => onOpenUpgrade?.()}
+              title={`${tables.length} / ${maxTables} tables used on ${planName}`}
+              className={`h-[42px] px-2.5 text-[11px] font-mono font-bold tabular-nums rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                tableLimitReached
+                  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                  : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+              }`}
+            >
+              {tables.length}/{maxTables}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={openAddSheet}
+            className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Add</span>
+          </button>
+        </div>
       </div>
 
       {/* Compact Zone Tabs */}
@@ -840,24 +879,38 @@ export function OwnerTablesQrPanel({
                 </div>
 
                 <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] shrink-0">
-                  <button
-                    type="button"
-                    disabled={!qrBlob || savingQr}
-                    onClick={handleSaveQrToGallery}
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
-                  >
-                    {qrSavedNotice ? (
-                      <>
-                        <Check className="w-4 h-4 shrink-0" />
-                        <span>Saved to Gallery</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-4 h-4 shrink-0" />
-                        <span>Save QR to Gallery</span>
-                      </>
-                    )}
-                  </button>
+                  {allowQrDownload ? (
+                    <button
+                      type="button"
+                      disabled={!qrBlob || savingQr}
+                      onClick={handleSaveQrToGallery}
+                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                    >
+                      {qrSavedNotice ? (
+                        <>
+                          <Check className="w-4 h-4 shrink-0" />
+                          <span>Saved to Gallery</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="w-4 h-4 shrink-0" />
+                          <span>Save QR to Gallery</span>
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenUpgrade?.(
+                          `Print-ready QR card downloads are disabled on ${planName}. Upgrade to Pro to save QR cards.`
+                        )
+                      }
+                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#F5F3EE] bg-[#141720] dark:bg-amber-400 dark:text-[#0B0D11] hover:opacity-90 rounded-xl transition-all cursor-pointer"
+                    >
+                      <span>Upgrade to Pro to Download QR Card</span>
+                    </button>
+                  )}
                 </div>
               </>
             ) : (

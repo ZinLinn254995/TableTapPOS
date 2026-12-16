@@ -37,7 +37,12 @@ export const BLUEPRINT_LIMITS = {
   ITEM_QTY_MAX: 50,
   TOTAL_AMOUNT_MAX: 50000000,
   SERVICE_NOTE_MAX: 120,
+  GALLERY_LABEL_MAX: 80,
+  GALLERY_DATA_URL_MAX: 250000,
+  GALLERY_DIMENSION_MAX: 2048,
 } as const;
+
+export const GALLERY_REF_PREFIX = 'gallery://';
 
 export interface OwnerProfile {
   uid: string;
@@ -121,6 +126,21 @@ export interface ServiceRequest {
   serviceType: ServiceType;
   note: string;
   status: ServiceRequestStatus;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface GalleryImage {
+  id: string;
+  restaurantId: string;
+  ownerId: string;
+  label: string;
+  mimeType: 'image/webp' | 'image/jpeg' | 'image/png';
+  dataUrl: string;
+  width: number;
+  height: number;
+  isSample?: boolean;
+  sampleId?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -232,3 +252,247 @@ export function formatCurrency(amount: number, currency: CurrencyCode): string {
   }
   return `$${safeAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+// --- SaaS 2-Plan System (Strictly Free Plan & Pro Plan, dynamically adjustable by Admin) ---
+
+export type PlanKey = 'free' | 'pro';
+export type UserAccountStatus = 'active' | 'suspended';
+
+export interface PlanFeatures {
+  allowCustomGalleryUpload: boolean;
+  allowLiveServiceCalls: boolean;
+  allowQrPosterDownload: boolean;
+  hidePoweredByBadge: boolean;
+}
+
+export interface PlanConfig {
+  key: PlanKey;
+  name: string;
+  tagline: string;
+  badgeText: string;
+  monthlyPriceMmk: number;
+  yearlyPriceMmk: number;
+  /** -1 means Unlimited */
+  maxShops: number;
+  /** -1 means Unlimited */
+  maxTablesPerShop: number;
+  /** -1 means Unlimited */
+  maxMenuItemsPerShop: number;
+  /** -1 means Unlimited (counts custom uploaded photos) */
+  maxGalleryPhotos: number;
+  features: PlanFeatures;
+}
+
+export interface PlatformPlansConfig {
+  free: PlanConfig;
+  pro: PlanConfig;
+  updatedAtMs: number;
+  updatedBy: string;
+}
+
+export interface UserSubscription {
+  uid: string;
+  email: string;
+  displayName: string;
+  plan: PlanKey;
+  status: UserAccountStatus;
+  expiresAtMs: number | null;
+  adminNote: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface AdminGrantRecord {
+  docId: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  grantedBy: string;
+  grantedAtMs: number;
+}
+
+export interface AdminUserSummary {
+  uid: string;
+  email: string;
+  displayName: string;
+  plan: PlanKey;
+  effectivePlan: PlanKey;
+  isExpired: boolean;
+  status: UserAccountStatus;
+  expiresAtMs: number | null;
+  adminNote: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+  hasRegisteredSub: boolean;
+  isPrimaryAdmin: boolean;
+  hasAdminAccess: boolean;
+  adminGrantedBy?: string;
+  adminGrantDocId?: string;
+  shops: Restaurant[];
+}
+
+export const PLATFORM_CONFIG_SHOP_ID = 'sys-sarpwe-platform';
+export const PLATFORM_PLAN_DOC_ID = 'plan-config-v1';
+
+export const ADMIN_EMAILS: readonly string[] = ['zla264995@gmail.com'];
+
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return ADMIN_EMAILS.some((admin) => admin.toLowerCase() === normalized);
+}
+
+export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
+  free: {
+    key: 'free',
+    name: 'Free Plan',
+    tagline: 'Starter digital QR menu for small cafes & single stalls',
+    badgeText: 'FREE',
+    monthlyPriceMmk: 0,
+    yearlyPriceMmk: 0,
+    maxShops: 1,
+    maxTablesPerShop: 4,
+    maxMenuItemsPerShop: 12,
+    maxGalleryPhotos: 5,
+    features: {
+      allowCustomGalleryUpload: true,
+      allowLiveServiceCalls: true,
+      allowQrPosterDownload: true,
+      hidePoweredByBadge: false,
+    },
+  },
+  pro: {
+    key: 'pro',
+    name: 'Pro Plan',
+    tagline: 'Unlimited dining tables, full menu catalog & multi-branch control',
+    badgeText: 'PRO',
+    monthlyPriceMmk: 15000,
+    yearlyPriceMmk: 150000,
+    maxShops: 5,
+    maxTablesPerShop: -1,
+    maxMenuItemsPerShop: -1,
+    maxGalleryPhotos: -1,
+    features: {
+      allowCustomGalleryUpload: true,
+      allowLiveServiceCalls: true,
+      allowQrPosterDownload: true,
+      hidePoweredByBadge: true,
+    },
+  },
+  updatedAtMs: 0,
+  updatedBy: 'system',
+};
+
+export function resolveEffectivePlanKey(
+  sub: Pick<UserSubscription, 'plan' | 'expiresAtMs'> | null | undefined,
+  nowMs: number = Date.now()
+): { effectivePlan: PlanKey; isExpired: boolean } {
+  if (!sub || sub.plan !== 'pro') {
+    return { effectivePlan: 'free', isExpired: false };
+  }
+  if (sub.expiresAtMs !== null && sub.expiresAtMs <= nowMs) {
+    return { effectivePlan: 'free', isExpired: true };
+  }
+  return { effectivePlan: 'pro', isExpired: false };
+}
+
+export function isWithinPlanLimit(currentCount: number, maxLimit: number): boolean {
+  if (maxLimit < 0) return true;
+  return currentCount < maxLimit;
+}
+
+// --- Multi-Admin Support & Pro Upgrade Live Chat + History Management ---
+
+export type SupportChatSenderRole = 'owner' | 'admin';
+export type SupportChatStatus = 'open' | 'pending_upgrade' | 'resolved' | 'archived';
+export type SupportChatPriority = 'normal' | 'high' | 'urgent';
+
+export const SUPPORT_CHAT_TAG_OPTIONS = [
+  'Pro Upgrade',
+  'Payment Checking',
+  'Setup Help',
+  'Technical Support',
+  'VIP',
+] as const;
+
+export type SupportChatEventType =
+  | 'status_change'
+  | 'priority_change'
+  | 'tag_toggle'
+  | 'claim_ticket'
+  | 'delete_message'
+  | 'restore_message'
+  | 'clear_history'
+  | 'pin_message'
+  | 'unpin_message';
+
+export interface SupportChatMessage {
+  id: string;
+  roomId: string;
+  customerUid: string;
+  senderUid: string;
+  senderName: string;
+  senderEmail: string;
+  senderRole: SupportChatSenderRole;
+  isPrimaryAdmin: boolean;
+  text: string;
+  createdAtMs: number;
+  replyToId?: string;
+  replyToSnippet?: string;
+  replyToSender?: string;
+}
+
+export interface SupportChatHistoryEvent {
+  id: string;
+  roomId: string;
+  customerUid: string;
+  eventType: SupportChatEventType;
+  actorUid: string;
+  actorName: string;
+  actorRole: SupportChatSenderRole;
+  createdAtMs: number;
+  status?: SupportChatStatus;
+  priority?: SupportChatPriority;
+  tag?: string;
+  assignedAdminUid?: string | null;
+  assignedAdminName?: string | null;
+  targetMessageId?: string;
+  clearedBeforeMs?: number;
+}
+
+export interface SupportChatRoomMeta {
+  status: SupportChatStatus;
+  priority: SupportChatPriority;
+  tags: string[];
+  assignedAdminUid: string | null;
+  assignedAdminName: string | null;
+  pinnedMessageId: string | null;
+  clearedBeforeMs: number;
+  deletedMessages: Record<string, { deletedByName: string; deletedAtMs: number }>;
+  eventLog: SupportChatHistoryEvent[];
+}
+
+export interface SupportChatAdminParticipant {
+  uid: string;
+  name: string;
+  email: string;
+  isPrimaryAdmin: boolean;
+}
+
+export interface SupportChatRoomSummary {
+  roomId: string;
+  customerUid: string;
+  customerName: string;
+  customerEmail: string;
+  lastMessageText: string;
+  lastSenderRole: SupportChatSenderRole | null;
+  lastSenderName: string;
+  lastMessageAtMs: number;
+  totalMessageCount: number;
+  activeMessageCount: number;
+  archivedMessageCount: number;
+  adminParticipants: SupportChatAdminParticipant[];
+  meta: SupportChatRoomMeta;
+}
+
+

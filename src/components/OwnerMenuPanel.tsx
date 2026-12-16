@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Check, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
   DEFAULT_CATEGORIES,
   formatCurrency,
   GENERATED_ASSETS,
-  IMAGE_PRESETS,
+  type GalleryImage,
   type MenuItem,
+  type PlanConfig,
   type Restaurant,
 } from '../types';
 import { t } from '../i18n';
 import {
   createMenuItem,
   deleteMenuItem,
+  getGalleryItemRef,
   seedSampleMenuItems,
   toggleMenuItemAvailability,
   updateMenuItem,
@@ -20,23 +22,37 @@ import {
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
 import { CreatableSelectField } from './CreatableSelectField';
+import { ImagePickerField, PhotoGallerySheet } from './PhotoGallery';
 
 interface OwnerMenuPanelProps {
   restaurant: Restaurant;
   ownerId: string;
   items: MenuItem[];
+  galleryImages: GalleryImage[];
+  loadingGallery?: boolean;
+  onGalleryUpdated: (nextImages: GalleryImage[]) => void;
+  onSampleHidden?: (sampleId: string) => void;
   onRefresh: () => Promise<void>;
+  activePlan?: PlanConfig;
+  onOpenUpgrade?: (reason?: string) => void;
 }
 
 export function OwnerMenuPanel({
   restaurant,
   ownerId,
   items,
+  galleryImages,
+  loadingGallery = false,
+  onGalleryUpdated,
+  onSampleHidden,
   onRefresh,
+  activePlan,
+  onOpenUpgrade,
 }: OwnerMenuPanelProps) {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
+  const [gallerySheetOpen, setGallerySheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
@@ -52,14 +68,24 @@ export function OwnerMenuPanel({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const maxDishes = activePlan?.maxMenuItemsPerShop ?? -1;
+  const dishLimitReached = maxDishes >= 0 && items.length >= maxDishes;
+  const planName = activePlan?.name || 'Free Plan';
+
   function openCreateModal() {
+    if (dishLimitReached) {
+      onOpenUpgrade?.(
+        `You reached the ${maxDishes} dishes limit per shop on ${planName}. Upgrade to Pro to add more menu items.`
+      );
+      return;
+    }
     setEditingItem(null);
     setName('');
     setNameEn('');
     setDescription('');
     setCategory(categories[0] || DEFAULT_CATEGORIES[0]);
     setPrice('4500');
-    setImageUrl(GENERATED_ASSETS.mohinga);
+    setImageUrl(galleryImages[0] ? getGalleryItemRef(galleryImages[0]) : GENERATED_ASSETS.mohinga);
     setIsAvailable(true);
     setIsPopular(false);
     setError(null);
@@ -154,9 +180,16 @@ export function OwnerMenuPanel({
 
   async function handleLoadSample() {
     if (seeding) return;
+    if (dishLimitReached) {
+      onOpenUpgrade?.(
+        `You reached the ${maxDishes} dishes limit per shop on ${planName}. Upgrade to Pro to add more menu items.`
+      );
+      return;
+    }
     setSeeding(true);
     try {
-      await seedSampleMenuItems(restaurant.id, ownerId);
+      const remainingSlots = maxDishes >= 0 ? Math.max(0, maxDishes - items.length) : undefined;
+      await seedSampleMenuItems(restaurant.id, ownerId, remainingSlots);
       await onRefresh();
     } finally {
       setSeeding(false);
@@ -181,14 +214,30 @@ export function OwnerMenuPanel({
           />
         </div>
         {items.length > 0 && (
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>Add</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {maxDishes >= 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenUpgrade?.()}
+                title={`${items.length} / ${maxDishes} dishes used on ${planName}`}
+                className={`h-[42px] px-2.5 text-[11px] font-mono font-bold tabular-nums rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                  dishLimitReached
+                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                    : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+                }`}
+              >
+                {items.length}/{maxDishes}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Add</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -503,35 +552,23 @@ export function OwnerMenuPanel({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-2">
-                Dish Photography Preset
-              </label>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {IMAGE_PRESETS.map((preset) => {
-                  const selected = imageUrl === preset.url;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setImageUrl(preset.url)}
-                      className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                        selected
-                          ? 'border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
-                          : 'border-transparent hover:border-[#D8D4CA] dark:hover:border-white/20'
-                      }`}
-                    >
-                      <FoodImage src={preset.url} alt={preset.label} />
-                      {selected && (
-                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <ImagePickerField
+              restaurantId={restaurant.id}
+              restaurantIsActive={restaurant.isActive}
+              currency={restaurant.currency}
+              ownerId={ownerId}
+              label={t.dishPhotoLabel}
+              value={imageUrl}
+              onChange={setImageUrl}
+              galleryImages={galleryImages}
+              loadingGallery={loadingGallery}
+              onGalleryUpdated={onGalleryUpdated}
+              onOpenGalleryManager={() => setGallerySheetOpen(true)}
+              allowCustomUpload={activePlan?.features.allowCustomGalleryUpload ?? true}
+              maxUploadedPhotos={activePlan?.maxGalleryPhotos ?? -1}
+              planName={planName}
+              onOpenUpgrade={onOpenUpgrade}
+            />
 
             <div className="flex items-center gap-6 pt-1">
               <label className="min-h-[40px] inline-flex items-center gap-2.5 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] cursor-pointer">
@@ -579,6 +616,25 @@ export function OwnerMenuPanel({
           </div>
         </form>
       </BottomSheet>
+
+      <PhotoGallerySheet
+        open={gallerySheetOpen}
+        onClose={() => setGallerySheetOpen(false)}
+        restaurantId={restaurant.id}
+        restaurantIsActive={restaurant.isActive}
+        currency={restaurant.currency}
+        ownerId={ownerId}
+        galleryImages={galleryImages}
+        loadingGallery={loadingGallery}
+        onGalleryUpdated={onGalleryUpdated}
+        onSampleHidden={onSampleHidden}
+        onSelectImage={modalOpen ? (url) => setImageUrl(url) : undefined}
+        selectedUrl={modalOpen ? imageUrl : undefined}
+        allowCustomUpload={activePlan?.features.allowCustomGalleryUpload ?? true}
+        maxUploadedPhotos={activePlan?.maxGalleryPhotos ?? -1}
+        planName={planName}
+        onOpenUpgrade={onOpenUpgrade}
+      />
     </div>
   );
 }

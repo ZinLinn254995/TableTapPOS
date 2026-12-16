@@ -9,6 +9,7 @@
 5. **PII Isolation**: Owner email addresses live solely in `/owners/{ownerId}` and are readable only by `request.auth.uid == ownerId`. Public `/restaurants` documents contain zero owner PII.
 6. **Terminal State & Workflow Locking**: Order statuses advance strictly through `pending -> preparing -> ready -> served -> paid` (or `pending/preparing -> cancelled`). Service requests advance strictly through `pending -> acknowledged -> completed`. Once `completed`, a service request is permanently locked against further edits.
 7. **Temporal & Volumetric Integrity**: All `createdAt` / `updatedAt` timestamps must equal `request.time`; every string and array has strict `.size()` bounds; all IDs match `^[a-zA-Z0-9_\-]+$`.
+8. **Reusable Photo Gallery Ownership**: `/galleryImages/{imageId}` allows single-document `get` by ID for rendering public menu/cover photos, while `list`, `create`, `update`, and `delete` strictly require an email-verified owner matching `ownerId == request.auth.uid`, valid `data:image/` payloads `<= 250KB`, and immutable `ownerId`/`createdAt`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Must Return `PERMISSION_DENIED`)
 
@@ -24,4 +25,5 @@
 10. **Order Total / Service Metadata Tampering on Update**: Owner attempts to alter `totalAmount` / `items` on an order or `tableCode` / `serviceType` on a service request during status transitions.
 11. **Resource Poisoning (Oversized ID / Array)**: Attacker uses a 200-char document ID or submits an order with 35 items (exceeding the 30-item cap) or a 10KB `note`.
 12. **Timestamp Forgery**: Client attempts to create or update any document with a fabricated `createdAt` or `updatedAt` timestamp instead of `request.time`.
-
+13. **Gallery List Scraping & Cross-Owner Delete**: Unauthenticated guest attempts `list` on `/galleryImages`, or `ownerB` attempts to delete `/galleryImages/img-owned-by-A`.
+14. **Gallery Payload Poisoning**: Owner attempts to upload a non-image payload (`javascript:...`) or oversized `dataUrl` (> 250KB) to `/galleryImages`.

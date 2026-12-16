@@ -1,0 +1,1743 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  CalendarClock,
+  Check,
+  Crown,
+  Infinity as InfinityIcon,
+  LogOut,
+  Mail,
+  MessageSquare,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Store,
+  UserMinus,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  DEFAULT_PLATFORM_PLANS,
+  isAdminEmail,
+  type AdminGrantRecord,
+  type AdminUserSummary,
+  type PlanConfig,
+  type PlanFeatures,
+  type PlanKey,
+  type PlatformPlansConfig,
+  type SupportChatMessage,
+  type SupportChatRoomSummary,
+  type ThemeMode,
+  type UserAccountStatus,
+} from '../types';
+import { t } from '../i18n';
+import {
+  adminUpdateUserSubscription,
+  ensurePlatformConfigShop,
+  fetchAdminDashboardData,
+  getSupportChatRoomId,
+  grantAdminAccess,
+  revokeAdminAccess,
+  savePlatformPlans,
+  subscribeToAllSupportChatRooms,
+} from '../services/firestoreService';
+import { AdminChatPage } from './AdminChatPage';
+import { BottomSheet } from './BottomSheet';
+import { ThemeSelector } from './ThemeSelector';
+
+interface AdminDashboardViewProps {
+  user: User;
+  themeMode: ThemeMode;
+  onChangeTheme: (mode: ThemeMode) => void;
+  onSwitchToOwnerView: () => void;
+  onPlansSaved?: (plans: PlatformPlansConfig) => void;
+  onSignOut: () => void;
+}
+
+type AdminTab = 'users' | 'plans';
+type UserFilter = 'all' | 'pro' | 'free' | 'admins' | 'suspended';
+
+function formatShortDate(ms: number | null): string {
+  if (!ms) return 'No expiry';
+  return new Date(ms).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function toDateInputValue(ms: number | null): string {
+  if (!ms) return '';
+  const d = new Date(ms);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function clonePlansConfig(plans: PlatformPlansConfig): PlatformPlansConfig {
+  return {
+    free: { ...plans.free, features: { ...plans.free.features } },
+    pro: { ...plans.pro, features: { ...plans.pro.features } },
+    updatedAtMs: plans.updatedAtMs,
+    updatedBy: plans.updatedBy,
+  };
+}
+
+const FEATURE_LABELS: Array<{
+  key: keyof PlanFeatures;
+  label: string;
+  desc: string;
+}> = [
+  {
+    key: 'allowCustomGalleryUpload',
+    label: 'Custom Photo Uploads',
+    desc: 'Owners can upload their own dish & cover photos to the gallery',
+  },
+  {
+    key: 'allowLiveServiceCalls',
+    label: 'Guest Service Calls ("Call Staff")',
+    desc: 'Customers can ring waiters or ask for bill from the QR menu',
+  },
+  {
+    key: 'allowQrPosterDownload',
+    label: 'Printable QR Poster Download',
+    desc: 'Owners can download print-ready high-res table QR tent cards',
+  },
+  {
+    key: 'hidePoweredByBadge',
+    label: 'Remove Platform Branding',
+    desc: 'Clean white-label customer menu footer without platform tag',
+  },
+];
+
+const QUOTA_FIELDS: Array<{
+  key: 'maxShops' | 'maxTablesPerShop' | 'maxMenuItemsPerShop' | 'maxGalleryPhotos';
+  label: string;
+  defaultIfFinite: number;
+}> = [
+  { key: 'maxShops', label: 'Max Restaurants per Owner', defaultIfFinite: 3 },
+  { key: 'maxTablesPerShop', label: 'Max Tables per Shop', defaultIfFinite: 10 },
+  { key: 'maxMenuItemsPerShop', label: 'Max Dishes per Shop', defaultIfFinite: 25 },
+  { key: 'maxGalleryPhotos', label: 'Max Custom Gallery Photos', defaultIfFinite: 15 },
+];
+
+export function AdminDashboardView({
+  user,
+  themeMode,
+  onChangeTheme,
+  onSwitchToOwnerView,
+  onPlansSaved,
+  onSignOut,
+}: AdminDashboardViewProps) {
+  const [activeTab, setActiveTab] = useState<AdminTab>('users');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [users, setUsers] = useState<AdminUserSummary[]>([]);
+  const [adminGrants, setAdminGrants] = useState<AdminGrantRecord[]>([]);
+  const [savedPlans, setSavedPlans] = useState<PlatformPlansConfig>(() =>
+    clonePlansConfig(DEFAULT_PLATFORM_PLANS)
+  );
+  const [draftPlans, setDraftPlans] = useState<PlatformPlansConfig>(() =>
+    clonePlansConfig(DEFAULT_PLATFORM_PLANS)
+  );
+  const [savingPlans, setSavingPlans] = useState(false);
+  const [plansNotice, setPlansNotice] = useState<string | null>(null);
+  const [plansError, setPlansError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState('');
+  const [userFilter, setUserFilter] = useState<UserFilter>('all');
+
+  // Dedicated Support Chat Page state (shared across ALL admins)
+  const [chatPageOpen, setChatPageOpen] = useState(false);
+  const [chatRooms, setChatRooms] = useState<SupportChatRoomSummary[]>([]);
+  const [chatMessagesByRoom, setChatMessagesByRoom] = useState<
+    Record<string, SupportChatMessage[]>
+  >({});
+  const [selectedChatCustomerUid, setSelectedChatCustomerUid] = useState<string | null>(null);
+  const [chatLastSeenByRoom, setChatLastSeenByRoom] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem(`sarpwe_admin_chat_seen_${user.uid}`);
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Admin Access manager modal state (Primary Admin only)
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [grantEmail, setGrantEmail] = useState('');
+  const [grantName, setGrantName] = useState('');
+  const [savingAdminAccess, setSavingAdminAccess] = useState(false);
+  const [revokingKey, setRevokingKey] = useState<string | null>(null);
+  const [adminAccessError, setAdminAccessError] = useState<string | null>(null);
+  const [adminAccessNotice, setAdminAccessNotice] = useState<string | null>(null);
+
+  // Manage user modal state
+  const [editingUser, setEditingUser] = useState<AdminUserSummary | null>(null);
+  const [editEmail, setEditEmail] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editPlan, setEditPlan] = useState<PlanKey>('free');
+  const [editStatus, setEditStatus] = useState<UserAccountStatus>('active');
+  const [editExpiresMs, setEditExpiresMs] = useState<number | null>(null);
+  const [editNote, setEditNote] = useState('');
+  const [savingUser, setSavingUser] = useState(false);
+  const [togglingUserAdmin, setTogglingUserAdmin] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
+
+  const isPrimaryViewer = isAdminEmail(user.email);
+
+  const loadAll = useCallback(
+    async (isManualRefresh: boolean = false) => {
+      if (isManualRefresh) setRefreshing(true);
+      else setLoading(true);
+      setLoadError(null);
+      try {
+        await ensurePlatformConfigShop(user);
+        const data = await fetchAdminDashboardData(user);
+        setUsers(data.users);
+        setAdminGrants(data.grants);
+        setSavedPlans(clonePlansConfig(data.plans));
+        setDraftPlans(clonePlansConfig(data.plans));
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : 'Could not load admin dashboard');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [user]
+  );
+
+  useEffect(() => {
+    void loadAll(false);
+  }, [loadAll]);
+
+  useEffect(() => {
+    const unsub = subscribeToAllSupportChatRooms(({ rooms, messagesByRoom }) => {
+      setChatRooms(rooms);
+      setChatMessagesByRoom(messagesByRoom);
+    });
+    return unsub;
+  }, []);
+
+  const markRoomSeen = useCallback(
+    (roomId: string, latestMs: number) => {
+      if (!latestMs) return;
+      setChatLastSeenByRoom((prev) => {
+        if ((prev[roomId] || 0) >= latestMs) return prev;
+        const next = { ...prev, [roomId]: latestMs };
+        try {
+          localStorage.setItem(`sarpwe_admin_chat_seen_${user.uid}`, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota issues
+        }
+        return next;
+      });
+    },
+    [user.uid]
+  );
+
+  useEffect(() => {
+    if (!chatPageOpen || !selectedChatCustomerUid) return;
+    const roomId = getSupportChatRoomId(selectedChatCustomerUid);
+    const msgs = chatMessagesByRoom[roomId] || [];
+    const latestMs = msgs[msgs.length - 1]?.createdAtMs || 0;
+    if (latestMs) {
+      markRoomSeen(roomId, latestMs);
+    }
+  }, [chatPageOpen, selectedChatCustomerUid, chatMessagesByRoom, markRoomSeen]);
+
+  const waitingChatCount = useMemo(() => {
+    let count = 0;
+    for (const room of chatRooms) {
+      const seenMs = chatLastSeenByRoom[room.roomId] || 0;
+      if (room.lastSenderRole === 'owner' && room.lastMessageAtMs > seenMs) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [chatRooms, chatLastSeenByRoom]);
+
+  function openChatWithCustomer(customerUid: string) {
+    setSelectedChatCustomerUid(customerUid);
+    setChatPageOpen(true);
+    const roomId = getSupportChatRoomId(customerUid);
+    const msgs = chatMessagesByRoom[roomId] || [];
+    const latestMs = msgs[msgs.length - 1]?.createdAtMs || 0;
+    if (latestMs) markRoomSeen(roomId, latestMs);
+  }
+
+  const stats = useMemo(() => {
+    const totalUsers = users.length;
+    const proUsers = users.filter((u) => u.effectivePlan === 'pro' && u.status === 'active').length;
+    const freeUsers = users.filter((u) => u.effectivePlan === 'free' && u.status === 'active').length;
+    const suspendedUsers = users.filter((u) => u.status === 'suspended').length;
+    const adminCount = Math.max(1, users.filter((u) => u.hasAdminAccess).length);
+    const totalShops = users.reduce((sum, u) => sum + u.shops.length, 0);
+    return { totalUsers, proUsers, freeUsers, suspendedUsers, adminCount, totalShops };
+  }, [users]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (userFilter === 'pro' && u.effectivePlan !== 'pro') return false;
+      if (userFilter === 'free' && u.effectivePlan !== 'free') return false;
+      if (userFilter === 'admins' && !u.hasAdminAccess) return false;
+      if (userFilter === 'suspended' && u.status !== 'suspended') return false;
+      if (!q) return true;
+      return (
+        u.displayName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.uid.toLowerCase().includes(q) ||
+        u.adminNote.toLowerCase().includes(q) ||
+        u.shops.some((s) => s.name.toLowerCase().includes(q))
+      );
+    });
+  }, [users, search, userFilter]);
+
+  const plansDirty = useMemo(() => {
+    return (
+      JSON.stringify({ free: draftPlans.free, pro: draftPlans.pro }) !==
+      JSON.stringify({ free: savedPlans.free, pro: savedPlans.pro })
+    );
+  }, [draftPlans, savedPlans]);
+
+  function openManageUser(u: AdminUserSummary) {
+    setEditingUser(u);
+    setEditEmail(u.email);
+    setEditName(u.displayName === 'Pending Google Sign-In' ? '' : u.displayName);
+    setEditPlan(u.plan);
+    setEditStatus(u.status);
+    setEditExpiresMs(u.expiresAtMs);
+    setEditNote(u.adminNote);
+    setUserError(null);
+  }
+
+  function addProDays(days: number) {
+    const base = editExpiresMs && editExpiresMs > Date.now() ? editExpiresMs : Date.now();
+    setEditPlan('pro');
+    setEditExpiresMs(base + days * 24 * 60 * 60 * 1000);
+  }
+
+  async function handleSaveUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingUser || savingUser) return;
+    setSavingUser(true);
+    setUserError(null);
+    try {
+      await adminUpdateUserSubscription(
+        {
+          uid: editingUser.uid,
+          email: editEmail,
+          displayName: editName || 'Shop Owner',
+          plan: editPlan,
+          status: editStatus,
+          expiresAtMs: editPlan === 'pro' ? editExpiresMs : null,
+          adminNote: editNote,
+          createdAtMs: editingUser.createdAtMs,
+        },
+        user
+      );
+      setEditingUser(null);
+      await loadAll(true);
+    } catch (err) {
+      setUserError(err instanceof Error ? err.message : 'Could not update user subscription');
+    } finally {
+      setSavingUser(false);
+    }
+  }
+
+  async function handleToggleEditingUserAdmin() {
+    if (!editingUser || !isPrimaryViewer || editingUser.isPrimaryAdmin || togglingUserAdmin) {
+      return;
+    }
+    setTogglingUserAdmin(true);
+    setUserError(null);
+    try {
+      const targetEmail = (editEmail || editingUser.email || '').trim().toLowerCase();
+      const targetName = (editName || editingUser.displayName || '').trim();
+      if (editingUser.hasAdminAccess) {
+        await revokeAdminAccess(user, {
+          docId: editingUser.adminGrantDocId,
+          uid: editingUser.uid,
+          email: targetEmail,
+        });
+        setEditingUser((prev) =>
+          prev
+            ? { ...prev, hasAdminAccess: false, adminGrantDocId: undefined, adminGrantedBy: undefined }
+            : null
+        );
+      } else {
+        const created = await grantAdminAccess(user, {
+          uid: editingUser.uid,
+          email: targetEmail,
+          displayName:
+            targetName && targetName !== 'Pending Google Sign-In' ? targetName : undefined,
+        });
+        setEditingUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                hasAdminAccess: true,
+                adminGrantDocId: created.docId,
+                adminGrantedBy: created.grantedBy,
+              }
+            : null
+        );
+      }
+      await loadAll(true);
+    } catch (err) {
+      setUserError(err instanceof Error ? err.message : 'Could not update Admin Access');
+    } finally {
+      setTogglingUserAdmin(false);
+    }
+  }
+
+  async function handleGrantAdminByForm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isPrimaryViewer || savingAdminAccess) return;
+    const normalized = grantEmail.trim().toLowerCase();
+    if (!normalized || !normalized.includes('@')) {
+      setAdminAccessError('Please enter a valid Gmail address.');
+      return;
+    }
+
+    setSavingAdminAccess(true);
+    setAdminAccessError(null);
+    setAdminAccessNotice(null);
+    try {
+      const matchedUser = users.find((u) => u.email.trim().toLowerCase() === normalized);
+      await grantAdminAccess(user, {
+        uid: matchedUser?.uid,
+        email: normalized,
+        displayName:
+          grantName.trim() ||
+          (matchedUser && matchedUser.displayName !== 'Pending Google Sign-In'
+            ? matchedUser.displayName
+            : undefined),
+      });
+      setGrantEmail('');
+      setGrantName('');
+      setAdminAccessNotice(`Admin Access granted to ${normalized}.`);
+      await loadAll(true);
+    } catch (err) {
+      setAdminAccessError(err instanceof Error ? err.message : 'Could not grant Admin Access');
+    } finally {
+      setSavingAdminAccess(false);
+    }
+  }
+
+  async function handleRevokeGrant(grant: AdminGrantRecord) {
+    if (!isPrimaryViewer || revokingKey) return;
+    setRevokingKey(grant.docId);
+    setAdminAccessError(null);
+    setAdminAccessNotice(null);
+    try {
+      await revokeAdminAccess(user, {
+        docId: grant.docId,
+        uid: grant.uid,
+        email: grant.email,
+      });
+      setAdminAccessNotice(`Admin Access revoked for ${grant.email || grant.displayName}.`);
+      await loadAll(true);
+    } catch (err) {
+      setAdminAccessError(err instanceof Error ? err.message : 'Could not revoke Admin Access');
+    } finally {
+      setRevokingKey(null);
+    }
+  }
+
+  function updatePlanField<K extends keyof PlanConfig>(
+    planKey: PlanKey,
+    field: K,
+    value: PlanConfig[K]
+  ) {
+    setDraftPlans((prev) => ({
+      ...prev,
+      [planKey]: {
+        ...prev[planKey],
+        [field]: value,
+      },
+    }));
+    setPlansNotice(null);
+  }
+
+  function updatePlanFeature(planKey: PlanKey, featureKey: keyof PlanFeatures, enabled: boolean) {
+    setDraftPlans((prev) => ({
+      ...prev,
+      [planKey]: {
+        ...prev[planKey],
+        features: {
+          ...prev[planKey].features,
+          [featureKey]: enabled,
+        },
+      },
+    }));
+    setPlansNotice(null);
+  }
+
+  async function handleSavePlans() {
+    if (savingPlans) return;
+    setSavingPlans(true);
+    setPlansError(null);
+    setPlansNotice(null);
+    try {
+      const saved = await savePlatformPlans(draftPlans, user);
+      setSavedPlans(clonePlansConfig(saved));
+      setDraftPlans(clonePlansConfig(saved));
+      onPlansSaved?.(saved);
+      setPlansNotice('Free Plan and Pro Plan settings updated live.');
+      window.setTimeout(() => setPlansNotice(null), 3500);
+    } catch (err) {
+      setPlansError(err instanceof Error ? err.message : 'Could not save plan settings');
+    } finally {
+      setSavingPlans(false);
+    }
+  }
+
+  function handleResetDefaultPlans() {
+    setDraftPlans(clonePlansConfig(DEFAULT_PLATFORM_PLANS));
+    setPlansNotice(null);
+  }
+
+  const inputClass =
+    'w-full min-h-[44px] px-3 py-1.5 text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors';
+
+  function renderPlanEditorCard(planKey: PlanKey) {
+    const plan = draftPlans[planKey];
+    const isPro = planKey === 'pro';
+
+    return (
+      <section
+        key={planKey}
+        className={`bg-white dark:bg-[#13161D] border rounded-2xl overflow-hidden flex flex-col ${
+          isPro
+            ? 'border-amber-500/45 dark:border-amber-400/35 shadow-[0_6px_24px_rgba(245,158,11,0.08)] dark:shadow-none'
+            : 'border-[#E5E3DC] dark:border-white/[0.08]'
+        }`}
+      >
+        <div
+          className={`px-4 py-3.5 border-b flex items-center justify-between gap-3 ${
+            isPro
+              ? 'bg-[#141720] dark:bg-[#1B1F29] border-white/[0.08] text-[#F5F3EE]'
+              : 'bg-[#F5F4F0] dark:bg-[#1B1F29]/60 border-[#EFECE6] dark:border-white/[0.06] text-[#141720] dark:text-[#F5F3EE]'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                isPro
+                  ? 'bg-amber-500 text-[#0B0D11]'
+                  : 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08]'
+              }`}
+            >
+              {isPro ? <Crown className="w-4 h-4" /> : <Store className="w-4 h-4" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold tracking-tight truncate">
+                {plan.name || (isPro ? 'Pro Plan' : 'Free Plan')}
+              </p>
+              <p
+                className={`text-[11px] truncate ${
+                  isPro ? 'text-[#C8CCD6]' : 'text-[#646873] dark:text-[#9499A6]'
+                }`}
+              >
+                {isPro ? 'Paid tier settings' : 'Default starter tier settings'}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold tracking-wider uppercase shrink-0 ${
+              isPro
+                ? 'bg-amber-500 text-[#0B0D11]'
+                : 'bg-[#ECEAE3] dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6]'
+            }`}
+          >
+            {plan.badgeText || (isPro ? 'PRO' : 'FREE')}
+          </span>
+        </div>
+
+        <div className="p-4 space-y-4">
+          {/* Identity & Tagline */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                Plan Name
+              </label>
+              <input
+                type="text"
+                maxLength={40}
+                value={plan.name}
+                onChange={(e) => updatePlanField(planKey, 'name', e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                Badge Label
+              </label>
+              <input
+                type="text"
+                maxLength={16}
+                value={plan.badgeText}
+                onChange={(e) => updatePlanField(planKey, 'badgeText', e.target.value)}
+                className={`${inputClass} font-mono uppercase`}
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                Short Description
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={plan.tagline}
+                onChange={(e) => updatePlanField(planKey, 'tagline', e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          </div>
+
+          {/* Pricing */}
+          <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06]">
+            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] mb-2.5">
+              Pricing (MMK)
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  Monthly (Ks)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100000000}
+                  step={500}
+                  value={plan.monthlyPriceMmk}
+                  onChange={(e) =>
+                    updatePlanField(
+                      planKey,
+                      'monthlyPriceMmk',
+                      Math.max(0, Math.round(Number(e.target.value) || 0))
+                    )
+                  }
+                  className={`${inputClass} font-mono tabular-nums`}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  Yearly (Ks)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100000000}
+                  step={1000}
+                  value={plan.yearlyPriceMmk}
+                  onChange={(e) =>
+                    updatePlanField(
+                      planKey,
+                      'yearlyPriceMmk',
+                      Math.max(0, Math.round(Number(e.target.value) || 0))
+                    )
+                  }
+                  className={`${inputClass} font-mono tabular-nums`}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Quotas & Limits */}
+          <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2.5">
+            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+              Usage Limits
+            </p>
+            <div className="space-y-2">
+              {QUOTA_FIELDS.map((quota) => {
+                const value = plan[quota.key];
+                const isUnlimited = value < 0;
+                return (
+                  <div
+                    key={quota.key}
+                    className="p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                        {quota.label}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updatePlanField(
+                            planKey,
+                            quota.key,
+                            isUnlimited ? quota.defaultIfFinite : -1
+                          )
+                        }
+                        className={`h-8 inline-flex items-center gap-1 px-2.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          isUnlimited
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                            : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+                        }`}
+                      >
+                        <InfinityIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span>Unlimited</span>
+                      </button>
+
+                      {!isUnlimited && (
+                        <input
+                          type="number"
+                          min={0}
+                          max={10000}
+                          value={value}
+                          onChange={(e) =>
+                            updatePlanField(
+                              planKey,
+                              quota.key,
+                              Math.max(0, Math.round(Number(e.target.value) || 0))
+                            )
+                          }
+                          aria-label={quota.label}
+                          className="w-20 h-8 px-2 text-xs font-mono font-bold text-center tabular-nums bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg focus:outline-none focus:border-amber-500"
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Feature Toggles */}
+          <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2.5">
+            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+              Feature Controls
+            </p>
+            <div className="space-y-2">
+              {FEATURE_LABELS.map((feat) => {
+                const enabled = plan.features[feat.key];
+                return (
+                  <button
+                    key={feat.key}
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    onClick={() => updatePlanFeature(planKey, feat.key, !enabled)}
+                    className="w-full p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] flex items-center justify-between gap-3 text-left cursor-pointer hover:border-amber-500/35 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                        {feat.label}
+                      </p>
+                      <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                        {feat.desc}
+                      </p>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                        enabled ? 'bg-emerald-600 justify-end' : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                      }`}
+                    >
+                      <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const manageUserBottomSheet = (
+    <BottomSheet
+      open={Boolean(editingUser)}
+      onClose={() => setEditingUser(null)}
+      maxWidthClass="sm:max-w-lg"
+      handleStyle="bar"
+      ariaLabel="Manage User Subscription"
+    >
+      {editingUser && (
+        <>
+          <div
+            data-sheet-drag-handle="true"
+            className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+          >
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                Manage Owner Plan
+              </h3>
+              <p className="text-[11px] font-mono text-[#646873] dark:text-[#9499A6] truncate">
+                {editingUser.uid}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={t.close}
+              onClick={() => setEditingUser(null)}
+              className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveUser} className="flex-1 flex flex-col overflow-hidden">
+            <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                    User Name (Google Name)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="e.g. Kyaw Zin"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                    Gmail Address
+                  </label>
+                  <input
+                    type="email"
+                    maxLength={160}
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    placeholder="owner@gmail.com"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+                  Subscription Plan (Free or Pro)
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(['free', 'pro'] as const).map((pKey) => {
+                    const plan = savedPlans[pKey];
+                    const selected = editPlan === pKey;
+                    return (
+                      <button
+                        key={pKey}
+                        type="button"
+                        onClick={() => setEditPlan(pKey)}
+                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                          selected
+                            ? pKey === 'pro'
+                              ? 'bg-amber-500/12 border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
+                              : 'bg-[#141720]/5 dark:bg-white/[0.06] border-[#141720] dark:border-amber-400'
+                            : 'bg-[#F5F4F0] dark:bg-[#1B1F29] border-[#E5E3DC] dark:border-white/[0.08]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-extrabold text-[#141720] dark:text-[#F5F3EE]">
+                            {plan.name}
+                          </span>
+                          {pKey === 'pro' && (
+                            <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                          )}
+                        </div>
+                        <p className="font-mono text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mt-1">
+                          {plan.monthlyPriceMmk === 0
+                            ? 'Free'
+                            : `${plan.monthlyPriceMmk.toLocaleString('en-US')} Ks / mo`}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {editPlan === 'pro' && (
+                <div className="p-3.5 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+                      <CalendarClock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span>Pro Plan Validity</span>
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      {editExpiresMs ? formatShortDate(editExpiresMs) : 'Lifetime (No Expiry)'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => addProDays(30)}
+                      className="h-8 px-2.5 text-[11px] font-semibold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
+                    >
+                      +30 Days
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addProDays(90)}
+                      className="h-8 px-2.5 text-[11px] font-semibold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
+                    >
+                      +90 Days
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addProDays(365)}
+                      className="h-8 px-2.5 text-[11px] font-semibold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
+                    >
+                      +1 Year
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditExpiresMs(null)}
+                      className="h-8 px-2.5 text-[11px] font-semibold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
+                    >
+                      Lifetime
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                      Or pick exact expiry date
+                    </label>
+                    <input
+                      type="date"
+                      value={toDateInputValue(editExpiresMs)}
+                      onChange={(e) => {
+                        if (!e.target.value) {
+                          setEditExpiresMs(null);
+                          return;
+                        }
+                        const endOfDay = new Date(`${e.target.value}T23:59:59`).getTime();
+                        setEditExpiresMs(Number.isFinite(endOfDay) ? endOfDay : null);
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+                  Account Status
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditStatus('active')}
+                    className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-bold rounded-xl border transition-colors cursor-pointer ${
+                      editStatus === 'active'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                        : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Active</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditStatus('suspended')}
+                    className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 text-xs font-bold rounded-xl border transition-colors cursor-pointer ${
+                      editStatus === 'suspended'
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35'
+                        : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+                    }`}
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <span>Suspended</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                  Admin Note (Payment ref / Remark)
+                </label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="e.g. KPay #48291 verified for 3 months Pro"
+                  className={inputClass}
+                />
+              </div>
+
+              {isPrimaryViewer && !editingUser.isPrimaryAdmin && (
+                <div className="p-3.5 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] flex items-center gap-1.5">
+                      <ShieldCheck
+                        className={`w-4 h-4 shrink-0 ${
+                          editingUser.hasAdminAccess
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-[#646873] dark:text-[#9499A6]'
+                        }`}
+                      />
+                      <span>
+                        {editingUser.hasAdminAccess
+                          ? 'Admin Console Access Enabled'
+                          : 'Admin Console Access'}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
+                      {editingUser.hasAdminAccess
+                        ? 'This user can open Admin Console to manage user plans & Free/Pro settings.'
+                        : 'Grant Admin Access so this user can manage plans & users.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={togglingUserAdmin}
+                    onClick={() => void handleToggleEditingUserAdmin()}
+                    className={`h-9 px-3 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                      editingUser.hasAdminAccess
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 hover:bg-rose-500/25'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {editingUser.hasAdminAccess ? (
+                      <>
+                        <UserMinus className="w-3.5 h-3.5" />
+                        <span>{togglingUserAdmin ? 'Revoking...' : 'Revoke Admin'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>{togglingUserAdmin ? 'Granting...' : 'Grant Admin Access'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {editingUser.shops.length > 0 && (
+                <div className="p-3 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                    Owned Shops ({editingUser.shops.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {editingUser.shops.map((s) => (
+                      <span
+                        key={s.id}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-xs font-semibold text-[#141720] dark:text-[#F5F3EE]"
+                      >
+                        <Store className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>{s.name}</span>
+                        {(s.city || s.cuisine) && (
+                          <span className="text-[11px] font-normal text-[#646873] dark:text-[#9499A6]">
+                            ({s.city || s.cuisine})
+                          </span>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {userError && (
+                <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
+                  {userError}
+                </p>
+              )}
+            </div>
+
+            <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:bg-[#ECEAE3] rounded-xl cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={savingUser}
+                className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+              >
+                {savingUser ? t.saving : t.saveChanges}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+    </BottomSheet>
+  );
+
+  if (chatPageOpen) {
+    return (
+      <>
+        <AdminChatPage
+          user={user}
+          isPrimaryViewer={isPrimaryViewer}
+          themeMode={themeMode}
+          onChangeTheme={onChangeTheme}
+          onBackToAdminDashboard={() => setChatPageOpen(false)}
+          onSwitchToOwnerView={onSwitchToOwnerView}
+          onSignOut={onSignOut}
+          users={users}
+          savedPlans={savedPlans}
+          chatRooms={chatRooms}
+          chatMessagesByRoom={chatMessagesByRoom}
+          selectedCustomerUid={selectedChatCustomerUid}
+          onSelectCustomerUid={setSelectedChatCustomerUid}
+          chatLastSeenByRoom={chatLastSeenByRoom}
+          onMarkRoomSeen={markRoomSeen}
+          onManageUser={openManageUser}
+          onRefreshUsers={() => loadAll(true)}
+        />
+        {manageUserBottomSheet}
+      </>
+    );
+  }
+
+  return (
+    <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col">
+      {/* Admin Top Header */}
+      <header className="sticky top-0 z-20 shrink-0 bg-white/92 dark:bg-[#13161D]/92 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe">
+        <div className="max-w-[1200px] mx-auto h-14 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shrink-0 shadow-xs" />
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
+                {t.brand}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-mono text-[10px] font-bold tracking-wider uppercase shrink-0">
+                ADMIN
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeSelector
+              themeMode={themeMode}
+              onChangeTheme={onChangeTheme}
+              variant="compact"
+            />
+            <button
+              type="button"
+              onClick={onSwitchToOwnerView}
+              className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="hidden sm:inline">Owner View</span>
+              <span className="sm:hidden">Shop</span>
+            </button>
+            <button
+              type="button"
+              aria-label={t.signOut}
+              onClick={onSignOut}
+              className="w-9 h-9 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-[#646873] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-safe space-y-4">
+        {/* Title + KPI Summary */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
+              {t.adminConsoleTitle}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] mt-0.5">
+              Manage owner accounts and dynamically tune Free Plan & Pro Plan limits.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={refreshing || loading}
+            onClick={() => void loadAll(true)}
+            className="self-start sm:self-auto h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        {/* KPI Cards */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+              <span>Total Owners</span>
+              <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            </div>
+            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
+              {stats.totalUsers}
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#13161D] border border-amber-500/35 dark:border-amber-400/25 rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+              <span>Active {savedPlans.pro.name}</span>
+              <Crown className="w-4 h-4 text-amber-500" />
+            </div>
+            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5 text-amber-600 dark:text-amber-400">
+              {stats.proUsers}
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+              <span>{savedPlans.free.name}</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
+              {stats.freeUsers}
+            </p>
+          </div>
+
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+              <span>Live Restaurants</span>
+              <Store className="w-4 h-4 text-[#646873] dark:text-[#9499A6]" />
+            </div>
+            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
+              {stats.totalShops}
+              {stats.suspendedUsers > 0 && (
+                <span className="ml-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  ({stats.suspendedUsers} suspended)
+                </span>
+              )}
+            </p>
+          </div>
+        </section>
+
+        {/* Primary Navigation Tabs + Dedicated Support Chat Page Launcher */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#ECEAE3] dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl w-full sm:max-w-md">
+            <button
+              type="button"
+              onClick={() => setActiveTab('users')}
+              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                activeTab === 'users'
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                  : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+              }`}
+            >
+              <Users className="w-4 h-4 shrink-0" />
+              <span className="truncate">Users & Plans</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('plans')}
+              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                activeTab === 'plans'
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                  : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span className="truncate">Free & Pro Settings</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setChatPageOpen(true)}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-92 rounded-2xl transition-opacity cursor-pointer shrink-0"
+          >
+            <MessageSquare className="w-4 h-4 text-amber-400 dark:text-[#0B0D11] shrink-0" />
+            <span>Open Support Chat Desk ({chatRooms.length})</span>
+            {waitingChatCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold leading-none">
+                {waitingChatCount} new
+              </span>
+            )}
+          </button>
+        </div>
+
+        {loadError && (
+          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300">
+            {loadError}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-10 flex items-center justify-center gap-2.5 text-sm text-[#646873] dark:text-[#9499A6]">
+            <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
+            <span>Loading platform data...</span>
+          </div>
+        ) : activeTab === 'users' ? (
+          <section className="space-y-3">
+            {/* Search & Filters */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by User Name, Gmail, or Shop Name..."
+                  className="w-full min-h-[42px] pl-9 pr-3 py-1 text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'pro', label: 'Pro' },
+                    { id: 'free', label: 'Free' },
+                    { id: 'admins', label: 'Admins' },
+                    { id: 'suspended', label: 'Suspended' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setUserFilter(item.id)}
+                    className={`h-9 px-3 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
+                      userFilter === item.id
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                        : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border border-[#E5E3DC] dark:border-white/[0.08] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+
+                {isPrimaryViewer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminAccessError(null);
+                      setAdminAccessNotice(null);
+                      setAdminModalOpen(true);
+                    }}
+                    className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-emerald-400 hover:opacity-90 rounded-xl whitespace-nowrap transition-opacity cursor-pointer shrink-0"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>Admin Access ({stats.adminCount})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {filteredUsers.length === 0 ? (
+              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
+                No matching owner accounts found.
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
+                {/* Desktop Column Guide */}
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.15fr)_minmax(0,0.85fr)_auto] gap-4 px-5 py-2.5 bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border-b border-[#EFECE6] dark:border-white/[0.06] text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                  <span>User (Name & Gmail)</span>
+                  <span>Owned Shops</span>
+                  <span>Plan & Status</span>
+                  <span className="text-right">Action</span>
+                </div>
+
+                <div className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+                  {filteredUsers.map((u) => {
+                    const hasRealName = Boolean(
+                      u.displayName &&
+                        u.displayName !== 'Pending Google Sign-In' &&
+                        u.displayName !== 'Shop Owner'
+                    );
+                    const initial = (hasRealName ? u.displayName : u.email || 'U')
+                      .trim()
+                      .charAt(0)
+                      .toUpperCase();
+                    const isPro = u.effectivePlan === 'pro';
+                    const isSuspended = u.status === 'suspended';
+                    const isUserAdmin = u.hasAdminAccess;
+
+                    return (
+                      <div
+                        key={u.uid}
+                        className="p-3.5 sm:px-5 sm:py-4 grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.15fr)_minmax(0,0.85fr)_auto] gap-3 md:gap-4 md:items-center"
+                      >
+                        {/* 1. User Identity: Name + Gmail ONLY */}
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`w-10 h-10 rounded-full font-display text-sm font-extrabold flex items-center justify-center shrink-0 ${
+                              isSuspended
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                : isUserAdmin
+                                  ? 'bg-emerald-600 text-white'
+                                  : isPro
+                                    ? 'bg-amber-500 text-[#0B0D11]'
+                                    : 'bg-[#141720] dark:bg-[#1B1F29] text-[#F5F3EE]'
+                            }`}
+                          >
+                            {initial}
+                          </div>
+
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p
+                                className={`text-sm font-bold truncate ${
+                                  hasRealName
+                                    ? 'text-[#141720] dark:text-[#F5F3EE]'
+                                    : 'text-[#646873] dark:text-[#9499A6] italic'
+                                }`}
+                              >
+                                {hasRealName ? u.displayName : 'Pending Google Sign-In'}
+                              </p>
+                              {isUserAdmin && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-mono text-[10px] font-bold uppercase shrink-0">
+                                  {u.isPrimaryAdmin ? 'PRIMARY ADMIN' : 'ADMIN'}
+                                </span>
+                              )}
+                            </div>
+
+                            {u.email ? (
+                              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] max-w-full">
+                                <Mail className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span className="truncate">{u.email}</span>
+                              </p>
+                            ) : (
+                              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md max-w-full">
+                                <Mail className="w-3 h-3 shrink-0" />
+                                <span className="truncate">
+                                  Gmail not synced yet (awaits next login)
+                                </span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 2. Owned Shops (Strictly Separate from User Name) */}
+                        <div className="min-w-0 md:border-l md:border-[#EFECE6] md:dark:border-white/[0.06] md:pl-4 space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#7C808B] dark:text-[#7A808E] flex items-center gap-1 md:hidden">
+                            <Store className="w-3 h-3" />
+                            <span>Owned Shops ({u.shops.length})</span>
+                          </p>
+                          {u.shops.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {u.shops.map((s) => (
+                                <span
+                                  key={s.id}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] max-w-full"
+                                >
+                                  <Store className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                                  <span className="truncate max-w-[180px]">{s.name}</span>
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-[#7C808B] dark:text-[#7A808E]">
+                              No shops created yet
+                            </p>
+                          )}
+                        </div>
+
+                        {/* 3. Plan, Expiry & Note */}
+                        <div className="min-w-0 md:border-l md:border-[#EFECE6] md:dark:border-white/[0.06] md:pl-4 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase ${
+                                isPro
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08]'
+                              }`}
+                            >
+                              {isPro ? savedPlans.pro.badgeText : savedPlans.free.badgeText}
+                            </span>
+                            {isSuspended && (
+                              <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                                SUSPENDED
+                              </span>
+                            )}
+                            {u.isExpired && (
+                              <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                Expired → Free
+                              </span>
+                            )}
+                          </div>
+
+                          {u.plan === 'pro' && (
+                            <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+                              {u.expiresAtMs
+                                ? `Valid until ${formatShortDate(u.expiresAtMs)}`
+                                : 'Lifetime Pro'}
+                            </p>
+                          )}
+
+                          {u.adminNote && (
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300 italic truncate">
+                              Note: {u.adminNote}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* 4. Action */}
+                        <div className="flex items-center justify-end gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => openChatWithCustomer(u.uid)}
+                            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                            <span>Chat</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openManageUser(u)}
+                            className="min-h-[38px] px-3.5 py-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                          >
+                            Manage Plan
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+        ) : (
+          /* Tab 2: Dynamic 2-Plan Settings (Free Plan & Pro Plan ONLY) */
+          <section className="space-y-4">
+            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                  Dynamic 2-Plan Configuration (Free & Pro Only)
+                </p>
+                <p className="text-[11px] sm:text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
+                  Adjust pricing, shop/table/dish/photo limits, and feature flags. Saved changes take effect live across all accounts.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingPlans}
+                  onClick={handleResetDefaultPlans}
+                  className="h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Defaults</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={savingPlans || !plansDirty}
+                  onClick={() => void handleSavePlans()}
+                  className="h-10 inline-flex items-center gap-1.5 px-4 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingPlans ? t.saving : 'Save Plans Live'}</span>
+                </button>
+              </div>
+            </div>
+
+            {plansNotice && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+                <Check className="w-4 h-4 shrink-0" />
+                <span>{plansNotice}</span>
+              </div>
+            )}
+
+            {plansError && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300">
+                {plansError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {renderPlanEditorCard('free')}
+              {renderPlanEditorCard('pro')}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {manageUserBottomSheet}
+
+      {/* Grant & Manage Admin Access BottomSheet (Primary Admin Only) */}
+      <BottomSheet
+        open={adminModalOpen && isPrimaryViewer}
+        onClose={() => setAdminModalOpen(false)}
+        maxWidthClass="sm:max-w-lg"
+        handleStyle="bar"
+        ariaLabel="Manage Admin Access"
+      >
+        <div
+          data-sheet-drag-handle="true"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+              Admin Access Control
+            </h3>
+            <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+              Grant or revoke Admin Console access by Google account.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label={t.close}
+            onClick={() => setAdminModalOpen(false)}
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto overscroll-contain space-y-5">
+          <form onSubmit={handleGrantAdminByForm} className="space-y-3">
+            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+              Grant Admin Access to a User
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  User&apos;s Gmail *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={grantEmail}
+                  onChange={(e) => setGrantEmail(e.target.value)}
+                  placeholder="example@gmail.com"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  Display Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={grantName}
+                  onChange={(e) => setGrantName(e.target.value)}
+                  placeholder="e.g. Aye Aye"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Quick pick from existing synced users */}
+            {users.some((u) => !u.hasAdminAccess && Boolean(u.email)) && (
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
+                  Quick select existing user:
+                </p>
+                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                  {users
+                    .filter((u) => !u.hasAdminAccess && Boolean(u.email))
+                    .slice(0, 12)
+                    .map((u) => (
+                      <button
+                        key={u.uid}
+                        type="button"
+                        onClick={() => {
+                          setGrantEmail(u.email);
+                          setGrantName(
+                            u.displayName !== 'Pending Google Sign-In' ? u.displayName : ''
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] cursor-pointer transition-colors"
+                      >
+                        {u.displayName !== 'Pending Google Sign-In'
+                          ? `${u.displayName} (${u.email})`
+                          : u.email}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingAdminAccess}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4 shrink-0" />
+              <span>{savingAdminAccess ? 'Granting...' : 'Grant Admin Access'}</span>
+            </button>
+          </form>
+
+          {adminAccessNotice && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{adminAccessNotice}</span>
+            </div>
+          )}
+
+          {adminAccessError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300">
+              {adminAccessError}
+            </div>
+          )}
+
+          {/* Active Admins List */}
+          <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2.5">
+            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+              Authorized Admins ({adminGrants.length + 1})
+            </p>
+
+            <div className="space-y-2">
+              {/* Primary Admin */}
+              <div className="p-3 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                    {user.displayName || 'Primary Admin'}
+                  </p>
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                    {user.email}
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-mono text-[10px] font-bold uppercase shrink-0">
+                  PRIMARY
+                </span>
+              </div>
+
+              {adminGrants.length === 0 ? (
+                <p className="text-xs text-[#646873] dark:text-[#9499A6] py-1">
+                  No additional users have been granted Admin Access yet.
+                </p>
+              ) : (
+                adminGrants.map((grant) => (
+                  <div
+                    key={grant.docId}
+                    className="p-3 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] flex items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                        {grant.displayName}
+                      </p>
+                      <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                        {grant.email || `UID: ${grant.uid}`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={revokingKey === grant.docId}
+                      onClick={() => void handleRevokeGrant(grant)}
+                      className="h-8 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      <UserMinus className="w-3.5 h-3.5" />
+                      <span>{revokingKey === grant.docId ? 'Revoking...' : 'Revoke'}</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </BottomSheet>
+    </div>
+  );
+}

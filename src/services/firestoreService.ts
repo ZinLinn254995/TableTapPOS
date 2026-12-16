@@ -18,19 +18,47 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   BLUEPRINT_LIMITS,
+  DEFAULT_PLATFORM_PLANS,
+  GALLERY_REF_PREFIX,
+  IMAGE_PRESETS,
+  isAdminEmail,
+  PLATFORM_CONFIG_SHOP_ID,
+  PLATFORM_PLAN_DOC_ID,
+  resolveEffectivePlanKey,
   SAMPLE_MENU_ITEMS,
   SAMPLE_TABLES,
+  type AdminGrantRecord,
+  type AdminUserSummary,
   type CurrencyCode,
   type DiningTable,
+  type GalleryImage,
   type MenuItem,
   type Order,
   type OrderItem,
   type OrderStatus,
+  type PlanConfig,
+  type PlanKey,
+  type PlatformPlansConfig,
   type Restaurant,
   type ServiceRequest,
   type ServiceRequestStatus,
   type ServiceType,
+  type SupportChatAdminParticipant,
+  type SupportChatEventType,
+  type SupportChatHistoryEvent,
+  type SupportChatMessage,
+  type SupportChatPriority,
+  type SupportChatRoomMeta,
+  type SupportChatRoomSummary,
+  type SupportChatSenderRole,
+  type SupportChatStatus,
+  type UserAccountStatus,
+  type UserSubscription,
 } from '../types';
+
+export function isSystemShopId(restaurantId: string): boolean {
+  return restaurantId === PLATFORM_CONFIG_SHOP_ID || restaurantId.startsWith('sys-');
+}
 
 function clampString(value: string, max: number): string {
   return value.trim().slice(0, max);
@@ -167,12 +195,14 @@ export function getCachedShopBundle(restaurantId: string): {
 export async function fetchPublicRestaurants(): Promise<Restaurant[]> {
   const path = 'restaurants';
   try {
-    const q = query(collection(db, 'restaurants'), where('isActive', '==', true), limit(24));
+    const q = query(collection(db, 'restaurants'), where('isActive', '==', true), limit(50));
     const snap = await getDocs(q);
-    const list: Restaurant[] = snap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<Restaurant, 'id'>),
-    }));
+    const list: Restaurant[] = snap.docs
+      .filter((d) => !isSystemShopId(d.id))
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<Restaurant, 'id'>),
+      }));
     return list.sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -182,17 +212,19 @@ export async function fetchPublicRestaurants(): Promise<Restaurant[]> {
 export async function fetchOwnerRestaurants(ownerId: string): Promise<Restaurant[]> {
   const path = 'restaurants';
   try {
-    const q = query(collection(db, 'restaurants'), where('ownerId', '==', ownerId), limit(10));
+    const q = query(collection(db, 'restaurants'), where('ownerId', '==', ownerId), limit(25));
     const snap = await getDocs(q);
     const now = Date.now();
-    const list: Restaurant[] = snap.docs.map((d) => {
-      const shop: Restaurant = {
-        id: d.id,
-        ...(d.data() as Omit<Restaurant, 'id'>),
-      };
-      restaurantCache.set(shop.id, { data: shop, fetchedAt: now });
-      return shop;
-    });
+    const list: Restaurant[] = snap.docs
+      .filter((d) => !isSystemShopId(d.id))
+      .map((d) => {
+        const shop: Restaurant = {
+          id: d.id,
+          ...(d.data() as Omit<Restaurant, 'id'>),
+        };
+        restaurantCache.set(shop.id, { data: shop, fetchedAt: now });
+        return shop;
+      });
     return list.sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -496,11 +528,21 @@ export async function deleteMenuItem(restaurantId: string, itemId: string): Prom
   }
 }
 
-export async function seedSampleMenuItems(restaurantId: string, ownerId: string): Promise<void> {
+export async function seedSampleMenuItems(
+  restaurantId: string,
+  ownerId: string,
+  maxCount?: number
+): Promise<void> {
   const path = `restaurants/${restaurantId}/menuItems`;
+  const samples =
+    typeof maxCount === 'number' && maxCount >= 0
+      ? SAMPLE_MENU_ITEMS.slice(0, maxCount)
+      : SAMPLE_MENU_ITEMS;
+  if (samples.length === 0) return;
+
   try {
     const batch = writeBatch(db);
-    for (const sample of SAMPLE_MENU_ITEMS) {
+    for (const sample of samples) {
       const itemId = generateSafeId('item');
       batch.set(doc(db, 'restaurants', restaurantId, 'menuItems', itemId), {
         restaurantId,
@@ -655,11 +697,21 @@ export async function deleteDiningTable(restaurantId: string, tableId: string): 
   }
 }
 
-export async function seedSampleTables(restaurantId: string, ownerId: string): Promise<void> {
+export async function seedSampleTables(
+  restaurantId: string,
+  ownerId: string,
+  maxCount?: number
+): Promise<void> {
   const path = `restaurants/${restaurantId}/tables`;
+  const samples =
+    typeof maxCount === 'number' && maxCount >= 0
+      ? SAMPLE_TABLES.slice(0, maxCount)
+      : SAMPLE_TABLES;
+  if (samples.length === 0) return;
+
   try {
     const batch = writeBatch(db);
-    for (const t of SAMPLE_TABLES) {
+    for (const t of samples) {
       const tableId = generateSafeId('tbl');
       batch.set(doc(db, 'restaurants', restaurantId, 'tables', tableId), {
         restaurantId,
@@ -805,7 +857,7 @@ export function subscribeToOwnerOrders(
   const q = query(
     collection(db, 'restaurants', restaurantId, 'orders'),
     where('restaurantId', '==', restaurantId),
-    limit(50)
+    limit(200)
   );
   return onSnapshot(
     q,
@@ -1017,4 +1069,2731 @@ export async function updateServiceRequestStatus(
     // Already transitioned to completed ('cancelled'), so any transient delete error is harmless.
   }
 }
+
+// --- 7. Owner Photo Gallery (Uses deployed orders rules with GAL- prefix; never touches customerHistory) ---
+
+const GALLERY_STORAGE_PREFIX = 'tabletap_gallery_v1_';
+const galleryDataUrlCache = new Map<string, string>();
+const pendingGalleryLookups = new Map<string, Promise<string | null>>();
+
+export interface ParsedGalleryRef {
+  restaurantId: string | null;
+  imageId: string;
+}
+
+export function isHiddenPresetOrder(order: Pick<Order, 'orderNumber'>): boolean {
+  return order.orderNumber === 'GAL-HIDE';
+}
+
+export function isGalleryOrder(order: Pick<Order, 'orderNumber'>): boolean {
+  return (
+    typeof order.orderNumber === 'string' &&
+    order.orderNumber.startsWith('GAL-') &&
+    !isHiddenPresetOrder(order)
+  );
+}
+
+export function extractHiddenPresetId(order: Pick<Order, 'orderNumber' | 'guestLabel' | 'note'>): string | null {
+  if (!isHiddenPresetOrder(order)) return null;
+  if (order.note) {
+    try {
+      const parsed = JSON.parse(order.note) as { hidePreset?: unknown };
+      if (typeof parsed.hidePreset === 'string' && parsed.hidePreset.trim()) {
+        return parsed.hidePreset.trim();
+      }
+    } catch {
+      // Fallback to guestLabel
+    }
+  }
+  return order.guestLabel?.trim() || null;
+}
+
+export function getGalleryRef(restaurantId: string, imageId: string): string {
+  return `${GALLERY_REF_PREFIX}${restaurantId}/${imageId}`;
+}
+
+export function getGalleryItemRef(
+  img: Pick<GalleryImage, 'id' | 'restaurantId' | 'isSample' | 'dataUrl'>
+): string {
+  if (img.isSample || !img.dataUrl.startsWith('data:image/')) {
+    return img.dataUrl;
+  }
+  return getGalleryRef(img.restaurantId, img.id);
+}
+
+export function extractGalleryRef(src?: string): ParsedGalleryRef | null {
+  if (!src || !src.startsWith(GALLERY_REF_PREFIX)) return null;
+  const rest = src.slice(GALLERY_REF_PREFIX.length).trim();
+  const slashIdx = rest.indexOf('/');
+  if (slashIdx > 0) {
+    const restaurantId = rest.slice(0, slashIdx).trim();
+    const imageId = rest.slice(slashIdx + 1).trim();
+    if (
+      BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId) &&
+      BLUEPRINT_LIMITS.ID_PATTERN.test(imageId)
+    ) {
+      return { restaurantId, imageId };
+    }
+    return null;
+  }
+  return BLUEPRINT_LIMITS.ID_PATTERN.test(rest)
+    ? { restaurantId: null, imageId: rest }
+    : null;
+}
+
+export function isGalleryRef(src?: string): boolean {
+  return extractGalleryRef(src) !== null;
+}
+
+function getCacheKey(restaurantId: string | null, imageId: string): string {
+  return restaurantId ? `${restaurantId}_${imageId}` : imageId;
+}
+
+function cacheGalleryDataUrl(
+  restaurantId: string | null,
+  imageId: string,
+  dataUrl: string
+): void {
+  if (!dataUrl.startsWith('data:image/')) return;
+  const key = getCacheKey(restaurantId, imageId);
+  galleryDataUrlCache.set(key, dataUrl);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(`${GALLERY_STORAGE_PREFIX}${key}`, dataUrl);
+    }
+  } catch {
+    // Ignore localStorage quota errors; in-memory cache still works
+  }
+}
+
+function removeCachedGalleryDataUrl(restaurantId: string, imageId: string): void {
+  const key = getCacheKey(restaurantId, imageId);
+  galleryDataUrlCache.delete(key);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(`${GALLERY_STORAGE_PREFIX}${key}`);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getCachedGalleryDataUrl(src?: string): string | null {
+  const parsed = extractGalleryRef(src);
+  if (!parsed) return null;
+
+  const key = getCacheKey(parsed.restaurantId, parsed.imageId);
+  const mem = galleryDataUrlCache.get(key);
+  if (mem) return mem;
+
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const stored = window.localStorage.getItem(`${GALLERY_STORAGE_PREFIX}${key}`);
+      if (stored && stored.startsWith('data:image/')) {
+        galleryDataUrlCache.set(key, stored);
+        return stored;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function encodeGalleryNote(
+  label: string,
+  mimeType: 'image/webp' | 'image/jpeg' | 'image/png',
+  width: number,
+  height: number
+): string {
+  let safeLabel = clampString(label, BLUEPRINT_LIMITS.GALLERY_LABEL_MAX) || 'Menu Photo';
+  let json = JSON.stringify({ l: safeLabel, m: mimeType, w: width, h: height });
+  while (json.length > BLUEPRINT_LIMITS.ORDER_NOTE_MAX && safeLabel.length > 1) {
+    safeLabel = safeLabel.slice(0, -1);
+    json = JSON.stringify({ l: safeLabel, m: mimeType, w: width, h: height });
+  }
+  return json.slice(0, BLUEPRINT_LIMITS.ORDER_NOTE_MAX);
+}
+
+function extractImageUrlFromOrder(order: Pick<Order, 'items'>): string | null {
+  if (!Array.isArray(order.items)) return null;
+  for (const entry of order.items) {
+    const raw = entry as unknown as { dataUrl?: unknown; assetUrl?: unknown };
+    if (typeof raw?.dataUrl === 'string' && raw.dataUrl.startsWith('data:image/')) {
+      return raw.dataUrl;
+    }
+    if (typeof raw?.assetUrl === 'string' && raw.assetUrl.length > 0) {
+      return raw.assetUrl;
+    }
+  }
+  return null;
+}
+
+export function orderToGalleryImage(order: Order, ownerId: string): GalleryImage | null {
+  const imageSource = extractImageUrlFromOrder(order);
+  if (!imageSource) return null;
+
+  let label = order.guestLabel || order.items[0]?.name || 'Menu Photo';
+  let mimeType: 'image/webp' | 'image/jpeg' | 'image/png' = 'image/webp';
+  let width = 760;
+  let height = 570;
+
+  if (order.note) {
+    try {
+      const parsed = JSON.parse(order.note) as {
+        l?: unknown;
+        m?: unknown;
+        w?: unknown;
+        h?: unknown;
+      };
+      if (typeof parsed.l === 'string' && parsed.l.trim()) {
+        label = parsed.l.trim();
+      }
+      if (
+        parsed.m === 'image/webp' ||
+        parsed.m === 'image/jpeg' ||
+        parsed.m === 'image/png'
+      ) {
+        mimeType = parsed.m;
+      }
+      if (typeof parsed.w === 'number' && parsed.w > 0) width = parsed.w;
+      if (typeof parsed.h === 'number' && parsed.h > 0) height = parsed.h;
+    } catch {
+      // Fallback to guestLabel/item defaults
+    }
+  }
+
+  cacheGalleryDataUrl(order.restaurantId, order.id, imageSource);
+
+  return {
+    id: order.id,
+    restaurantId: order.restaurantId,
+    ownerId,
+    label,
+    mimeType,
+    dataUrl: imageSource,
+    width,
+    height,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+  };
+}
+
+export async function resolveGalleryImageUrl(src?: string): Promise<string | null> {
+  const parsed = extractGalleryRef(src);
+  if (!parsed) return src || null;
+
+  const cached = getCachedGalleryDataUrl(src);
+  if (cached) return cached;
+
+  const key = getCacheKey(parsed.restaurantId, parsed.imageId);
+  const inflight = pendingGalleryLookups.get(key);
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    try {
+      if (parsed.restaurantId) {
+        const snap = await getDoc(
+          doc(db, 'restaurants', parsed.restaurantId, 'orders', parsed.imageId)
+        );
+        if (!snap.exists()) return null;
+        const order = {
+          id: snap.id,
+          ...(snap.data() as Omit<Order, 'id'>),
+        };
+        const imageSource = extractImageUrlFromOrder(order);
+        if (imageSource) {
+          cacheGalleryDataUrl(parsed.restaurantId, parsed.imageId, imageSource);
+          return imageSource;
+        }
+        return null;
+      }
+
+      // Legacy gallery://{imageId} fallback (only if /galleryImages rule is deployed)
+      const legacySnap = await getDoc(doc(db, 'galleryImages', parsed.imageId));
+      if (!legacySnap.exists()) return null;
+      const legacyData = legacySnap.data() as { dataUrl?: unknown };
+      if (typeof legacyData.dataUrl === 'string' && legacyData.dataUrl.startsWith('data:image/')) {
+        cacheGalleryDataUrl(null, parsed.imageId, legacyData.dataUrl);
+        return legacyData.dataUrl;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    pendingGalleryLookups.delete(key);
+  });
+
+  pendingGalleryLookups.set(key, task);
+  return task;
+}
+
+const HIDDEN_PRESETS_STORAGE_PREFIX = 'tabletap_hidden_presets_v1_';
+
+export function getLocalHiddenPresetIds(ownerId: string): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(`${HIDDEN_PRESETS_STORAGE_PREFIX}${ownerId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalHiddenPresetIds(ownerId: string, ids: Iterable<string>): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        `${HIDDEN_PRESETS_STORAGE_PREFIX}${ownerId}`,
+        JSON.stringify(Array.from(new Set(ids)))
+      );
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function buildUnifiedGalleryImages(
+  uploadedImages: GalleryImage[],
+  hiddenPresetIds: ReadonlySet<string>,
+  ownerId: string
+): GalleryImage[] {
+  const sampleItems: GalleryImage[] = IMAGE_PRESETS.filter(
+    (preset) => !hiddenPresetIds.has(preset.id)
+  ).map((preset) => ({
+    id: `sample_${preset.id}`,
+    restaurantId: 'sample',
+    ownerId,
+    label: preset.label,
+    mimeType: 'image/jpeg',
+    dataUrl: preset.url,
+    width: 800,
+    height: 600,
+    isSample: true,
+    sampleId: preset.id,
+    createdAt: null,
+    updatedAt: null,
+  }));
+
+  return [...uploadedImages, ...sampleItems];
+}
+
+export async function hideSampleGalleryPreset(
+  ownerId: string,
+  presetId: string,
+  restaurantId?: string,
+  restaurantIsActive: boolean = true,
+  currency: CurrencyCode = 'MMK'
+): Promise<void> {
+  const current = getLocalHiddenPresetIds(ownerId);
+  if (!current.includes(presetId)) {
+    saveLocalHiddenPresetIds(ownerId, [...current, presetId]);
+  }
+
+  if (!restaurantId || !restaurantIsActive) return;
+
+  const markerId = generateSafeId('galhide');
+  const path = `restaurants/${restaurantId}/orders/${markerId}`;
+  try {
+    await setDoc(doc(db, 'restaurants', restaurantId, 'orders', markerId), {
+      restaurantId,
+      orderNumber: 'GAL-HIDE',
+      tableCode: 'GALLERY',
+      guestLabel: clampString(presetId, BLUEPRINT_LIMITS.GUEST_LABEL_MAX) || 'preset',
+      note: JSON.stringify({ hidePreset: presetId }).slice(0, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+      items: [
+        {
+          itemId: 'gal-hide',
+          name: clampString(presetId, BLUEPRINT_LIMITS.ITEM_NAME_MAX) || 'preset',
+          price: 0,
+          quantity: 1,
+          note: 'hidden',
+        },
+      ],
+      totalAmount: 0,
+      currency,
+      status: 'pending' as const,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchRestaurantGalleryData(
+  restaurantId: string,
+  ownerId: string
+): Promise<{ images: GalleryImage[]; hiddenPresetIds: string[] }> {
+  const path = `restaurants/${restaurantId}/orders`;
+  try {
+    const q = query(
+      collection(db, 'restaurants', restaurantId, 'orders'),
+      where('restaurantId', '==', restaurantId),
+      limit(200)
+    );
+    const snap = await getDocs(q);
+    const allOrders = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }));
+    const images = allOrders
+      .filter(isGalleryOrder)
+      .map((o) => orderToGalleryImage(o, ownerId))
+      .filter((img): img is GalleryImage => img !== null)
+      .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
+
+    const hiddenPresetIds = allOrders
+      .map(extractHiddenPresetId)
+      .filter((id): id is string => Boolean(id));
+
+    return { images, hiddenPresetIds };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+function buildGalleryOrderPayload(
+  restaurantId: string,
+  input: {
+    label: string;
+    mimeType: 'image/webp' | 'image/jpeg' | 'image/png';
+    dataUrl: string;
+    width: number;
+    height: number;
+  },
+  currency: CurrencyCode = 'MMK'
+) {
+  const cleanLabel = clampString(input.label, BLUEPRINT_LIMITS.GALLERY_LABEL_MAX) || 'Menu Photo';
+  const safeWidth = Math.max(1, Math.min(BLUEPRINT_LIMITS.GALLERY_DIMENSION_MAX, Math.round(input.width)));
+  const safeHeight = Math.max(1, Math.min(BLUEPRINT_LIMITS.GALLERY_DIMENSION_MAX, Math.round(input.height)));
+  const secondItem = input.dataUrl.startsWith('data:image/')
+    ? { dataUrl: input.dataUrl }
+    : { assetUrl: input.dataUrl };
+
+  return {
+    cleanLabel,
+    safeWidth,
+    safeHeight,
+    payload: {
+      restaurantId,
+      orderNumber: `GAL-${Math.floor(1000 + Math.random() * 9000)}`,
+      tableCode: 'GALLERY',
+      guestLabel: clampString(cleanLabel, BLUEPRINT_LIMITS.GUEST_LABEL_MAX) || 'Photo',
+      note: encodeGalleryNote(cleanLabel, input.mimeType, safeWidth, safeHeight),
+      items: [
+        {
+          itemId: 'gal-img',
+          name: clampString(cleanLabel, BLUEPRINT_LIMITS.ITEM_NAME_MAX) || 'Menu Photo',
+          price: 0,
+          quantity: 1,
+          note: input.mimeType,
+        },
+        secondItem,
+      ],
+      totalAmount: 0,
+      currency,
+      status: 'pending' as const,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+export async function uploadGalleryImage(
+  restaurantId: string,
+  ownerId: string,
+  input: {
+    label: string;
+    mimeType: 'image/webp' | 'image/jpeg' | 'image/png';
+    dataUrl: string;
+    width: number;
+    height: number;
+  },
+  currency: CurrencyCode = 'MMK'
+): Promise<GalleryImage> {
+  const isDataUrl = input.dataUrl.startsWith('data:image/');
+  if (isDataUrl && (input.dataUrl.length < 20 || input.dataUrl.length > BLUEPRINT_LIMITS.GALLERY_DATA_URL_MAX)) {
+    throw new Error('Compressed image exceeds the allowed size limit.');
+  }
+
+  const imageId = generateSafeId('gal');
+  const path = `restaurants/${restaurantId}/orders/${imageId}`;
+  const { cleanLabel, safeWidth, safeHeight, payload } = buildGalleryOrderPayload(
+    restaurantId,
+    input,
+    currency
+  );
+
+  try {
+    await setDoc(doc(db, 'restaurants', restaurantId, 'orders', imageId), payload);
+    cacheGalleryDataUrl(restaurantId, imageId, input.dataUrl);
+
+    return {
+      id: imageId,
+      restaurantId,
+      ownerId,
+      label: cleanLabel,
+      mimeType: input.mimeType,
+      dataUrl: input.dataUrl,
+      width: safeWidth,
+      height: safeHeight,
+      createdAt: null,
+      updatedAt: null,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function renameSampleGalleryPreset(
+  sampleImage: GalleryImage,
+  nextLabel: string,
+  restaurantId: string,
+  currency: CurrencyCode = 'MMK'
+): Promise<GalleryImage> {
+  const shopSnap = await getDoc(doc(db, 'restaurants', restaurantId));
+  if (!shopSnap.exists() || shopSnap.data()?.isActive !== true) {
+    throw new Error('Please set this shop to Open in Settings before renaming photos.');
+  }
+
+  const created = await uploadGalleryImage(
+    restaurantId,
+    sampleImage.ownerId,
+    {
+      label: nextLabel,
+      mimeType: sampleImage.mimeType,
+      dataUrl: sampleImage.dataUrl,
+      width: sampleImage.width,
+      height: sampleImage.height,
+    },
+    currency
+  );
+
+  if (sampleImage.sampleId) {
+    await hideSampleGalleryPreset(
+      sampleImage.ownerId,
+      sampleImage.sampleId,
+      restaurantId,
+      true,
+      currency
+    );
+  }
+
+  return created;
+}
+
+export async function updateGalleryImageLabel(
+  image: GalleryImage,
+  nextLabel: string
+): Promise<string> {
+  const path = `restaurants/${image.restaurantId}/orders/${image.id}`;
+  const cleanLabel = clampString(nextLabel, BLUEPRINT_LIMITS.GALLERY_LABEL_MAX) || 'Menu Photo';
+  const docRef = doc(db, 'restaurants', image.restaurantId, 'orders', image.id);
+
+  // Check restaurant isActive first because setDoc on orders requires parent restaurant.isActive == true
+  const shopSnap = await getDoc(doc(db, 'restaurants', image.restaurantId));
+  if (!shopSnap.exists() || shopSnap.data()?.isActive !== true) {
+    throw new Error('Please set this shop to Open in Settings before renaming photos.');
+  }
+
+  try {
+    const currentSnap = await getDoc(docRef);
+    if (currentSnap.exists()) {
+      const currentStatus = currentSnap.data()?.status;
+      if (currentStatus !== 'cancelled' && currentStatus !== 'paid') {
+        await updateDoc(docRef, {
+          status: 'cancelled',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await deleteDoc(docRef);
+    }
+
+    const { payload } = buildGalleryOrderPayload(image.restaurantId, {
+      label: cleanLabel,
+      mimeType: image.mimeType,
+      dataUrl: image.dataUrl,
+      width: image.width,
+      height: image.height,
+    });
+    await setDoc(docRef, payload);
+    cacheGalleryDataUrl(image.restaurantId, image.id, image.dataUrl);
+    return cleanLabel;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteGalleryImage(
+  restaurantId: string,
+  imageId: string
+): Promise<void> {
+  const path = `restaurants/${restaurantId}/orders/${imageId}`;
+  const docRef = doc(db, 'restaurants', restaurantId, 'orders', imageId);
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const status = snap.data()?.status;
+      if (status !== 'cancelled' && status !== 'paid') {
+        await updateDoc(docRef, {
+          status: 'cancelled',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await deleteDoc(docRef);
+    }
+    removeCachedGalleryDataUrl(restaurantId, imageId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// --- 8. Admin Platform Plans (Free & Pro) & Owner Subscription Registry ---
+
+const SYS_PLAN_CACHE_MS = 60_000;
+let cachedPlatformPlans: { data: PlatformPlansConfig; fetchedAt: number } | null = null;
+const pendingEnsurePlatform = new Map<string, Promise<boolean>>();
+const pendingEnsureSubs = new Map<string, Promise<void>>();
+
+export function getUserSubDocId(uid: string): string {
+  return `user-${sanitizeCode(uid, 'owner', 110)}`;
+}
+
+export function getUserProfileSyncDocId(uid: string): string {
+  return `prof-${sanitizeCode(uid, 'owner', 110)}`;
+}
+
+interface UserProfileSyncRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  updatedAtMs: number;
+}
+
+function sanitizeLimitNumber(raw: unknown, fallback: number): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return fallback;
+  const rounded = Math.round(num);
+  if (rounded < 0) return -1;
+  return Math.min(100000, rounded);
+}
+
+function sanitizePriceNumber(raw: unknown, fallback: number): number {
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return Math.min(100000000, Math.round(num));
+}
+
+function sanitizeSinglePlan(raw: unknown, fallback: PlanConfig): PlanConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { ...fallback, features: { ...fallback.features } };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawFeatures =
+    obj.features && typeof obj.features === 'object'
+      ? (obj.features as Record<string, unknown>)
+      : {};
+
+  return {
+    key: fallback.key,
+    name:
+      typeof obj.name === 'string' && obj.name.trim()
+        ? clampString(obj.name, 40)
+        : fallback.name,
+    tagline:
+      typeof obj.tagline === 'string'
+        ? clampString(obj.tagline, 140)
+        : fallback.tagline,
+    badgeText:
+      typeof obj.badgeText === 'string' && obj.badgeText.trim()
+        ? clampString(obj.badgeText, 16)
+        : fallback.badgeText,
+    monthlyPriceMmk: sanitizePriceNumber(obj.monthlyPriceMmk, fallback.monthlyPriceMmk),
+    yearlyPriceMmk: sanitizePriceNumber(obj.yearlyPriceMmk, fallback.yearlyPriceMmk),
+    maxShops: sanitizeLimitNumber(obj.maxShops, fallback.maxShops),
+    maxTablesPerShop: sanitizeLimitNumber(obj.maxTablesPerShop, fallback.maxTablesPerShop),
+    maxMenuItemsPerShop: sanitizeLimitNumber(obj.maxMenuItemsPerShop, fallback.maxMenuItemsPerShop),
+    maxGalleryPhotos: sanitizeLimitNumber(obj.maxGalleryPhotos, fallback.maxGalleryPhotos),
+    features: {
+      allowCustomGalleryUpload:
+        typeof rawFeatures.allowCustomGalleryUpload === 'boolean'
+          ? rawFeatures.allowCustomGalleryUpload
+          : fallback.features.allowCustomGalleryUpload,
+      allowLiveServiceCalls:
+        typeof rawFeatures.allowLiveServiceCalls === 'boolean'
+          ? rawFeatures.allowLiveServiceCalls
+          : fallback.features.allowLiveServiceCalls,
+      allowQrPosterDownload:
+        typeof rawFeatures.allowQrPosterDownload === 'boolean'
+          ? rawFeatures.allowQrPosterDownload
+          : fallback.features.allowQrPosterDownload,
+      hidePoweredByBadge:
+        typeof rawFeatures.hidePoweredByBadge === 'boolean'
+          ? rawFeatures.hidePoweredByBadge
+          : fallback.features.hidePoweredByBadge,
+    },
+  };
+}
+
+export function sanitizePlatformPlans(raw: unknown): PlatformPlansConfig {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      free: { ...DEFAULT_PLATFORM_PLANS.free, features: { ...DEFAULT_PLATFORM_PLANS.free.features } },
+      pro: { ...DEFAULT_PLATFORM_PLANS.pro, features: { ...DEFAULT_PLATFORM_PLANS.pro.features } },
+      updatedAtMs: DEFAULT_PLATFORM_PLANS.updatedAtMs,
+      updatedBy: DEFAULT_PLATFORM_PLANS.updatedBy,
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    free: sanitizeSinglePlan(obj.free, DEFAULT_PLATFORM_PLANS.free),
+    pro: sanitizeSinglePlan(obj.pro, DEFAULT_PLATFORM_PLANS.pro),
+    updatedAtMs: typeof obj.updatedAtMs === 'number' ? obj.updatedAtMs : Date.now(),
+    updatedBy: typeof obj.updatedBy === 'string' ? obj.updatedBy : 'admin',
+  };
+}
+
+function parsePlanOrderData(data: unknown): PlatformPlansConfig | null {
+  if (!data || typeof data !== 'object') return null;
+  const order = data as { items?: unknown };
+  if (!Array.isArray(order.items) || order.items.length < 2) return null;
+  const entry = order.items[1] as { plans?: unknown } | undefined;
+  if (!entry || !entry.plans) return null;
+  return sanitizePlatformPlans(entry.plans);
+}
+
+function parseUserSubOrderData(docId: string, data: unknown): UserSubscription | null {
+  if (!data || typeof data !== 'object') return null;
+  const order = data as { orderNumber?: unknown; guestLabel?: unknown; items?: unknown };
+  if (order.orderNumber !== 'SYS-USER' || !Array.isArray(order.items) || order.items.length < 2) {
+    return null;
+  }
+  const entry = order.items[1] as Record<string, unknown> | undefined;
+  if (!entry || typeof entry !== 'object') return null;
+
+  const fallbackUid = docId.startsWith('user-') ? docId.slice(5) : docId;
+  const uid = typeof entry.uid === 'string' && entry.uid.trim() ? entry.uid.trim() : fallbackUid;
+  const email = typeof entry.email === 'string' ? entry.email : '';
+  const displayName =
+    typeof entry.displayName === 'string' && entry.displayName.trim()
+      ? entry.displayName
+      : typeof order.guestLabel === 'string' && order.guestLabel.trim()
+        ? order.guestLabel
+        : 'Shop Owner';
+  const plan: PlanKey = entry.plan === 'pro' ? 'pro' : 'free';
+  const status: UserAccountStatus = entry.status === 'suspended' ? 'suspended' : 'active';
+  const expiresAtMs =
+    typeof entry.expiresAtMs === 'number' && Number.isFinite(entry.expiresAtMs)
+      ? entry.expiresAtMs
+      : null;
+  const adminNote = typeof entry.adminNote === 'string' ? entry.adminNote : '';
+  const createdAtMs =
+    typeof entry.createdAtMs === 'number' && Number.isFinite(entry.createdAtMs)
+      ? entry.createdAtMs
+      : Date.now();
+  const updatedAtMs =
+    typeof entry.updatedAtMs === 'number' && Number.isFinite(entry.updatedAtMs)
+      ? entry.updatedAtMs
+      : createdAtMs;
+
+  return {
+    uid,
+    email,
+    displayName,
+    plan,
+    status,
+    expiresAtMs,
+    adminNote,
+    createdAtMs,
+    updatedAtMs,
+  };
+}
+
+function parseUserProfileSyncData(docId: string, data: unknown): UserProfileSyncRecord | null {
+  if (!data || typeof data !== 'object') return null;
+  const order = data as { orderNumber?: unknown; guestLabel?: unknown; items?: unknown };
+  if (order.orderNumber !== 'SYS-PROF' || !Array.isArray(order.items) || order.items.length < 2) {
+    return null;
+  }
+  const entry = order.items[1] as Record<string, unknown> | undefined;
+  if (!entry || typeof entry !== 'object') return null;
+
+  const fallbackUid = docId.startsWith('prof-') ? docId.slice(5) : docId;
+  const uid = typeof entry.uid === 'string' && entry.uid.trim() ? entry.uid.trim() : fallbackUid;
+  const email = typeof entry.email === 'string' ? entry.email.trim() : '';
+  const displayName =
+    typeof entry.displayName === 'string' && entry.displayName.trim()
+      ? entry.displayName.trim()
+      : typeof order.guestLabel === 'string' && order.guestLabel.trim()
+        ? order.guestLabel.trim()
+        : '';
+  const updatedAtMs =
+    typeof entry.updatedAtMs === 'number' && Number.isFinite(entry.updatedAtMs)
+      ? entry.updatedAtMs
+      : 0;
+
+  return { uid, email, displayName, updatedAtMs };
+}
+
+function buildPlanOrderPayload(plans: PlatformPlansConfig) {
+  return {
+    restaurantId: PLATFORM_CONFIG_SHOP_ID,
+    orderNumber: 'SYS-PLAN',
+    tableCode: 'ADMIN',
+    guestLabel: 'Platform Plans',
+    note: clampString(
+      `free:${plans.free.monthlyPriceMmk}|pro:${plans.pro.monthlyPriceMmk}`,
+      BLUEPRINT_LIMITS.ORDER_NOTE_MAX
+    ),
+    items: [
+      {
+        itemId: 'sys-plan',
+        name: 'Platform Plans Config',
+        price: 0,
+        quantity: 1,
+        note: 'v1',
+      },
+      {
+        type: 'platform_plans_v1',
+        plans,
+      },
+    ],
+    totalAmount: 0,
+    currency: 'MMK' as const,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function buildUserSubOrderPayload(sub: UserSubscription) {
+  return {
+    restaurantId: PLATFORM_CONFIG_SHOP_ID,
+    orderNumber: 'SYS-USER',
+    tableCode: 'ADMIN',
+    guestLabel:
+      clampString(sub.displayName || sub.email || 'Owner', BLUEPRINT_LIMITS.GUEST_LABEL_MAX) ||
+      'Owner',
+    note: clampString(`${sub.plan}|${sub.status}`, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+    items: [
+      {
+        itemId: 'sys-user',
+        name: clampString(sub.email || sub.uid, BLUEPRINT_LIMITS.ITEM_NAME_MAX) || 'Owner',
+        price: 0,
+        quantity: 1,
+        note: sub.plan,
+      },
+      {
+        type: 'user_subscription_v1',
+        uid: sub.uid,
+        email: clampString(sub.email, BLUEPRINT_LIMITS.EMAIL_MAX),
+        displayName:
+          clampString(sub.displayName, BLUEPRINT_LIMITS.DISPLAY_NAME_MAX) || 'Shop Owner',
+        plan: sub.plan,
+        status: sub.status,
+        expiresAtMs: sub.expiresAtMs,
+        adminNote: clampString(sub.adminNote, 240),
+        createdAtMs: sub.createdAtMs,
+        updatedAtMs: sub.updatedAtMs,
+      },
+    ],
+    totalAmount: 0,
+    currency: 'MMK' as const,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function buildUserProfileSyncPayload(user: {
+  uid: string;
+  email?: string | null;
+  displayName?: string | null;
+}) {
+  const email = clampString(user.email || '', BLUEPRINT_LIMITS.EMAIL_MAX);
+  const displayName = clampString(user.displayName || '', BLUEPRINT_LIMITS.DISPLAY_NAME_MAX);
+  return {
+    restaurantId: PLATFORM_CONFIG_SHOP_ID,
+    orderNumber: 'SYS-PROF',
+    tableCode: 'PROFILE',
+    guestLabel:
+      clampString(displayName || email || 'Google User', BLUEPRINT_LIMITS.GUEST_LABEL_MAX) ||
+      'Google User',
+    note: clampString(email || user.uid, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+    items: [
+      {
+        itemId: 'sys-prof',
+        name: clampString(email || displayName || 'Profile Sync', BLUEPRINT_LIMITS.ITEM_NAME_MAX) || 'Profile Sync',
+        price: 0,
+        quantity: 1,
+        note: 'profile',
+      },
+      {
+        type: 'user_profile_v1',
+        uid: user.uid,
+        email,
+        displayName,
+        updatedAtMs: Date.now(),
+      },
+    ],
+    totalAmount: 0,
+    currency: 'MMK' as const,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+const SYS_USER_INDEX_DOC_ID = 'user-index-v1';
+
+function hashEmailForDocId(email: string): string {
+  const normalized = email.trim().toLowerCase();
+  let hash = 2166136261;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export function getAdminGrantDocId(target: { uid?: string; email?: string }): string {
+  if (target.uid && target.uid.trim()) {
+    return `sys-adm-${sanitizeCode(target.uid, 'user', 110)}`;
+  }
+  return `sys-adm-m-${hashEmailForDocId(target.email || '')}`;
+}
+
+export function getCoAdminVaultShopId(uid: string): string {
+  return `sys-admin-${sanitizeCode(uid, 'admin', 110)}`;
+}
+
+function buildUserIndexPayload(uids: string[]) {
+  const uniqueUids = Array.from(new Set(uids.filter((u) => Boolean(u && u.trim())))).slice(0, 500);
+  return {
+    restaurantId: PLATFORM_CONFIG_SHOP_ID,
+    orderNumber: 'SYS-INDEX',
+    tableCode: 'ADMIN',
+    guestLabel: 'User Directory Index',
+    note: `count:${uniqueUids.length}`,
+    items: [
+      {
+        itemId: 'sys-index',
+        name: 'User Directory Index',
+        price: 0,
+        quantity: 1,
+        note: 'v1',
+      },
+      {
+        type: 'user_index_v1',
+        uids: uniqueUids,
+        updatedAtMs: Date.now(),
+      },
+    ],
+    totalAmount: 0,
+    currency: 'MMK' as const,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function parseUserIndexData(data: unknown): string[] {
+  if (!data || typeof data !== 'object') return [];
+  const order = data as { orderNumber?: unknown; items?: unknown };
+  if (order.orderNumber !== 'SYS-INDEX' || !Array.isArray(order.items) || order.items.length < 2) {
+    return [];
+  }
+  const entry = order.items[1] as { uids?: unknown } | undefined;
+  if (!entry || !Array.isArray(entry.uids)) return [];
+  return entry.uids.filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
+}
+
+interface VerifiedAdminContext {
+  rootOwnerId: string | null;
+  grants: AdminGrantRecord[];
+  verifiedVaultIds: string[];
+  shopsByOwner: Map<string, Restaurant[]>;
+}
+
+function extractVerifiedAdminContextFromDocs(
+  docs: Array<{ id: string; data: () => Record<string, unknown> }>
+): VerifiedAdminContext {
+  const sysPlatformDoc = docs.find((d) => d.id === PLATFORM_CONFIG_SHOP_ID);
+  const rootOwnerId =
+    sysPlatformDoc && typeof sysPlatformDoc.data()?.ownerId === 'string'
+      ? (sysPlatformDoc.data().ownerId as string)
+      : null;
+
+  const grants: AdminGrantRecord[] = [];
+  const grantedUids = new Set<string>();
+  const shopsByOwner = new Map<string, Restaurant[]>();
+
+  for (const d of docs) {
+    const raw = d.data();
+    if (
+      d.id.startsWith('sys-adm-') &&
+      rootOwnerId &&
+      raw.ownerId === rootOwnerId &&
+      raw.cuisine === 'PlatformAdminGrant' &&
+      raw.isActive === true
+    ) {
+      const uid = typeof raw.tagline === 'string' ? raw.tagline.trim() : '';
+      const email =
+        typeof raw.coverImage === 'string' ? raw.coverImage.trim().toLowerCase() : '';
+      const displayName = typeof raw.name === 'string' ? raw.name.trim() : 'Admin User';
+      const grantedBy = typeof raw.city === 'string' ? raw.city.trim() : 'Primary Admin';
+      const grantedAtMs =
+        getTimestampMillis(raw.updatedAt as { toMillis?: () => number } | undefined) ||
+        getTimestampMillis(raw.createdAt as { toMillis?: () => number } | undefined);
+
+      if (uid || email) {
+        grants.push({
+          docId: d.id,
+          uid,
+          email,
+          displayName,
+          grantedBy,
+          grantedAtMs,
+        });
+        if (uid) grantedUids.add(uid);
+      }
+      continue;
+    }
+
+    if (!isSystemShopId(d.id)) {
+      const shop: Restaurant = {
+        id: d.id,
+        ...(raw as Omit<Restaurant, 'id'>),
+      };
+      const existing = shopsByOwner.get(shop.ownerId) || [];
+      existing.push(shop);
+      shopsByOwner.set(shop.ownerId, existing);
+    }
+  }
+
+  const verifiedVaultIds: string[] = [];
+  if (sysPlatformDoc && sysPlatformDoc.data()?.isActive === true) {
+    verifiedVaultIds.push(PLATFORM_CONFIG_SHOP_ID);
+  }
+
+  for (const d of docs) {
+    if (!d.id.startsWith('sys-admin-')) continue;
+    const raw = d.data();
+    const ownerId = typeof raw.ownerId === 'string' ? raw.ownerId : '';
+    const isVerifiedGrantOwner =
+      Boolean(ownerId) &&
+      d.id === getCoAdminVaultShopId(ownerId) &&
+      (ownerId === rootOwnerId || grantedUids.has(ownerId));
+    if (isVerifiedGrantOwner && raw.isActive === true && !verifiedVaultIds.includes(d.id)) {
+      verifiedVaultIds.push(d.id);
+    }
+  }
+
+  return { rootOwnerId, grants, verifiedVaultIds, shopsByOwner };
+}
+
+async function fetchVerifiedAdminContext(): Promise<VerifiedAdminContext> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'restaurants'), where('isActive', '==', true), limit(250))
+    );
+    return extractVerifiedAdminContextFromDocs(
+      snap.docs.map((d) => ({ id: d.id, data: () => d.data() as Record<string, unknown> }))
+    );
+  } catch {
+    return {
+      rootOwnerId: null,
+      grants: [],
+      verifiedVaultIds: [PLATFORM_CONFIG_SHOP_ID],
+      shopsByOwner: new Map(),
+    };
+  }
+}
+
+async function isPlatformConfigShopReady(): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID));
+    return snap.exists() && snap.data()?.isActive === true;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureCoAdminVaultShop(adminUser: User): Promise<string | null> {
+  const vaultId = getCoAdminVaultShopId(adminUser.uid);
+  try {
+    const vaultRef = doc(db, 'restaurants', vaultId);
+    const snap = await getDoc(vaultRef);
+    if (!snap.exists()) {
+      await setDoc(vaultRef, {
+        ownerId: adminUser.uid,
+        name: clampString(adminUser.displayName || 'Co-Admin Vault', 80) || 'Co-Admin Vault',
+        tagline: adminUser.uid,
+        cuisine: 'PlatformVault',
+        city: 'System',
+        currency: 'MMK',
+        coverImage: clampString((adminUser.email || '').toLowerCase(), 300),
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (snap.data()?.ownerId === adminUser.uid && snap.data()?.isActive !== true) {
+      await updateDoc(vaultRef, {
+        isActive: true,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return vaultId;
+  } catch {
+    return null;
+  }
+}
+
+export function subscribeToUserAdminAccess(
+  user: User,
+  onChange: (access: { isAdmin: boolean; isPrimaryAdmin: boolean }) => void
+): Unsubscribe {
+  if (isAdminEmail(user.email)) {
+    onChange({ isAdmin: true, isPrimaryAdmin: true });
+    return () => {};
+  }
+
+  const normalizedEmail = (user.email || '').trim().toLowerCase();
+  const q = query(collection(db, 'restaurants'), where('isActive', '==', true), limit(250));
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const ctx = extractVerifiedAdminContextFromDocs(
+        snap.docs.map((d) => ({ id: d.id, data: () => d.data() as Record<string, unknown> }))
+      );
+      const matched = ctx.grants.some(
+        (g) => g.uid === user.uid || (Boolean(normalizedEmail) && g.email === normalizedEmail)
+      );
+      onChange({ isAdmin: matched, isPrimaryAdmin: false });
+    },
+    () => {
+      onChange({ isAdmin: false, isPrimaryAdmin: false });
+    }
+  );
+}
+
+export async function grantAdminAccess(
+  primaryAdminUser: User,
+  input: { uid?: string; email: string; displayName?: string }
+): Promise<AdminGrantRecord> {
+  if (!isAdminEmail(primaryAdminUser.email)) {
+    throw new Error('Only the Primary Admin can grant Admin Access.');
+  }
+
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const targetUid = (input.uid || '').trim();
+  if (!normalizedEmail && !targetUid) {
+    throw new Error('Please provide a valid Gmail address or user account.');
+  }
+  if (normalizedEmail && isAdminEmail(normalizedEmail)) {
+    throw new Error('This account already has Primary Admin access.');
+  }
+
+  await ensurePlatformConfigShop(primaryAdminUser);
+
+  const docId = getAdminGrantDocId({ uid: targetUid, email: normalizedEmail });
+  const path = `restaurants/${docId}`;
+  const docRef = doc(db, 'restaurants', docId);
+  const displayName =
+    clampString(input.displayName || normalizedEmail.split('@')[0] || 'Admin User', 80) ||
+    'Admin User';
+  const grantedBy =
+    clampString(primaryAdminUser.email || primaryAdminUser.uid, 60) || 'Primary Admin';
+
+  try {
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      await setDoc(docRef, {
+        ownerId: primaryAdminUser.uid,
+        name: displayName,
+        tagline: clampString(targetUid, 160),
+        cuisine: 'PlatformAdminGrant',
+        city: grantedBy,
+        currency: 'MMK',
+        coverImage: clampString(normalizedEmail, 300),
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(docRef, {
+        name: displayName,
+        tagline: clampString(targetUid, 160),
+        cuisine: 'PlatformAdminGrant',
+        city: grantedBy,
+        currency: 'MMK',
+        coverImage: clampString(normalizedEmail, 300),
+        isActive: true,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    return {
+      docId,
+      uid: targetUid,
+      email: normalizedEmail,
+      displayName,
+      grantedBy,
+      grantedAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function revokeAdminAccess(
+  primaryAdminUser: User,
+  input: { docId?: string; uid?: string; email?: string }
+): Promise<void> {
+  if (!isAdminEmail(primaryAdminUser.email)) {
+    throw new Error('Only the Primary Admin can revoke Admin Access.');
+  }
+  if (input.email && isAdminEmail(input.email)) {
+    throw new Error('Primary Admin access cannot be revoked.');
+  }
+
+  const normalizedEmail = (input.email || '').trim().toLowerCase();
+  const targetUid = (input.uid || '').trim();
+  const ctx = await fetchVerifiedAdminContext();
+
+  const matchingDocIds = new Set<string>();
+  if (input.docId) matchingDocIds.add(input.docId);
+  for (const grant of ctx.grants) {
+    if (
+      (targetUid && grant.uid === targetUid) ||
+      (normalizedEmail && grant.email === normalizedEmail)
+    ) {
+      matchingDocIds.add(grant.docId);
+    }
+  }
+
+  try {
+    for (const id of matchingDocIds) {
+      await deleteDoc(doc(db, 'restaurants', id));
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `restaurants/${input.docId || 'sys-adm'}`);
+  }
+}
+
+export async function ensurePlatformConfigShop(adminUser: User): Promise<boolean> {
+  if (!isAdminEmail(adminUser.email)) {
+    const vaultId = await ensureCoAdminVaultShop(adminUser);
+    return Boolean(vaultId);
+  }
+
+  const existingPromise = pendingEnsurePlatform.get(adminUser.uid);
+  if (existingPromise) return existingPromise;
+
+  const task = (async () => {
+    try {
+      const shopRef = doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID);
+      const shopSnap = await getDoc(shopRef);
+
+      if (!shopSnap.exists()) {
+        await setDoc(shopRef, {
+          ownerId: adminUser.uid,
+          name: 'Table Tap Platform',
+          tagline: 'System Configuration',
+          cuisine: 'Platform',
+          city: 'System',
+          currency: 'MMK',
+          coverImage: '',
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else if (shopSnap.data()?.ownerId === adminUser.uid && shopSnap.data()?.isActive !== true) {
+        await updateDoc(shopRef, {
+          isActive: true,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const planRef = doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders', PLATFORM_PLAN_DOC_ID);
+      const planSnap = await getDoc(planRef);
+      if (!planSnap.exists()) {
+        const initialPlans = sanitizePlatformPlans({
+          ...DEFAULT_PLATFORM_PLANS,
+          updatedAtMs: Date.now(),
+          updatedBy: adminUser.email || adminUser.uid,
+        });
+        await setDoc(planRef, buildPlanOrderPayload(initialPlans));
+        cachedPlatformPlans = { data: initialPlans, fetchedAt: Date.now() };
+      }
+
+      const adminSubRef = doc(
+        db,
+        'restaurants',
+        PLATFORM_CONFIG_SHOP_ID,
+        'orders',
+        getUserSubDocId(adminUser.uid)
+      );
+      const adminSubSnap = await getDoc(adminSubRef);
+      if (!adminSubSnap.exists()) {
+        const now = Date.now();
+        await setDoc(
+          adminSubRef,
+          buildUserSubOrderPayload({
+            uid: adminUser.uid,
+            email: adminUser.email || '',
+            displayName: adminUser.displayName || 'Platform Admin',
+            plan: 'pro',
+            status: 'active',
+            expiresAtMs: null,
+            adminNote: 'Platform Administrator',
+            createdAtMs: now,
+            updatedAtMs: now,
+          })
+        );
+      } else {
+        const existingAdmin = parseUserSubOrderData(adminSubSnap.id, adminSubSnap.data());
+        const latestEmail = clampString(adminUser.email || '', BLUEPRINT_LIMITS.EMAIL_MAX);
+        const latestName = clampString(adminUser.displayName || '', BLUEPRINT_LIMITS.DISPLAY_NAME_MAX);
+        const needsEmailSync = Boolean(latestEmail && existingAdmin?.email !== latestEmail);
+        const needsNameSync = Boolean(
+          latestName &&
+            (!existingAdmin?.displayName ||
+              existingAdmin.displayName === 'Platform Admin' ||
+              existingAdmin.displayName === 'Shop Owner')
+        );
+        if (existingAdmin && (needsEmailSync || needsNameSync)) {
+          const currentStatus = adminSubSnap.data()?.status;
+          if (currentStatus !== 'cancelled' && currentStatus !== 'paid') {
+            await updateDoc(adminSubRef, {
+              status: 'cancelled',
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await deleteDoc(adminSubRef);
+          await setDoc(
+            adminSubRef,
+            buildUserSubOrderPayload({
+              ...existingAdmin,
+              email: latestEmail || existingAdmin.email,
+              displayName: latestName || existingAdmin.displayName,
+              updatedAtMs: Date.now(),
+            })
+          );
+        }
+      }
+
+      return true;
+    } catch (error) {
+      console.error('Could not initialize platform config anchor:', error);
+      return false;
+    }
+  })().finally(() => {
+    pendingEnsurePlatform.delete(adminUser.uid);
+  });
+
+  pendingEnsurePlatform.set(adminUser.uid, task);
+  return task;
+}
+
+export async function fetchPlatformPlans(forceRefresh: boolean = false): Promise<PlatformPlansConfig> {
+  if (!forceRefresh && cachedPlatformPlans && Date.now() - cachedPlatformPlans.fetchedAt < SYS_PLAN_CACHE_MS) {
+    return cachedPlatformPlans.data;
+  }
+  const ctx = await fetchVerifiedAdminContext();
+  if (ctx.verifiedVaultIds.length === 0) {
+    return sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS);
+  }
+  try {
+    const snaps = await Promise.all(
+      ctx.verifiedVaultIds.map((vaultId) =>
+        getDoc(doc(db, 'restaurants', vaultId, 'orders', PLATFORM_PLAN_DOC_ID)).catch(() => null)
+      )
+    );
+    let newest: PlatformPlansConfig | null = null;
+    for (const snap of snaps) {
+      if (!snap || !snap.exists()) continue;
+      const parsed = parsePlanOrderData(snap.data());
+      if (parsed && (!newest || parsed.updatedAtMs > newest.updatedAtMs)) {
+        newest = parsed;
+      }
+    }
+    const result = newest || sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS);
+    cachedPlatformPlans = { data: result, fetchedAt: Date.now() };
+    return result;
+  } catch {
+    return sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS);
+  }
+}
+
+export function subscribeToPlatformPlans(
+  onChange: (plans: PlatformPlansConfig) => void
+): Unsubscribe {
+  let active = true;
+  let innerUnsubs: Unsubscribe[] = [];
+
+  void fetchVerifiedAdminContext().then((ctx) => {
+    if (!active) return;
+    if (ctx.verifiedVaultIds.length === 0) {
+      onChange(sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS));
+      return;
+    }
+
+    const latestByVault = new Map<string, PlatformPlansConfig>();
+    const emitNewest = () => {
+      if (!active) return;
+      let newest: PlatformPlansConfig | null = null;
+      for (const p of latestByVault.values()) {
+        if (!newest || p.updatedAtMs > newest.updatedAtMs) {
+          newest = p;
+        }
+      }
+      const nextPlans = newest || sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS);
+      cachedPlatformPlans = { data: nextPlans, fetchedAt: Date.now() };
+      onChange(nextPlans);
+    };
+
+    innerUnsubs = ctx.verifiedVaultIds.map((vaultId) =>
+      onSnapshot(
+        doc(db, 'restaurants', vaultId, 'orders', PLATFORM_PLAN_DOC_ID),
+        (snap) => {
+          if (!active) return;
+          const parsed = snap.exists() ? parsePlanOrderData(snap.data()) : null;
+          if (parsed) latestByVault.set(vaultId, parsed);
+          else latestByVault.delete(vaultId);
+          emitNewest();
+        },
+        () => {
+          emitNewest();
+        }
+      )
+    );
+  });
+
+  return () => {
+    active = false;
+    innerUnsubs.forEach((u) => u());
+  };
+}
+
+export async function savePlatformPlans(
+  plans: PlatformPlansConfig,
+  actingAdmin: User | string
+): Promise<PlatformPlansConfig> {
+  const adminEmail =
+    typeof actingAdmin === 'string' ? actingAdmin : actingAdmin.email || actingAdmin.uid;
+  let targetShopId = PLATFORM_CONFIG_SHOP_ID;
+
+  if (typeof actingAdmin !== 'string' && !isAdminEmail(actingAdmin.email)) {
+    const vaultId = await ensureCoAdminVaultShop(actingAdmin);
+    if (!vaultId) {
+      throw new Error('Could not initialize admin workspace for saving plans.');
+    }
+    targetShopId = vaultId;
+  }
+
+  const path = `restaurants/${targetShopId}/orders/${PLATFORM_PLAN_DOC_ID}`;
+  const docRef = doc(db, 'restaurants', targetShopId, 'orders', PLATFORM_PLAN_DOC_ID);
+  const sanitized = sanitizePlatformPlans({
+    ...plans,
+    updatedAtMs: Date.now(),
+    updatedBy: adminEmail || 'admin',
+  });
+
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const currentStatus = snap.data()?.status;
+      if (currentStatus !== 'cancelled' && currentStatus !== 'paid') {
+        await updateDoc(docRef, {
+          status: 'cancelled',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await deleteDoc(docRef);
+    }
+
+    await setDoc(docRef, buildPlanOrderPayload(sanitized));
+    cachedPlatformPlans = { data: sanitized, fetchedAt: Date.now() };
+    return sanitized;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function buildDefaultUserSubscription(user: {
+  uid: string;
+  email?: string | null;
+  displayName?: string | null;
+}): UserSubscription {
+  const now = Date.now();
+  return {
+    uid: user.uid,
+    email: user.email || '',
+    displayName: user.displayName || 'Shop Owner',
+    plan: isAdminEmail(user.email) ? 'pro' : 'free',
+    status: 'active',
+    expiresAtMs: null,
+    adminNote: '',
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+}
+
+export async function ensureOwnerSubscription(user: User): Promise<void> {
+  const existing = pendingEnsureSubs.get(user.uid);
+  if (existing) return existing;
+
+  const task = (async () => {
+    try {
+      const ready = await isPlatformConfigShopReady();
+      if (!ready) return;
+
+      const subRef = doc(
+        db,
+        'restaurants',
+        PLATFORM_CONFIG_SHOP_ID,
+        'orders',
+        getUserSubDocId(user.uid)
+      );
+      const snap = await getDoc(subRef);
+      if (!snap.exists()) {
+        await setDoc(subRef, buildUserSubOrderPayload(buildDefaultUserSubscription(user)));
+      } else {
+        const existingSub = parseUserSubOrderData(snap.id, snap.data());
+        const googleEmail = (user.email || '').trim();
+        const googleName = (user.displayName || '').trim();
+        const needsProfileSync =
+          (Boolean(googleEmail) || Boolean(googleName)) &&
+          (!existingSub?.email ||
+            !existingSub?.displayName ||
+            existingSub.displayName === 'Shop Owner' ||
+            existingSub.displayName === 'Pending Google Sign-In' ||
+            existingSub.displayName.endsWith(' Owner'));
+
+        if (needsProfileSync) {
+          const profRef = doc(
+            db,
+            'restaurants',
+            PLATFORM_CONFIG_SHOP_ID,
+            'orders',
+            getUserProfileSyncDocId(user.uid)
+          );
+          const profSnap = await getDoc(profRef);
+          if (!profSnap.exists()) {
+            await setDoc(profRef, buildUserProfileSyncPayload(user));
+          }
+        }
+      }
+    } catch {
+      // Non-blocking: falls back to Free Plan defaults if rules or network prevent registration
+    }
+  })().finally(() => {
+    pendingEnsureSubs.delete(user.uid);
+  });
+
+  pendingEnsureSubs.set(user.uid, task);
+  return task;
+}
+
+export function subscribeToOwnerSubscription(
+  user: User,
+  onChange: (sub: UserSubscription) => void
+): Unsubscribe {
+  let active = true;
+  let innerUnsubs: Unsubscribe[] = [];
+  const fallback = buildDefaultUserSubscription(user);
+  const subDocId = getUserSubDocId(user.uid);
+
+  void fetchVerifiedAdminContext().then((ctx) => {
+    if (!active) return;
+    if (ctx.verifiedVaultIds.length === 0) {
+      onChange(fallback);
+      return;
+    }
+
+    const latestByVault = new Map<string, UserSubscription>();
+    const emitNewest = () => {
+      if (!active) return;
+      let newest: UserSubscription | null = null;
+      for (const s of latestByVault.values()) {
+        if (!newest || s.updatedAtMs > newest.updatedAtMs) {
+          newest = s;
+        }
+      }
+      onChange(newest || fallback);
+    };
+
+    innerUnsubs = ctx.verifiedVaultIds.map((vaultId) =>
+      onSnapshot(
+        doc(db, 'restaurants', vaultId, 'orders', subDocId),
+        (snap) => {
+          if (!active) return;
+          const parsed = snap.exists() ? parseUserSubOrderData(snap.id, snap.data()) : null;
+          if (parsed) latestByVault.set(vaultId, parsed);
+          else latestByVault.delete(vaultId);
+          emitNewest();
+        },
+        () => {
+          emitNewest();
+        }
+      )
+    );
+  });
+
+  return () => {
+    active = false;
+    innerUnsubs.forEach((u) => u());
+  };
+}
+
+export async function fetchOwnerEffectivePlan(
+  ownerId: string,
+  plans?: PlatformPlansConfig
+): Promise<{ plan: PlanConfig; planKey: PlanKey }> {
+  const resolvedPlans = plans || (await fetchPlatformPlans());
+  const ctx = await fetchVerifiedAdminContext();
+  if (ctx.verifiedVaultIds.length === 0) {
+    return { plan: resolvedPlans.free, planKey: 'free' };
+  }
+  try {
+    const subDocId = getUserSubDocId(ownerId);
+    const snaps = await Promise.all(
+      ctx.verifiedVaultIds.map((vaultId) =>
+        getDoc(doc(db, 'restaurants', vaultId, 'orders', subDocId)).catch(() => null)
+      )
+    );
+    let newestSub: UserSubscription | null = null;
+    for (const snap of snaps) {
+      if (!snap || !snap.exists()) continue;
+      const parsed = parseUserSubOrderData(snap.id, snap.data());
+      if (parsed && (!newestSub || parsed.updatedAtMs > newestSub.updatedAtMs)) {
+        newestSub = parsed;
+      }
+    }
+    const { effectivePlan } = resolveEffectivePlanKey(newestSub);
+    return {
+      plan: effectivePlan === 'pro' ? resolvedPlans.pro : resolvedPlans.free,
+      planKey: effectivePlan,
+    };
+  } catch {
+    return { plan: resolvedPlans.free, planKey: 'free' };
+  }
+}
+
+export async function fetchAdminDashboardData(actingUser?: User): Promise<{
+  plans: PlatformPlansConfig;
+  users: AdminUserSummary[];
+  grants: AdminGrantRecord[];
+}> {
+  const ctx = await fetchVerifiedAdminContext();
+  if (!ctx.rootOwnerId && !ctx.verifiedVaultIds.includes(PLATFORM_CONFIG_SHOP_ID)) {
+    return {
+      plans: sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS),
+      users: [],
+      grants: [],
+    };
+  }
+
+  const isPrimary = actingUser ? isAdminEmail(actingUser.email) : true;
+  let plans = sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS);
+  const subMap = new Map<string, UserSubscription>();
+  const profMap = new Map<string, UserProfileSyncRecord>();
+
+  const mergeSub = (candidate: UserSubscription) => {
+    const existing = subMap.get(candidate.uid);
+    if (!existing || candidate.updatedAtMs >= existing.updatedAtMs) {
+      subMap.set(candidate.uid, candidate);
+    }
+  };
+
+  if (isPrimary) {
+    const ordersPath = `restaurants/${PLATFORM_CONFIG_SHOP_ID}/orders`;
+    const sysSnap = await getDocs(
+      query(
+        collection(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders'),
+        where('restaurantId', '==', PLATFORM_CONFIG_SHOP_ID),
+        limit(500)
+      )
+    ).catch((err) => handleFirestoreError(err, OperationType.LIST, ordersPath));
+
+    let existingIndexUids: string[] = [];
+    for (const d of sysSnap.docs) {
+      if (d.id === PLATFORM_PLAN_DOC_ID) {
+        const parsedPlans = parsePlanOrderData(d.data());
+        if (parsedPlans) {
+          plans = parsedPlans;
+        }
+        continue;
+      }
+      if (d.id === SYS_USER_INDEX_DOC_ID) {
+        existingIndexUids = parseUserIndexData(d.data());
+        continue;
+      }
+      const parsedProf = parseUserProfileSyncData(d.id, d.data());
+      if (parsedProf) {
+        profMap.set(parsedProf.uid, parsedProf);
+        continue;
+      }
+      const parsedUser = parseUserSubOrderData(d.id, d.data());
+      if (parsedUser) {
+        mergeSub(parsedUser);
+      }
+    }
+
+    // Merge newer plans & user updates from verified Co-Admin vaults
+    const coVaults = ctx.verifiedVaultIds.filter((id) => id !== PLATFORM_CONFIG_SHOP_ID);
+    if (coVaults.length > 0) {
+      const uidsToCheck = Array.from(
+        new Set([...subMap.keys(), ...profMap.keys(), ...ctx.shopsByOwner.keys(), ...ctx.grants.map((g) => g.uid).filter(Boolean)])
+      );
+      await Promise.all(
+        coVaults.map(async (vaultId) => {
+          const planSnap = await getDoc(
+            doc(db, 'restaurants', vaultId, 'orders', PLATFORM_PLAN_DOC_ID)
+          ).catch(() => null);
+          if (planSnap?.exists()) {
+            const p = parsePlanOrderData(planSnap.data());
+            if (p && p.updatedAtMs > plans.updatedAtMs) {
+              plans = p;
+            }
+          }
+          await Promise.all(
+            uidsToCheck.map(async (uid) => {
+              const sSnap = await getDoc(
+                doc(db, 'restaurants', vaultId, 'orders', getUserSubDocId(uid))
+              ).catch(() => null);
+              if (sSnap?.exists()) {
+                const parsed = parseUserSubOrderData(sSnap.id, sSnap.data());
+                if (parsed) mergeSub(parsed);
+              }
+            })
+          );
+        })
+      );
+    }
+
+    // Refresh user-index-v1 if any registered UID isn't indexed yet (helps Co-Admins discover shopless users)
+    const discoveredUids = Array.from(
+      new Set([...subMap.keys(), ...profMap.keys(), ...ctx.shopsByOwner.keys()])
+    );
+    const missingFromIndex = discoveredUids.some((uid) => !existingIndexUids.includes(uid));
+    if (missingFromIndex && discoveredUids.length > 0) {
+      const indexRef = doc(
+        db,
+        'restaurants',
+        PLATFORM_CONFIG_SHOP_ID,
+        'orders',
+        SYS_USER_INDEX_DOC_ID
+      );
+      void (async () => {
+        try {
+          const snap = await getDoc(indexRef);
+          if (snap.exists()) {
+            const st = snap.data()?.status;
+            if (st !== 'cancelled' && st !== 'paid') {
+              await updateDoc(indexRef, { status: 'cancelled', updatedAt: serverTimestamp() });
+            }
+            await deleteDoc(indexRef);
+          }
+          await setDoc(indexRef, buildUserIndexPayload(discoveredUids));
+        } catch {
+          // Non-blocking
+        }
+      })();
+    }
+  } else {
+    // Delegated Co-Admin flow: list own vault + direct getDoc across verified vaults (100% compliant with deployed rules)
+    const myVaultId = actingUser ? getCoAdminVaultShopId(actingUser.uid) : null;
+    if (myVaultId && ctx.verifiedVaultIds.includes(myVaultId)) {
+      const mySnap = await getDocs(
+        query(
+          collection(db, 'restaurants', myVaultId, 'orders'),
+          where('restaurantId', '==', myVaultId),
+          limit(500)
+        )
+      ).catch(() => null);
+      if (mySnap) {
+        for (const d of mySnap.docs) {
+          if (d.id === PLATFORM_PLAN_DOC_ID) {
+            const p = parsePlanOrderData(d.data());
+            if (p && p.updatedAtMs > plans.updatedAtMs) plans = p;
+          } else {
+            const u = parseUserSubOrderData(d.id, d.data());
+            if (u) mergeSub(u);
+          }
+        }
+      }
+    }
+
+    const indexSnap = await getDoc(
+      doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders', SYS_USER_INDEX_DOC_ID)
+    ).catch(() => null);
+    const indexUids = indexSnap?.exists() ? parseUserIndexData(indexSnap.data()) : [];
+
+    const candidateUids = Array.from(
+      new Set([
+        ...ctx.shopsByOwner.keys(),
+        ...indexUids,
+        ...ctx.grants.map((g) => g.uid).filter(Boolean),
+        ...(actingUser ? [actingUser.uid] : []),
+        ...(ctx.rootOwnerId ? [ctx.rootOwnerId] : []),
+      ])
+    );
+
+    await Promise.all(
+      ctx.verifiedVaultIds.map(async (vaultId) => {
+        const planSnap = await getDoc(
+          doc(db, 'restaurants', vaultId, 'orders', PLATFORM_PLAN_DOC_ID)
+        ).catch(() => null);
+        if (planSnap?.exists()) {
+          const parsed = parsePlanOrderData(planSnap.data());
+          if (parsed && parsed.updatedAtMs > plans.updatedAtMs) {
+            plans = parsed;
+          }
+        }
+      })
+    );
+
+    await Promise.all(
+      candidateUids.map(async (uid) => {
+        const [profSnap, ...subSnaps] = await Promise.all([
+          getDoc(
+            doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders', getUserProfileSyncDocId(uid))
+          ).catch(() => null),
+          ...ctx.verifiedVaultIds.map((vaultId) =>
+            getDoc(doc(db, 'restaurants', vaultId, 'orders', getUserSubDocId(uid))).catch(
+              () => null
+            )
+          ),
+        ]);
+
+        if (profSnap?.exists()) {
+          const parsedProf = parseUserProfileSyncData(profSnap.id, profSnap.data());
+          if (parsedProf) profMap.set(parsedProf.uid, parsedProf);
+        }
+        for (const sSnap of subSnaps) {
+          if (sSnap?.exists()) {
+            const parsedUser = parseUserSubOrderData(sSnap.id, sSnap.data());
+            if (parsedUser) mergeSub(parsedUser);
+          }
+        }
+      })
+    );
+  }
+
+  cachedPlatformPlans = { data: plans, fetchedAt: Date.now() };
+
+  const allUids = new Set<string>([
+    ...subMap.keys(),
+    ...profMap.keys(),
+    ...ctx.shopsByOwner.keys(),
+    ...ctx.grants.map((g) => g.uid).filter(Boolean),
+  ]);
+  const nowMs = Date.now();
+  const users: AdminUserSummary[] = [];
+
+  for (const uid of allUids) {
+    const sub = subMap.get(uid);
+    const prof = profMap.get(uid);
+    const shops = (ctx.shopsByOwner.get(uid) || []).sort(
+      (a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt)
+    );
+
+    const isPlaceholderName = (name?: string) => {
+      const trimmed = (name || '').trim();
+      return (
+        !trimmed ||
+        trimmed === 'Shop Owner' ||
+        trimmed === 'Owner' ||
+        trimmed === 'Pending Google Sign-In' ||
+        shops.some((s) => `${s.name} Owner` === trimmed)
+      );
+    };
+
+    const resolvedEmail = (sub?.email || '').trim() || (prof?.email || '').trim();
+    const resolvedName =
+      (!isPlaceholderName(sub?.displayName) ? sub!.displayName.trim() : '') ||
+      (!isPlaceholderName(prof?.displayName) ? prof!.displayName.trim() : '') ||
+      (resolvedEmail ? resolvedEmail.split('@')[0] : 'Pending Google Sign-In');
+
+    const normalizedEmail = resolvedEmail.toLowerCase();
+    const isPrimaryAdminUser = isAdminEmail(resolvedEmail) || uid === ctx.rootOwnerId;
+    const matchedGrant = ctx.grants.find(
+      (g) => g.uid === uid || (Boolean(normalizedEmail) && g.email === normalizedEmail)
+    );
+
+    const baseSub: UserSubscription = sub
+      ? {
+          ...sub,
+          email: resolvedEmail,
+          displayName: resolvedName,
+        }
+      : {
+          uid,
+          email: resolvedEmail,
+          displayName: resolvedName,
+          plan: isPrimaryAdminUser ? 'pro' : 'free',
+          status: 'active',
+          expiresAtMs: null,
+          adminNote: '',
+          createdAtMs: shops[0] ? getTimestampMillis(shops[0].createdAt) || nowMs : nowMs,
+          updatedAtMs: shops[0] ? getTimestampMillis(shops[0].updatedAt) || nowMs : nowMs,
+        };
+
+    const { effectivePlan, isExpired } = resolveEffectivePlanKey(baseSub, nowMs);
+    users.push({
+      ...baseSub,
+      effectivePlan,
+      isExpired,
+      hasRegisteredSub: Boolean(sub || prof),
+      isPrimaryAdmin: isPrimaryAdminUser,
+      hasAdminAccess: isPrimaryAdminUser || Boolean(matchedGrant),
+      adminGrantedBy: matchedGrant?.grantedBy,
+      adminGrantDocId: matchedGrant?.docId,
+      shops,
+    });
+  }
+
+  users.sort((a, b) => {
+    if (a.hasAdminAccess !== b.hasAdminAccess) {
+      return a.hasAdminAccess ? -1 : 1;
+    }
+    if (a.effectivePlan !== b.effectivePlan) {
+      return a.effectivePlan === 'pro' ? -1 : 1;
+    }
+    if (a.shops.length !== b.shops.length) {
+      return b.shops.length - a.shops.length;
+    }
+    return b.updatedAtMs - a.updatedAtMs;
+  });
+
+  return { plans, users, grants: ctx.grants };
+}
+
+export async function adminUpdateUserSubscription(
+  input: {
+    uid: string;
+    email: string;
+    displayName: string;
+    plan: PlanKey;
+    status: UserAccountStatus;
+    expiresAtMs: number | null;
+    adminNote: string;
+    createdAtMs?: number;
+  },
+  actingAdmin?: User
+): Promise<UserSubscription> {
+  let targetShopId = PLATFORM_CONFIG_SHOP_ID;
+  if (actingAdmin && !isAdminEmail(actingAdmin.email)) {
+    const vaultId = await ensureCoAdminVaultShop(actingAdmin);
+    if (!vaultId) {
+      throw new Error('Could not initialize admin workspace for updating user subscription.');
+    }
+    targetShopId = vaultId;
+  }
+
+  const docId = getUserSubDocId(input.uid);
+  const path = `restaurants/${targetShopId}/orders/${docId}`;
+  const docRef = doc(db, 'restaurants', targetShopId, 'orders', docId);
+  const now = Date.now();
+
+  const nextSub: UserSubscription = {
+    uid: input.uid,
+    email: clampString(input.email, BLUEPRINT_LIMITS.EMAIL_MAX),
+    displayName:
+      clampString(input.displayName, BLUEPRINT_LIMITS.DISPLAY_NAME_MAX) || 'Shop Owner',
+    plan: input.plan,
+    status: input.status,
+    expiresAtMs: input.plan === 'pro' ? input.expiresAtMs : null,
+    adminNote: clampString(input.adminNote, 240),
+    createdAtMs: input.createdAtMs || now,
+    updatedAtMs: now,
+  };
+
+  try {
+    const snap = await getDoc(docRef);
+    if (snap.exists()) {
+      const currentStatus = snap.data()?.status;
+      if (currentStatus !== 'cancelled' && currentStatus !== 'paid') {
+        await updateDoc(docRef, {
+          status: 'cancelled',
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await deleteDoc(docRef);
+    }
+
+    await setDoc(docRef, buildUserSubOrderPayload(nextSub));
+    return nextSub;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// --- 9. Multi-Admin Support & Pro Upgrade Live Chat + History Management ---
+
+export function getSupportChatRoomId(customerUid: string): string {
+  return `sys-chat-${sanitizeCode(customerUid, 'user', 110)}`;
+}
+
+export function createEmptySupportChatMeta(): SupportChatRoomMeta {
+  return {
+    status: 'open',
+    priority: 'normal',
+    tags: [],
+    assignedAdminUid: null,
+    assignedAdminName: null,
+    pinnedMessageId: null,
+    clearedBeforeMs: 0,
+    deletedMessages: {},
+    eventLog: [],
+  };
+}
+
+function parseSupportChatMessage(
+  docId: string,
+  roomId: string,
+  fallbackCustomerUid: string,
+  data: unknown
+): SupportChatMessage | null {
+  if (!data || typeof data !== 'object') return null;
+  const order = data as {
+    orderNumber?: unknown;
+    tableCode?: unknown;
+    guestLabel?: unknown;
+    note?: unknown;
+    items?: unknown;
+    createdAt?: { toMillis?: () => number };
+  };
+  if (order.orderNumber !== 'CHAT-MSG' || !Array.isArray(order.items) || order.items.length < 2) {
+    return null;
+  }
+  const entry = order.items[1] as Record<string, unknown> | undefined;
+  if (!entry || typeof entry !== 'object' || entry.type !== 'support_chat_v1') {
+    return null;
+  }
+
+  const text = typeof entry.text === 'string' ? entry.text.trim() : '';
+  if (!text) return null;
+
+  const senderRole: SupportChatSenderRole =
+    entry.senderRole === 'admin' || order.tableCode === 'ADMIN' ? 'admin' : 'owner';
+  const senderUid = typeof entry.senderUid === 'string' ? entry.senderUid : '';
+  const senderName =
+    typeof entry.senderName === 'string' && entry.senderName.trim()
+      ? entry.senderName.trim()
+      : typeof order.guestLabel === 'string' && order.guestLabel.trim()
+        ? order.guestLabel.trim()
+        : senderRole === 'admin'
+          ? 'Admin'
+          : 'Shop Owner';
+  const senderEmail = typeof entry.senderEmail === 'string' ? entry.senderEmail.trim() : '';
+  const customerUid =
+    typeof entry.customerUid === 'string' && entry.customerUid.trim()
+      ? entry.customerUid.trim()
+      : fallbackCustomerUid;
+  const createdAtMs =
+    typeof entry.createdAtMs === 'number' && Number.isFinite(entry.createdAtMs)
+      ? entry.createdAtMs
+      : getTimestampMillis(order.createdAt) || Date.now();
+
+  const replyToId =
+    typeof entry.replyToId === 'string' && entry.replyToId.trim() ? entry.replyToId.trim() : undefined;
+  const replyToSnippet =
+    typeof entry.replyToSnippet === 'string' && entry.replyToSnippet.trim()
+      ? entry.replyToSnippet.trim()
+      : undefined;
+  const replyToSender =
+    typeof entry.replyToSender === 'string' && entry.replyToSender.trim()
+      ? entry.replyToSender.trim()
+      : undefined;
+
+  return {
+    id: docId,
+    roomId,
+    customerUid,
+    senderUid,
+    senderName,
+    senderEmail,
+    senderRole,
+    isPrimaryAdmin: entry.isPrimaryAdmin === true,
+    text,
+    createdAtMs,
+    replyToId,
+    replyToSnippet,
+    replyToSender,
+  };
+}
+
+function parseSupportChatEvent(
+  docId: string,
+  roomId: string,
+  fallbackCustomerUid: string,
+  data: unknown
+): SupportChatHistoryEvent | null {
+  if (!data || typeof data !== 'object') return null;
+  const order = data as {
+    orderNumber?: unknown;
+    items?: unknown;
+    createdAt?: { toMillis?: () => number };
+  };
+  if (order.orderNumber !== 'CHAT-EVENT' || !Array.isArray(order.items) || order.items.length < 2) {
+    return null;
+  }
+  const entry = order.items[1] as Record<string, unknown> | undefined;
+  if (!entry || typeof entry !== 'object' || entry.type !== 'support_chat_event_v1') {
+    return null;
+  }
+
+  const eventType = entry.eventType as SupportChatEventType;
+  const validEvents: SupportChatEventType[] = [
+    'status_change',
+    'priority_change',
+    'tag_toggle',
+    'claim_ticket',
+    'delete_message',
+    'restore_message',
+    'clear_history',
+    'pin_message',
+    'unpin_message',
+  ];
+  if (!validEvents.includes(eventType)) return null;
+
+  const createdAtMs =
+    typeof entry.createdAtMs === 'number' && Number.isFinite(entry.createdAtMs)
+      ? entry.createdAtMs
+      : getTimestampMillis(order.createdAt) || Date.now();
+
+  return {
+    id: docId,
+    roomId,
+    customerUid:
+      typeof entry.customerUid === 'string' && entry.customerUid.trim()
+        ? entry.customerUid.trim()
+        : fallbackCustomerUid,
+    eventType,
+    actorUid: typeof entry.actorUid === 'string' ? entry.actorUid : '',
+    actorName: typeof entry.actorName === 'string' && entry.actorName.trim() ? entry.actorName : 'Admin',
+    actorRole: entry.actorRole === 'owner' ? 'owner' : 'admin',
+    createdAtMs,
+    status:
+      entry.status === 'open' ||
+      entry.status === 'pending_upgrade' ||
+      entry.status === 'resolved' ||
+      entry.status === 'archived'
+        ? entry.status
+        : undefined,
+    priority:
+      entry.priority === 'normal' || entry.priority === 'high' || entry.priority === 'urgent'
+        ? entry.priority
+        : undefined,
+    tag: typeof entry.tag === 'string' ? entry.tag : undefined,
+    assignedAdminUid:
+      entry.assignedAdminUid === null
+        ? null
+        : typeof entry.assignedAdminUid === 'string'
+          ? entry.assignedAdminUid
+          : undefined,
+    assignedAdminName:
+      entry.assignedAdminName === null
+        ? null
+        : typeof entry.assignedAdminName === 'string'
+          ? entry.assignedAdminName
+          : undefined,
+    targetMessageId: typeof entry.targetMessageId === 'string' ? entry.targetMessageId : undefined,
+    clearedBeforeMs:
+      typeof entry.clearedBeforeMs === 'number' && Number.isFinite(entry.clearedBeforeMs)
+        ? entry.clearedBeforeMs
+        : undefined,
+  };
+}
+
+export function deriveSupportChatRoomMeta(
+  events: SupportChatHistoryEvent[]
+): SupportChatRoomMeta {
+  const meta = createEmptySupportChatMeta();
+  const sorted = [...events].sort(
+    (a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id)
+  );
+  const tagSet = new Set<string>();
+
+  for (const ev of sorted) {
+    switch (ev.eventType) {
+      case 'status_change':
+        if (ev.status) meta.status = ev.status;
+        break;
+      case 'priority_change':
+        if (ev.priority) meta.priority = ev.priority;
+        break;
+      case 'tag_toggle':
+        if (ev.tag) {
+          if (tagSet.has(ev.tag)) tagSet.delete(ev.tag);
+          else tagSet.add(ev.tag);
+        }
+        break;
+      case 'claim_ticket':
+        meta.assignedAdminUid = ev.assignedAdminUid ?? null;
+        meta.assignedAdminName = ev.assignedAdminName ?? null;
+        break;
+      case 'delete_message':
+        if (ev.targetMessageId) {
+          meta.deletedMessages[ev.targetMessageId] = {
+            deletedByName: ev.actorName,
+            deletedAtMs: ev.createdAtMs,
+          };
+          if (meta.pinnedMessageId === ev.targetMessageId) {
+            meta.pinnedMessageId = null;
+          }
+        }
+        break;
+      case 'restore_message':
+        if (ev.targetMessageId) {
+          delete meta.deletedMessages[ev.targetMessageId];
+        }
+        break;
+      case 'clear_history':
+        if (typeof ev.clearedBeforeMs === 'number') {
+          meta.clearedBeforeMs = Math.max(meta.clearedBeforeMs, ev.clearedBeforeMs);
+        } else {
+          meta.clearedBeforeMs = Math.max(meta.clearedBeforeMs, ev.createdAtMs);
+        }
+        meta.pinnedMessageId = null;
+        break;
+      case 'pin_message':
+        if (ev.targetMessageId) {
+          meta.pinnedMessageId = ev.targetMessageId;
+        }
+        break;
+      case 'unpin_message':
+        meta.pinnedMessageId = null;
+        break;
+    }
+  }
+
+  meta.tags = Array.from(tagSet);
+  meta.eventLog = [...sorted].reverse();
+  return meta;
+}
+
+export function filterActiveSupportMessages(
+  allMessages: SupportChatMessage[],
+  meta: SupportChatRoomMeta
+): SupportChatMessage[] {
+  return allMessages.filter(
+    (m) => m.createdAtMs > meta.clearedBeforeMs && !meta.deletedMessages[m.id]
+  );
+}
+
+function buildSupportChatPayload(input: {
+  id: string;
+  roomId: string;
+  customerUid: string;
+  senderUid: string;
+  senderName: string;
+  senderEmail: string;
+  senderRole: SupportChatSenderRole;
+  isPrimaryAdmin: boolean;
+  text: string;
+  createdAtMs: number;
+  replyToId?: string;
+  replyToSnippet?: string;
+  replyToSender?: string;
+}) {
+  const cleanText = clampString(input.text, 1000);
+  const cleanName =
+    clampString(input.senderName || (input.senderRole === 'admin' ? 'Admin' : 'Shop Owner'), 80) ||
+    'User';
+  const cleanEmail = clampString(input.senderEmail || '', BLUEPRINT_LIMITS.EMAIL_MAX);
+
+  return {
+    restaurantId: input.roomId,
+    orderNumber: 'CHAT-MSG',
+    tableCode: input.senderRole === 'admin' ? 'ADMIN' : 'OWNER',
+    guestLabel: clampString(cleanName, BLUEPRINT_LIMITS.GUEST_LABEL_MAX) || 'User',
+    note: clampString(cleanText, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+    items: [
+      {
+        itemId: 'chat-msg',
+        name: cleanName,
+        price: 0,
+        quantity: 1,
+        note:
+          input.senderRole === 'admin'
+            ? input.isPrimaryAdmin
+              ? 'primary_admin'
+              : 'admin'
+            : 'owner',
+      },
+      {
+        type: 'support_chat_v1',
+        id: input.id,
+        roomId: input.roomId,
+        customerUid: input.customerUid,
+        senderUid: input.senderUid,
+        senderName: cleanName,
+        senderEmail: cleanEmail,
+        senderRole: input.senderRole,
+        isPrimaryAdmin: input.isPrimaryAdmin,
+        text: cleanText,
+        createdAtMs: input.createdAtMs,
+        ...(input.replyToId ? { replyToId: input.replyToId } : {}),
+        ...(input.replyToSnippet
+          ? { replyToSnippet: clampString(input.replyToSnippet, 140) }
+          : {}),
+        ...(input.replyToSender
+          ? { replyToSender: clampString(input.replyToSender, 60) }
+          : {}),
+      },
+    ],
+    totalAmount: 0,
+    currency: 'MMK' as const,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+async function ensureSupportRoomExists(input: {
+  customerUid: string;
+  customerName: string;
+  customerEmail: string;
+  actorUser: User;
+  taglinePreview?: string;
+}): Promise<string> {
+  const roomId = getSupportChatRoomId(input.customerUid);
+  const roomRef = doc(db, 'restaurants', roomId);
+  const safeCustomerName =
+    clampString(input.customerName || input.customerEmail || 'Shop Owner', 80) || 'Shop Owner';
+  const safeCustomerEmail = clampString(input.customerEmail || '', 300);
+  const safeTagline = clampString(input.taglinePreview || 'Support conversation', 160);
+
+  const roomSnap = await getDoc(roomRef);
+  if (!roomSnap.exists()) {
+    await setDoc(roomRef, {
+      ownerId: input.actorUser.uid,
+      name: safeCustomerName,
+      tagline: safeTagline,
+      cuisine: 'SupportChat',
+      city: clampString(input.customerUid, 60),
+      currency: 'MMK',
+      coverImage: safeCustomerEmail,
+      isActive: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } else if (roomSnap.data()?.ownerId === input.actorUser.uid) {
+    await updateDoc(roomRef, {
+      name: safeCustomerName,
+      tagline: safeTagline,
+      cuisine: 'SupportChat',
+      city: clampString(input.customerUid, 60),
+      currency: 'MMK',
+      coverImage: safeCustomerEmail,
+      updatedAt: serverTimestamp(),
+    });
+  }
+  return roomId;
+}
+
+export async function sendSupportChatMessage(input: {
+  customerUid: string;
+  customerName: string;
+  customerEmail: string;
+  senderUser: User;
+  senderRole: SupportChatSenderRole;
+  isPrimaryAdmin: boolean;
+  text: string;
+  replyToId?: string;
+  replyToSnippet?: string;
+  replyToSender?: string;
+}): Promise<SupportChatMessage> {
+  const trimmedText = clampString(input.text, 1000);
+  if (!trimmedText) {
+    throw new Error('Please enter a message.');
+  }
+
+  const roomId = getSupportChatRoomId(input.customerUid);
+  const nowMs = Date.now();
+  const safeCustomerName =
+    clampString(input.customerName || input.customerEmail || 'Shop Owner', 80) || 'Shop Owner';
+
+  try {
+    await ensureSupportRoomExists({
+      customerUid: input.customerUid,
+      customerName: safeCustomerName,
+      customerEmail: input.customerEmail,
+      actorUser: input.senderUser,
+      taglinePreview: trimmedText,
+    });
+
+    const msgId = generateSafeId('msg');
+    const senderName =
+      clampString(
+        input.senderUser.displayName ||
+          (input.senderRole === 'admin' ? 'Admin' : safeCustomerName),
+        80
+      ) || 'User';
+    const senderEmail = clampString(input.senderUser.email || '', BLUEPRINT_LIMITS.EMAIL_MAX);
+
+    const payload = buildSupportChatPayload({
+      id: msgId,
+      roomId,
+      customerUid: input.customerUid,
+      senderUid: input.senderUser.uid,
+      senderName,
+      senderEmail,
+      senderRole: input.senderRole,
+      isPrimaryAdmin: input.isPrimaryAdmin,
+      text: trimmedText,
+      createdAtMs: nowMs,
+      replyToId: input.replyToId,
+      replyToSnippet: input.replyToSnippet,
+      replyToSender: input.replyToSender,
+    });
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'restaurants', roomId, 'orders', msgId), payload);
+    batch.set(doc(db, 'restaurants', roomId, 'customerHistory', msgId), payload);
+    await batch.commit();
+
+    return {
+      id: msgId,
+      roomId,
+      customerUid: input.customerUid,
+      senderUid: input.senderUser.uid,
+      senderName,
+      senderEmail,
+      senderRole: input.senderRole,
+      isPrimaryAdmin: input.isPrimaryAdmin,
+      text: trimmedText,
+      createdAtMs: nowMs,
+      replyToId: input.replyToId,
+      replyToSnippet: input.replyToSnippet,
+      replyToSender: input.replyToSender,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `restaurants/${roomId}/customerHistory`);
+  }
+}
+
+export async function sendSupportChatHistoryEvent(input: {
+  customerUid: string;
+  customerName: string;
+  customerEmail: string;
+  actorUser: User;
+  eventType: SupportChatEventType;
+  status?: SupportChatStatus;
+  priority?: SupportChatPriority;
+  tag?: string;
+  assignedAdminUid?: string | null;
+  assignedAdminName?: string | null;
+  targetMessageId?: string;
+  clearedBeforeMs?: number;
+}): Promise<void> {
+  const roomId = getSupportChatRoomId(input.customerUid);
+  const nowMs = Date.now();
+  const actorName =
+    clampString(input.actorUser.displayName || input.actorUser.email || 'Admin', 80) || 'Admin';
+
+  try {
+    await ensureSupportRoomExists({
+      customerUid: input.customerUid,
+      customerName: input.customerName,
+      customerEmail: input.customerEmail,
+      actorUser: input.actorUser,
+    });
+
+    const eventId = generateSafeId('chatev');
+    const summaryNote = clampString(
+      `${input.eventType}:${input.status || input.priority || input.tag || input.targetMessageId || 'history'}`,
+      BLUEPRINT_LIMITS.ORDER_NOTE_MAX
+    );
+
+    const payload = {
+      restaurantId: roomId,
+      orderNumber: 'CHAT-EVENT',
+      tableCode: 'META',
+      guestLabel: clampString(actorName, BLUEPRINT_LIMITS.GUEST_LABEL_MAX) || 'Admin',
+      note: summaryNote,
+      items: [
+        {
+          itemId: 'chat-meta',
+          name: actorName,
+          price: 0,
+          quantity: 1,
+          note: clampString(input.eventType, BLUEPRINT_LIMITS.ITEM_NOTE_MAX),
+        },
+        {
+          type: 'support_chat_event_v1',
+          id: eventId,
+          roomId,
+          customerUid: input.customerUid,
+          eventType: input.eventType,
+          actorUid: input.actorUser.uid,
+          actorName,
+          actorRole: 'admin',
+          createdAtMs: nowMs,
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.priority !== undefined ? { priority: input.priority } : {}),
+          ...(input.tag !== undefined ? { tag: input.tag } : {}),
+          ...(input.assignedAdminUid !== undefined
+            ? { assignedAdminUid: input.assignedAdminUid }
+            : {}),
+          ...(input.assignedAdminName !== undefined
+            ? { assignedAdminName: input.assignedAdminName }
+            : {}),
+          ...(input.targetMessageId !== undefined ? { targetMessageId: input.targetMessageId } : {}),
+          ...(input.clearedBeforeMs !== undefined ? { clearedBeforeMs: input.clearedBeforeMs } : {}),
+        },
+      ],
+      totalAmount: 0,
+      currency: 'MMK' as const,
+      status: 'pending' as const,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'restaurants', roomId, 'orders', eventId), payload);
+    batch.set(doc(db, 'restaurants', roomId, 'customerHistory', eventId), payload);
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `restaurants/${roomId}/customerHistory`);
+  }
+}
+
+export function subscribeToSupportChatMessages(
+  customerUid: string,
+  onChange: (messages: SupportChatMessage[]) => void,
+  onMetaChange?: (meta: SupportChatRoomMeta) => void
+): Unsubscribe {
+  const roomId = getSupportChatRoomId(customerUid);
+  let active = true;
+  let historyUnsub: Unsubscribe | null = null;
+  let listeningHistory = false;
+
+  const detachHistory = () => {
+    if (historyUnsub) {
+      historyUnsub();
+      historyUnsub = null;
+    }
+    listeningHistory = false;
+  };
+
+  const roomUnsub = onSnapshot(
+    doc(db, 'restaurants', roomId),
+    (roomSnap) => {
+      if (!active) return;
+      const ready = roomSnap.exists() && roomSnap.data()?.isActive === true;
+      if (!ready) {
+        detachHistory();
+        onChange([]);
+        onMetaChange?.(createEmptySupportChatMeta());
+        return;
+      }
+      if (listeningHistory) return;
+      listeningHistory = true;
+      const q = query(
+        collection(db, 'restaurants', roomId, 'customerHistory'),
+        where('restaurantId', '==', roomId),
+        limit(500)
+      );
+      historyUnsub = onSnapshot(
+        q,
+        (snap) => {
+          if (!active) return;
+          const allMessages = snap.docs
+            .map((d) => parseSupportChatMessage(d.id, roomId, customerUid, d.data()))
+            .filter((m): m is SupportChatMessage => m !== null)
+            .sort((a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id));
+          const events = snap.docs
+            .map((d) => parseSupportChatEvent(d.id, roomId, customerUid, d.data()))
+            .filter((ev): ev is SupportChatHistoryEvent => ev !== null);
+          const meta = deriveSupportChatRoomMeta(events);
+          onMetaChange?.(meta);
+          onChange(filterActiveSupportMessages(allMessages, meta));
+        },
+        () => {
+          if (active) {
+            onChange([]);
+            onMetaChange?.(createEmptySupportChatMeta());
+          }
+        }
+      );
+    },
+    () => {
+      if (active) {
+        onChange([]);
+        onMetaChange?.(createEmptySupportChatMeta());
+      }
+    }
+  );
+
+  return () => {
+    active = false;
+    roomUnsub();
+    detachHistory();
+  };
+}
+
+export function subscribeToAllSupportChatRooms(
+  onChange: (data: {
+    rooms: SupportChatRoomSummary[];
+    messagesByRoom: Record<string, SupportChatMessage[]>;
+  }) => void
+): Unsubscribe {
+  let active = true;
+  const roomDocs = new Map<
+    string,
+    { customerUid: string; customerName: string; customerEmail: string; updatedAtMs: number }
+  >();
+  const messagesMap = new Map<string, SupportChatMessage[]>();
+  const eventsMap = new Map<string, SupportChatHistoryEvent[]>();
+  const roomUnsubs = new Map<string, Unsubscribe>();
+
+  const emitAll = () => {
+    if (!active) return;
+    const rooms: SupportChatRoomSummary[] = [];
+    const messagesByRoom: Record<string, SupportChatMessage[]> = {};
+
+    for (const [roomId, metaDoc] of roomDocs.entries()) {
+      const allMsgs = messagesMap.get(roomId) || [];
+      const roomEvents = eventsMap.get(roomId) || [];
+      const meta = deriveSupportChatRoomMeta(roomEvents);
+      const activeMsgs = filterActiveSupportMessages(allMsgs, meta);
+
+      messagesByRoom[roomId] = allMsgs;
+      const lastMsg = activeMsgs[activeMsgs.length - 1] || allMsgs[allMsgs.length - 1];
+
+      const adminMap = new Map<string, SupportChatAdminParticipant>();
+      for (const m of allMsgs) {
+        if (m.senderRole === 'admin' && m.senderUid) {
+          adminMap.set(m.senderUid, {
+            uid: m.senderUid,
+            name: m.senderName,
+            email: m.senderEmail,
+            isPrimaryAdmin: m.isPrimaryAdmin,
+          });
+        }
+      }
+
+      rooms.push({
+        roomId,
+        customerUid: metaDoc.customerUid,
+        customerName: metaDoc.customerName,
+        customerEmail: metaDoc.customerEmail,
+        lastMessageText: activeMsgs.length > 0 ? activeMsgs[activeMsgs.length - 1].text : '',
+        lastSenderRole: activeMsgs.length > 0 ? activeMsgs[activeMsgs.length - 1].senderRole : null,
+        lastSenderName: activeMsgs.length > 0 ? activeMsgs[activeMsgs.length - 1].senderName : '',
+        lastMessageAtMs: lastMsg?.createdAtMs || metaDoc.updatedAtMs,
+        totalMessageCount: allMsgs.length,
+        activeMessageCount: activeMsgs.length,
+        archivedMessageCount: Math.max(0, allMsgs.length - activeMsgs.length),
+        adminParticipants: Array.from(adminMap.values()),
+        meta,
+      });
+    }
+
+    rooms.sort((a, b) => b.lastMessageAtMs - a.lastMessageAtMs);
+    onChange({ rooms, messagesByRoom });
+  };
+
+  const roomsQuery = query(
+    collection(db, 'restaurants'),
+    where('isActive', '==', true),
+    limit(250)
+  );
+
+  const rootUnsub = onSnapshot(
+    roomsQuery,
+    (snap) => {
+      if (!active) return;
+      const activeRoomIds = new Set<string>();
+
+      for (const d of snap.docs) {
+        const raw = d.data() as Record<string, unknown>;
+        if (!d.id.startsWith('sys-chat-') || raw.cuisine !== 'SupportChat') continue;
+
+        activeRoomIds.add(d.id);
+        const customerUid =
+          typeof raw.city === 'string' && raw.city.trim()
+            ? raw.city.trim()
+            : d.id.slice('sys-chat-'.length);
+        const customerName =
+          typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'Shop Owner';
+        const customerEmail =
+          typeof raw.coverImage === 'string' ? raw.coverImage.trim() : '';
+        const updatedAtMs =
+          getTimestampMillis(raw.updatedAt as { toMillis?: () => number } | undefined) ||
+          getTimestampMillis(raw.createdAt as { toMillis?: () => number } | undefined);
+
+        roomDocs.set(d.id, { customerUid, customerName, customerEmail, updatedAtMs });
+
+        if (!roomUnsubs.has(d.id)) {
+          const roomId = d.id;
+          const q = query(
+            collection(db, 'restaurants', roomId, 'customerHistory'),
+            where('restaurantId', '==', roomId),
+            limit(500)
+          );
+          const unsub = onSnapshot(
+            q,
+            (msgSnap) => {
+              if (!active) return;
+              const parsedMsgs: SupportChatMessage[] = [];
+              const parsedEvents: SupportChatHistoryEvent[] = [];
+              for (const mDoc of msgSnap.docs) {
+                const rawMsg = mDoc.data();
+                const parsedMsg = parseSupportChatMessage(mDoc.id, roomId, customerUid, rawMsg);
+                if (parsedMsg) {
+                  parsedMsgs.push(parsedMsg);
+                  continue;
+                }
+                const parsedEv = parseSupportChatEvent(mDoc.id, roomId, customerUid, rawMsg);
+                if (parsedEv) {
+                  parsedEvents.push(parsedEv);
+                }
+              }
+              parsedMsgs.sort((a, b) => a.createdAtMs - b.createdAtMs || a.id.localeCompare(b.id));
+              messagesMap.set(roomId, parsedMsgs);
+              eventsMap.set(roomId, parsedEvents);
+              emitAll();
+            },
+            () => {
+              if (active) emitAll();
+            }
+          );
+          roomUnsubs.set(roomId, unsub);
+        }
+      }
+
+      for (const [existingRoomId, unsub] of roomUnsubs.entries()) {
+        if (!activeRoomIds.has(existingRoomId)) {
+          unsub();
+          roomUnsubs.delete(existingRoomId);
+          roomDocs.delete(existingRoomId);
+          messagesMap.delete(existingRoomId);
+          eventsMap.delete(existingRoomId);
+        }
+      }
+
+      emitAll();
+    },
+    () => {
+      if (active) emitAll();
+    }
+  );
+
+  return () => {
+    active = false;
+    rootUnsub();
+    roomUnsubs.forEach((u) => u());
+    roomUnsubs.clear();
+  };
+}
+
+
 

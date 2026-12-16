@@ -4,11 +4,15 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
+  Crown,
   ExternalLink,
   LayoutGrid,
   LogOut,
+  MessageSquare,
   Plus,
   Settings,
+  ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   UtensilsCrossed,
   Volume2,
@@ -17,21 +21,45 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  DEFAULT_PLATFORM_PLANS,
+  isAdminEmail,
+  isWithinPlanLimit,
+  resolveEffectivePlanKey,
   type DiningTable,
+  type GalleryImage,
   type MenuItem,
   type Order,
+  type PlatformPlansConfig,
   type Restaurant,
   type ServiceRequest,
+  type SupportChatMessage,
+  type SupportChatRoomMeta,
   type ThemeMode,
+  type UserSubscription,
 } from '../types';
 import { getServiceTypeLabel, t } from '../i18n';
 import {
+  buildUnifiedGalleryImages,
+  createEmptySupportChatMeta,
+  ensureOwnerSubscription,
+  ensurePlatformConfigShop,
+  extractHiddenPresetId,
+  fetchRestaurantGalleryData,
   fetchOwnerMenuItems,
   fetchOwnerRestaurants,
   fetchOwnerTables,
+  getLocalHiddenPresetIds,
+  isGalleryOrder,
+  isHiddenPresetOrder,
   isServiceCallOrder,
+  orderToGalleryImage,
   orderToServiceRequest,
+  sendSupportChatMessage,
   subscribeToOwnerOrders,
+  subscribeToOwnerSubscription,
+  subscribeToPlatformPlans,
+  subscribeToSupportChatMessages,
+  subscribeToUserAdminAccess,
   updateServiceRequestStatus,
 } from '../services/firestoreService';
 import {
@@ -42,11 +70,15 @@ import {
   unlockAlertAudio,
 } from '../utils/alertSound';
 import { CreateShopForm, OwnerSignInScreen } from './OwnerAuthAndOnboarding';
+import { AdminDashboardView } from './AdminDashboardView';
+import { BottomSheet } from './BottomSheet';
 import { OwnerOrdersPanel } from './OwnerOrdersPanel';
 import { OwnerMenuPanel } from './OwnerMenuPanel';
 import { OwnerTablesQrPanel } from './OwnerTablesQrPanel';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
+import { PlanComparisonSheet } from './PlanComparisonSheet';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SupportChatPanel } from './SupportChatPanel';
 import { ThemeSelector } from './ThemeSelector';
 
 export type DashboardTab = 'orders' | 'menu' | 'tables' | 'settings';
@@ -100,10 +132,43 @@ export function OwnerDashboardView({
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [activeShopGallery, setActiveShopGallery] = useState<GalleryImage[]>([]);
+  const [otherShopsGallery, setOtherShopsGallery] = useState<GalleryImage[]>([]);
+  const [activeHiddenPresets, setActiveHiddenPresets] = useState<string[]>([]);
+  const [otherHiddenPresets, setOtherHiddenPresets] = useState<string[]>([]);
+  const [localHiddenPresets, setLocalHiddenPresets] = useState<string[]>([]);
+  const [loadingGallery, setLoadingGallery] = useState(false);
   const [updatingCallId, setUpdatingCallId] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getAlertSoundEnabled());
   const [freshOrderAlert, setFreshOrderAlert] = useState<Order | null>(null);
   const [relativeNow, setRelativeNow] = useState<number>(() => Date.now());
+
+  const [platformPlans, setPlatformPlans] = useState<PlatformPlansConfig>(DEFAULT_PLATFORM_PLANS);
+  const [userSubscription, setUserSubscription] = useState<UserSubscription | null>(null);
+  const [adminMode, setAdminMode] = useState(false);
+  const [hasGrantedAdmin, setHasGrantedAdmin] = useState(false);
+  const [plansModalOpen, setPlansModalOpen] = useState(false);
+  const [plansLimitReason, setPlansLimitReason] = useState<string | null>(null);
+  const [supportMessages, setSupportMessages] = useState<SupportChatMessage[]>([]);
+  const [supportRoomMeta, setSupportRoomMeta] = useState<SupportChatRoomMeta>(() =>
+    createEmptySupportChatMeta()
+  );
+  const [supportChatOpen, setSupportChatOpen] = useState(false);
+  const [supportChatInitialDraft, setSupportChatInitialDraft] = useState<string | null>(null);
+  const [ownerChatLastSeenMs, setOwnerChatLastSeenMs] = useState<number>(0);
+
+  const isAdmin = isAdminEmail(user?.email) || hasGrantedAdmin;
+
+  const openUpgradeSheet = useCallback((reason?: string) => {
+    setPlansLimitReason(reason || null);
+    setPlansModalOpen(true);
+  }, []);
+
+  const openSupportChat = useCallback((prefillDraft?: string) => {
+    setPlansModalOpen(false);
+    setSupportChatInitialDraft(prefillDraft || null);
+    setSupportChatOpen(true);
+  }, []);
 
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
@@ -137,10 +202,148 @@ export function OwnerDashboardView({
   useEffect(() => {
     if (!authReady || !uid) {
       setRestaurants([]);
+      setActiveShopGallery([]);
+      setOtherShopsGallery([]);
+      setActiveHiddenPresets([]);
+      setOtherHiddenPresets([]);
+      setLocalHiddenPresets([]);
+      setUserSubscription(null);
+      setAdminMode(false);
       return;
     }
+    setLocalHiddenPresets(getLocalHiddenPresetIds(uid));
     void loadShops();
   }, [authReady, uid, loadShops]);
+
+  useEffect(() => {
+    if (!authReady || !user) {
+      setHasGrantedAdmin(false);
+      return;
+    }
+    let active = true;
+    let unsubPlans: (() => void) | null = null;
+    let unsubSub: (() => void) | null = null;
+
+    const unsubAdmin = subscribeToUserAdminAccess(user, (access) => {
+      if (active) {
+        setHasGrantedAdmin(access.isAdmin);
+      }
+    });
+
+    const initSubscriptions = async () => {
+      if (isAdminEmail(user.email)) {
+        await ensurePlatformConfigShop(user);
+      } else {
+        await ensureOwnerSubscription(user);
+      }
+      if (!active) return;
+      unsubPlans = subscribeToPlatformPlans((plans) => {
+        if (active) setPlatformPlans(plans);
+      });
+      unsubSub = subscribeToOwnerSubscription(user, (sub) => {
+        if (active) setUserSubscription(sub);
+      });
+    };
+
+    void initSubscriptions();
+
+    return () => {
+      active = false;
+      unsubAdmin();
+      unsubPlans?.();
+      unsubSub?.();
+    };
+  }, [authReady, user]);
+
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setSupportMessages([]);
+      setSupportRoomMeta(createEmptySupportChatMeta());
+      setOwnerChatLastSeenMs(0);
+      return;
+    }
+    try {
+      const stored = window.localStorage.getItem(`sarpwe_owner_chat_seen_${uid}`);
+      setOwnerChatLastSeenMs(stored ? Number(stored) || 0 : 0);
+    } catch {
+      setOwnerChatLastSeenMs(0);
+    }
+    const unsubChat = subscribeToSupportChatMessages(
+      uid,
+      (msgs) => {
+        setSupportMessages(msgs);
+      },
+      (meta) => {
+        setSupportRoomMeta(meta);
+      }
+    );
+    return () => {
+      unsubChat();
+    };
+  }, [authReady, uid]);
+
+  const unreadSupportCount = useMemo(() => {
+    if (!uid || supportChatOpen) return 0;
+    return supportMessages.filter(
+      (m) => m.senderRole === 'admin' && m.createdAtMs > ownerChatLastSeenMs
+    ).length;
+  }, [uid, supportChatOpen, supportMessages, ownerChatLastSeenMs]);
+
+  useEffect(() => {
+    if (!supportChatOpen || !uid) return;
+    const latestMs =
+      supportMessages.length > 0
+        ? Math.max(...supportMessages.map((m) => m.createdAtMs), Date.now())
+        : Date.now();
+    setOwnerChatLastSeenMs(latestMs);
+    try {
+      window.localStorage.setItem(`sarpwe_owner_chat_seen_${uid}`, String(latestMs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [supportChatOpen, supportMessages, uid]);
+
+  useEffect(() => {
+    if (!authReady || !uid || restaurants.length <= 1) {
+      setOtherShopsGallery([]);
+      setOtherHiddenPresets([]);
+      setLoadingGallery(false);
+      return;
+    }
+
+    const otherShops = restaurants.filter((r) => r.id !== activeShopId);
+    if (otherShops.length === 0) {
+      setOtherShopsGallery([]);
+      setOtherHiddenPresets([]);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingGallery(true);
+    void Promise.all(
+      otherShops.map((shop) =>
+        fetchRestaurantGalleryData(shop.id, uid).catch(() => ({
+          images: [] as GalleryImage[],
+          hiddenPresetIds: [] as string[],
+        }))
+      )
+    )
+      .then((results) => {
+        if (!cancelled) {
+          setOtherShopsGallery(results.flatMap((r) => r.images));
+          setOtherHiddenPresets(results.flatMap((r) => r.hiddenPresetIds));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingGallery(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, uid, restaurants, activeShopId]);
 
   const loadShopSubdata = useCallback(async () => {
     if (!uid || !activeShopId) return;
@@ -183,6 +386,8 @@ export function OwnerDashboardView({
   useEffect(() => {
     if (!authReady || !uid || !activeShopId) {
       setOrders([]);
+      setActiveShopGallery([]);
+      setActiveHiddenPresets([]);
       setFreshOrderAlert(null);
       initializedShopRef.current = null;
       seenOrderIdsRef.current.clear();
@@ -193,8 +398,24 @@ export function OwnerDashboardView({
     const unsubscribe = subscribeToOwnerOrders(shopId, (liveOrders) => {
       setOrders(liveOrders);
 
-      const foodOnly = liveOrders.filter((o) => !isServiceCallOrder(o));
+      const foodOnly = liveOrders.filter(
+        (o) => !isServiceCallOrder(o) && !isGalleryOrder(o) && !isHiddenPresetOrder(o)
+      );
       const serviceOnly = liveOrders.filter(isServiceCallOrder);
+      const galleryOnly = liveOrders
+        .filter(isGalleryOrder)
+        .map((o) => orderToGalleryImage(o, uid))
+        .filter((img): img is GalleryImage => img !== null)
+        .sort((a, b) => {
+          const at = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+          const bt = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+          return bt - at;
+        });
+      const hiddenOnly = liveOrders
+        .map(extractHiddenPresetId)
+        .filter((id): id is string => Boolean(id));
+      setActiveShopGallery(galleryOnly);
+      setActiveHiddenPresets(hiddenOnly);
 
       if (initializedShopRef.current !== shopId) {
         initializedShopRef.current = shopId;
@@ -237,9 +458,48 @@ export function OwnerDashboardView({
   }, [authReady, uid, activeShopId]);
 
   const foodOrders = useMemo(
-    () => orders.filter((o) => !isServiceCallOrder(o)),
+    () => orders.filter((o) => !isServiceCallOrder(o) && !isGalleryOrder(o) && !isHiddenPresetOrder(o)),
     [orders]
   );
+
+  const hiddenPresetSet = useMemo(
+    () => new Set([...localHiddenPresets, ...activeHiddenPresets, ...otherHiddenPresets]),
+    [localHiddenPresets, activeHiddenPresets, otherHiddenPresets]
+  );
+
+  const galleryImages = useMemo(() => {
+    const merged = new Map<string, GalleryImage>();
+    for (const img of activeShopGallery) {
+      merged.set(`${img.restaurantId}_${img.id}`, img);
+    }
+    for (const img of otherShopsGallery) {
+      const key = `${img.restaurantId}_${img.id}`;
+      if (!merged.has(key)) merged.set(key, img);
+    }
+    const uploaded = Array.from(merged.values()).sort((a, b) => {
+      const at = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : Date.now();
+      const bt = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : Date.now();
+      return bt - at;
+    });
+    return uid ? buildUnifiedGalleryImages(uploaded, hiddenPresetSet, uid) : uploaded;
+  }, [activeShopGallery, otherShopsGallery, hiddenPresetSet, uid]);
+
+  const handleGalleryUpdated = useCallback(
+    (nextImages: GalleryImage[]) => {
+      const uploadedOnly = nextImages.filter((img) => !img.isSample);
+      if (activeShopId) {
+        setActiveShopGallery(uploadedOnly.filter((img) => img.restaurantId === activeShopId));
+        setOtherShopsGallery(uploadedOnly.filter((img) => img.restaurantId !== activeShopId));
+      } else {
+        setActiveShopGallery(uploadedOnly);
+      }
+    },
+    [activeShopId]
+  );
+
+  const handleSampleHidden = useCallback((sampleId: string) => {
+    setLocalHiddenPresets((prev) => (prev.includes(sampleId) ? prev : [...prev, sampleId]));
+  }, []);
 
   const serviceRequests = useMemo(
     () => orders.filter(isServiceCallOrder).map(orderToServiceRequest),
@@ -337,6 +597,132 @@ export function OwnerDashboardView({
     );
   }
 
+  const { effectivePlan: effectivePlanKey, isExpired: isPlanExpired } = resolveEffectivePlanKey(
+    userSubscription
+  );
+  const activePlan =
+    effectivePlanKey === 'pro' ? platformPlans.pro : platformPlans.free;
+  const isAccountSuspended = !isAdmin && userSubscription?.status === 'suspended';
+
+  function handleStartCreateShop() {
+    if (!isWithinPlanLimit(restaurants.length, activePlan.maxShops)) {
+      openUpgradeSheet(
+        `You reached the ${activePlan.maxShops} restaurant limit on ${activePlan.name}. Upgrade to ${platformPlans.pro.name} to add more locations.`
+      );
+      return;
+    }
+    setCreatingNewShop(true);
+  }
+
+  if (isAdmin && adminMode) {
+    return (
+      <AdminDashboardView
+        user={user}
+        themeMode={themeMode}
+        onChangeTheme={onChangeTheme}
+        onSwitchToOwnerView={() => setAdminMode(false)}
+        onPlansSaved={(updated) => setPlatformPlans(updated)}
+        onSignOut={onSignOut}
+      />
+    );
+  }
+
+  if (isAccountSuspended) {
+    return (
+      <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center p-5">
+        <div className="w-full max-w-md bg-white dark:bg-[#13161D] border border-rose-500/35 rounded-3xl p-6 sm:p-8 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 border border-rose-500/25 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-7 h-7" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-xl font-extrabold">Account Paused</h2>
+            <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed">
+              Your owner access ({user.email}) is currently suspended by the platform administrator.
+            </p>
+            {userSubscription?.adminNote && (
+              <p className="text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 mt-2">
+                {userSubscription.adminNote}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{t.signOut}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const supportChatSheet = (
+    <BottomSheet
+      open={supportChatOpen}
+      onClose={() => setSupportChatOpen(false)}
+      maxWidthClass="sm:max-w-xl"
+      panelClassName="h-[82dvh] sm:h-[640px] max-h-[88dvh]"
+      handleStyle="bar"
+      ariaLabel="Admin Support & Pro Upgrade Chat"
+    >
+      <div
+        data-sheet-drag-handle="true"
+        className="px-4 sm:px-5 py-3 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0">
+            <MessageSquare className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+              Admin Support & Pro Upgrade
+            </h3>
+            <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+              Live chat with platform Admins · {user.email}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-label={t.close}
+          onClick={() => setSupportChatOpen(false)}
+          className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="flex-1 min-h-0 flex flex-col">
+        <SupportChatPanel
+          currentUser={user}
+          viewerRole="owner"
+          isPrimaryAdmin={false}
+          customerName={user.displayName || activeShop?.name || 'Shop Owner'}
+          customerEmail={user.email || ''}
+          messages={supportMessages}
+          roomMeta={supportRoomMeta}
+          initialDraft={supportChatInitialDraft}
+          proPlanMonthlyMmk={platformPlans.pro.monthlyPriceMmk}
+          proPlanName={platformPlans.pro.name}
+          onSendMessage={async (text, reply) => {
+            await sendSupportChatMessage({
+              customerUid: user.uid,
+              customerName: user.displayName || activeShop?.name || 'Shop Owner',
+              customerEmail: user.email || '',
+              senderUser: user,
+              senderRole: 'owner',
+              isPrimaryAdmin: false,
+              text,
+              ...(reply || {}),
+            });
+          }}
+        />
+      </div>
+    </BottomSheet>
+  );
+
   if (restaurants.length === 0 || creatingNewShop) {
     return (
       <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex flex-col">
@@ -349,6 +735,29 @@ export function OwnerDashboardView({
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => openSupportChat()}
+                className="relative h-8 inline-flex items-center gap-1.5 px-2.5 font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>Admin Chat</span>
+                {unreadSupportCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums">
+                    {unreadSupportCount}
+                  </span>
+                )}
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setAdminMode(true)}
+                  className="h-8 inline-flex items-center gap-1.5 px-2.5 font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 rounded-lg cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Admin</span>
+                </button>
+              )}
               <ThemeSelector
                 themeMode={themeMode}
                 onChangeTheme={onChangeTheme}
@@ -365,6 +774,12 @@ export function OwnerDashboardView({
           </div>
           <CreateShopForm
             ownerId={user.uid}
+            activeShopId={activeShop?.isActive ? activeShop.id : undefined}
+            activeShopIsActive={activeShop?.isActive ?? true}
+            activeShopCurrency={activeShop?.currency}
+            galleryImages={galleryImages}
+            loadingGallery={loadingGallery}
+            onGalleryUpdated={handleGalleryUpdated}
             onCancel={restaurants.length > 0 ? () => setCreatingNewShop(false) : undefined}
             onCreated={async (created) => {
               setCreatingNewShop(false);
@@ -373,6 +788,7 @@ export function OwnerDashboardView({
             }}
           />
         </main>
+        {supportChatSheet}
       </div>
     );
   }
@@ -435,7 +851,7 @@ export function OwnerDashboardView({
           </select>
           <button
             type="button"
-            onClick={() => setCreatingNewShop(true)}
+            onClick={handleStartCreateShop}
             className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] rounded-lg transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
@@ -531,6 +947,50 @@ export function OwnerDashboardView({
               <span>{t.previewCustomerMenu}</span>
             </button>
           )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setAdminMode(true)}
+              className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-90 rounded-xl transition-all whitespace-nowrap cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.adminConsoleBtn}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => openUpgradeSheet()}
+            className="w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/40 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5 truncate">
+              {effectivePlanKey === 'pro' && <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
+              <span className="truncate">{activePlan.name}</span>
+            </span>
+            <span
+              className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0 ${
+                effectivePlanKey === 'pro'
+                  ? 'bg-amber-500 text-[#0B0D11]'
+                  : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#C8CCD6]'
+              }`}
+            >
+              {activePlan.badgeText}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openSupportChat()}
+            className="w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/40 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="truncate">Admin Support Chat</span>
+            </span>
+            {unreadSupportCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums shrink-0">
+                {unreadSupportCount}
+              </span>
+            )}
+          </button>
           <PWAInstallButton variant="sidebar" showFallbackGuide />
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EFECE6] dark:border-white/[0.06]">
             <div className="min-w-0">
@@ -553,7 +1013,7 @@ export function OwnerDashboardView({
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Compact Frosted Header: Logo + Brand (Left) & Active Shop (Right) */}
+        {/* Compact Frosted Header: Logo + Brand (Left) & Active Shop / Admin Quick Switch (Right) */}
         <header className="sticky top-0 z-20 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe">
           <div className="max-w-[1200px] h-14 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 shrink-0">
@@ -567,11 +1027,35 @@ export function OwnerDashboardView({
               </span>
             </div>
 
-            <div className="flex items-center min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               {activeShop && (
-                <p className="text-xs sm:text-[13px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] truncate max-w-[180px] sm:max-w-[280px] text-right">
+                <p className="text-xs sm:text-[13px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] truncate max-w-[120px] sm:max-w-[240px] text-right">
                   {activeShop.name}
                 </p>
+              )}
+              <button
+                type="button"
+                onClick={() => openSupportChat()}
+                className="relative h-8 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg shrink-0 cursor-pointer transition-colors"
+                aria-label="Chat with Admin Support"
+              >
+                <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="hidden sm:inline">Admin Chat</span>
+                {unreadSupportCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums">
+                    {unreadSupportCount}
+                  </span>
+                )}
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setAdminMode(true)}
+                  className="lg:hidden h-8 inline-flex items-center gap-1 px-2.5 text-[11px] font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 rounded-lg shrink-0 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Admin</span>
+                </button>
               )}
             </div>
           </div>
@@ -715,7 +1199,13 @@ export function OwnerDashboardView({
               restaurant={activeShop}
               ownerId={user.uid}
               items={menuItems}
+              galleryImages={galleryImages}
+              loadingGallery={loadingGallery}
+              onGalleryUpdated={handleGalleryUpdated}
+              onSampleHidden={handleSampleHidden}
               onRefresh={loadShopSubdata}
+              activePlan={activePlan}
+              onOpenUpgrade={openUpgradeSheet}
             />
           )}
 
@@ -729,6 +1219,8 @@ export function OwnerDashboardView({
               onTakeTableOrder={(tableCode) =>
                 onPreviewCustomerMenu(activeShop.id, tableCode, 'tables')
               }
+              activePlan={activePlan}
+              onOpenUpgrade={openUpgradeSheet}
             />
           )}
 
@@ -739,18 +1231,46 @@ export function OwnerDashboardView({
               restaurants={restaurants}
               menuCount={menuItems.length}
               tableCount={tables.length}
+              galleryImages={galleryImages}
+              loadingGallery={loadingGallery}
+              onGalleryUpdated={handleGalleryUpdated}
+              onSampleHidden={handleSampleHidden}
               themeMode={themeMode}
               onChangeTheme={onChangeTheme}
               onSelectShop={(shopId) => setSelectedShopId(shopId)}
-              onCreateNewShop={() => setCreatingNewShop(true)}
+              onCreateNewShop={handleStartCreateShop}
               onShopUpdated={loadShops}
               onPreviewMenu={() =>
                 onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings')
               }
               onSignOut={onSignOut}
+              activePlan={activePlan}
+              effectivePlanKey={effectivePlanKey}
+              userSubscription={userSubscription}
+              isPlanExpired={isPlanExpired}
+              isAdmin={isAdmin}
+              onOpenAdminConsole={() => setAdminMode(true)}
+              onOpenUpgrade={openUpgradeSheet}
+              onOpenSupportChat={openSupportChat}
+              unreadSupportCount={unreadSupportCount}
             />
           )}
         </main>
+
+        <PlanComparisonSheet
+          open={plansModalOpen}
+          onClose={() => {
+            setPlansModalOpen(false);
+            setPlansLimitReason(null);
+          }}
+          plans={platformPlans}
+          effectivePlanKey={effectivePlanKey}
+          subscription={userSubscription}
+          limitReason={plansLimitReason}
+          onOpenSupportChat={openSupportChat}
+        />
+
+        {supportChatSheet}
 
         {/* Clean Compact Mobile Bottom Navigation Bar */}
         <nav

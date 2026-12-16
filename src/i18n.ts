@@ -145,6 +145,22 @@ export const t = {
   viewOrdersBtn: 'View Orders',
   onTheWayBtn: 'On the way',
   doneBtn: 'Done',
+
+  // Photo Gallery & Upload
+  photoGalleryTitle: 'Photo Gallery',
+  galleryBtn: 'Gallery',
+  manageGalleryBtn: 'Manage',
+  uploadNewPhoto: 'Upload Photo',
+  uploadPhotosBtn: 'Upload Photos',
+  uploadingPhoto: 'Uploading...',
+  dishPhotoLabel: 'Dish Photo',
+
+  // Admin Console & Subscription Plans
+  adminConsoleTitle: 'Admin Console',
+  adminConsoleBtn: 'Admin Console',
+  plansSheetTitle: 'Subscription Plans',
+  currentPlanLabel: 'Current Plan',
+  upgradeToProBtn: 'View Plans / Upgrade',
 } as const;
 
 export function getStatusLabel(status: OrderStatus): string {

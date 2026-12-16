@@ -42,6 +42,7 @@ import {
   clearCustomerHistoryBatch,
   createServiceRequest,
   deleteCustomerHistoryOrder,
+  fetchOwnerEffectivePlan,
   fetchPublicMenuItems,
   fetchPublicTables,
   getCachedShopBundle,
@@ -202,6 +203,10 @@ export function CustomerMenuView({
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [lastServiceSentAt, setLastServiceSentAt] = useState(0);
   const [cooldownNow, setCooldownNow] = useState(() => Date.now());
+  const [planFeatures, setPlanFeatures] = useState({
+    allowLiveServiceCalls: true,
+    hidePoweredByBadge: false,
+  });
 
   const isOwnerSession = Boolean(
     fromOwnerApp && currentUserUid && restaurant && restaurant.ownerId === currentUserUid
@@ -302,6 +307,27 @@ export function CustomerMenuView({
       cancelled = true;
     };
   }, [restaurantId, initialTableCode, refreshNonce]);
+
+  const restaurantOwnerId = restaurant?.ownerId ?? null;
+  useEffect(() => {
+    if (!restaurantOwnerId) return;
+    let active = true;
+    void fetchOwnerEffectivePlan(restaurantOwnerId)
+      .then(({ plan }) => {
+        if (active) {
+          setPlanFeatures({
+            allowLiveServiceCalls: plan.features.allowLiveServiceCalls,
+            hidePoweredByBadge: plan.features.hidePoweredByBadge,
+          });
+        }
+      })
+      .catch(() => {
+        // Keep defaults
+      });
+    return () => {
+      active = false;
+    };
+  }, [restaurantOwnerId]);
 
   // Live restaurant open/paused status sync
   useEffect(() => {
@@ -897,13 +923,15 @@ export function CustomerMenuView({
                 <span>Back</span>
               </button>
             )}
-            <img
-              src="/icon.svg?v=3"
-              alt={t.brand}
-              className="w-8 h-8 rounded-xl shrink-0 shadow-xs"
-            />
-            <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
-              {t.brand}
+            {!planFeatures.hidePoweredByBadge && (
+              <img
+                src="/icon.svg?v=3"
+                alt={t.brand}
+                className="w-8 h-8 rounded-xl shrink-0 shadow-xs"
+              />
+            )}
+            <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] truncate max-w-[190px] sm:max-w-[280px]">
+              {planFeatures.hidePoweredByBadge ? restaurant.name : t.brand}
             </span>
           </div>
 
@@ -1015,7 +1043,7 @@ export function CustomerMenuView({
                 </span>
               )}
 
-              {restaurant.isActive && (
+              {restaurant.isActive && planFeatures.allowLiveServiceCalls && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1080,8 +1108,8 @@ export function CustomerMenuView({
           </div>
         )}
 
-        {/* Compact Live Order Progress Strip or Paid History Banner on Menu Tab */}
-        {customerTab === 'menu' && latestActiveOrder && latestActiveAccent ? (
+        {/* Compact Live Order Progress Strip or Paid History Banner on Menu Tab (Owner Dashboard Session Only) */}
+        {isOwnerSession && customerTab === 'menu' && latestActiveOrder && latestActiveAccent ? (
           <button
             type="button"
             onClick={() => setCustomerTab('orders')}
@@ -1130,7 +1158,7 @@ export function CustomerMenuView({
               })}
             </div>
           </button>
-        ) : customerTab === 'menu' && historyGuestOrders.length > 0 ? (
+        ) : isOwnerSession && customerTab === 'menu' && historyGuestOrders.length > 0 ? (
           <button
             type="button"
             onClick={() => setCustomerTab('orders')}
@@ -1145,9 +1173,7 @@ export function CustomerMenuView({
                   {`${historyGuestOrders.length} Paid Customer History record(s)`}
                 </p>
                 <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
-                  {isOwnerSession
-                    ? 'Tap to review or clear for a new customer'
-                    : 'Tap to view your payment history'}
+                  Tap to review or clear for a new customer
                 </p>
               </div>
             </div>

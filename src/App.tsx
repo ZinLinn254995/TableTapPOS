@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
-import { ensureOwnerProfile } from './services/firestoreService';
+import { ensureOwnerProfile, ensureOwnerSubscription } from './services/firestoreService';
 import { useTheme } from './hooks/useTheme';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CustomerMenuView } from './components/CustomerMenuView';
@@ -74,6 +74,9 @@ function TableTapApp() {
       if (firebaseUser) {
         void ensureOwnerProfile(firebaseUser).catch(() => {
           // Handled inside ensureOwnerProfile
+        });
+        void ensureOwnerSubscription(firebaseUser).catch(() => {
+          // Non-blocking Google Name & Gmail sync
         });
       }
     });

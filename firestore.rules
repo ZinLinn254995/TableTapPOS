@@ -179,6 +179,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidGalleryImage(data) {
+      return isSignedIn()
+        && data.keys().hasAll([
+          'ownerId', 'label', 'mimeType', 'dataUrl',
+          'width', 'height', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'mimeType', 'dataUrl',
+          'width', 'height', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.mimeType is string && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 250000 && data.dataUrl[0:11] == 'data:image/'
+        && data.width is number && data.width >= 1 && data.width <= 2048
+        && data.height is number && data.height >= 1 && data.height <= 2048
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. Private Shop Owner Profiles (Strict PII Isolation)
@@ -466,6 +487,29 @@ service cloud.firestore {
           && isValidId(requestId)
           && isRestaurantOwner(restaurantId);
       }
+    }
+
+    // 8. Owner Uploaded Photo Gallery (Public single-doc get by ID for menu/cover display; strictly owner-only list/write)
+    match /galleryImages/{imageId} {
+      allow get: if isValidId(imageId);
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(imageId)
+        && isValidGalleryImage(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidGalleryImage(incoming())
+        && isVerified()
+        && isValidId(imageId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt']);
+      allow delete: if isVerified()
+        && isValidId(imageId)
+        && existing().ownerId == request.auth.uid;
     }
   }
 }

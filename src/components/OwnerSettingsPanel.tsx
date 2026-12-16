@@ -2,26 +2,35 @@ import { useEffect, useState } from 'react';
 import {
   Check,
   ChevronRight,
+  Crown,
   ExternalLink,
+  Images,
   LogOut,
+  MessageSquare,
   Pencil,
   Plus,
+  ShieldCheck,
+  Store,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   BLUEPRINT_LIMITS,
   GENERATED_ASSETS,
-  IMAGE_PRESETS,
   type CurrencyCode,
+  type GalleryImage,
+  type PlanConfig,
+  type PlanKey,
   type Restaurant,
   type ThemeMode,
+  type UserSubscription,
 } from '../types';
 import { t } from '../i18n';
 import { updateRestaurantDetails } from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
 import { ThemeSelector } from './ThemeSelector';
+import { ImagePickerField, PhotoGallerySheet } from './PhotoGallery';
 
 interface OwnerSettingsPanelProps {
   user: User;
@@ -29,6 +38,10 @@ interface OwnerSettingsPanelProps {
   restaurants: Restaurant[];
   menuCount: number;
   tableCount: number;
+  galleryImages: GalleryImage[];
+  loadingGallery?: boolean;
+  onGalleryUpdated: (nextImages: GalleryImage[]) => void;
+  onSampleHidden?: (sampleId: string) => void;
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
   onSelectShop: (shopId: string) => void;
@@ -36,6 +49,15 @@ interface OwnerSettingsPanelProps {
   onShopUpdated: () => Promise<void>;
   onPreviewMenu: () => void;
   onSignOut: () => void;
+  activePlan?: PlanConfig;
+  effectivePlanKey?: PlanKey;
+  userSubscription?: UserSubscription | null;
+  isPlanExpired?: boolean;
+  isAdmin?: boolean;
+  onOpenAdminConsole?: () => void;
+  onOpenUpgrade?: (reason?: string) => void;
+  onOpenSupportChat?: (prefillDraft?: string) => void;
+  unreadSupportCount?: number;
 }
 
 const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; label: string }> = [
@@ -50,6 +72,10 @@ export function OwnerSettingsPanel({
   restaurants,
   menuCount,
   tableCount,
+  galleryImages,
+  loadingGallery = false,
+  onGalleryUpdated,
+  onSampleHidden,
   themeMode,
   onChangeTheme,
   onSelectShop,
@@ -57,12 +83,22 @@ export function OwnerSettingsPanel({
   onShopUpdated,
   onPreviewMenu,
   onSignOut,
+  activePlan,
+  effectivePlanKey = 'free',
+  userSubscription = null,
+  isPlanExpired = false,
+  isAdmin = false,
+  onOpenAdminConsole,
+  onOpenUpgrade,
+  onOpenSupportChat,
+  unreadSupportCount = 0,
 }: OwnerSettingsPanelProps) {
 
   const [isActive, setIsActive] = useState(activeShop.isActive);
   const [togglingStatus, setTogglingStatus] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [gallerySheetOpen, setGallerySheetOpen] = useState(false);
   const [name, setName] = useState(activeShop.name);
   const [cuisine, setCuisine] = useState(activeShop.cuisine);
   const [city, setCity] = useState(activeShop.city);
@@ -138,6 +174,13 @@ export function OwnerSettingsPanel({
   }
 
   const ownerInitial = (user.displayName || user.email || 'O').trim().charAt(0).toUpperCase();
+  const uploadedPhotoCount = galleryImages.filter((g) => !g.isSample).length;
+  const planName = activePlan?.name || (effectivePlanKey === 'pro' ? 'Pro Plan' : 'Free Plan');
+
+  function formatQuota(used: number, maxVal: number | undefined): string {
+    if (maxVal === undefined || maxVal < 0) return `${used} / Unlimited`;
+    return `${used} / ${maxVal}`;
+  }
 
   const inputClass =
     'w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors';
@@ -155,11 +198,11 @@ export function OwnerSettingsPanel({
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/85 via-[#0B0D11]/30 to-transparent" />
           <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3 text-[#F5F3EE]">
-            <div className="min-w-0">
-              <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight truncate leading-[1.35]">
+            <div className="min-w-0 flex flex-col gap-3.5">
+              <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight truncate leading-[1.45]">
                 {activeShop.name}
               </h2>
-              <p className="text-xs text-[#E5E3DC] truncate mt-0.5">
+              <p className="text-xs text-[#E5E3DC] truncate leading-[1.45]">
                 {activeShop.cuisine}
                 {activeShop.city ? ` · ${activeShop.city}` : ''}
                 {` · ${activeShop.currency}`}
@@ -185,7 +228,7 @@ export function OwnerSettingsPanel({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <button
               type="button"
               onClick={openEditSheet}
@@ -203,9 +246,147 @@ export function OwnerSettingsPanel({
               <ExternalLink className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>Preview Menu</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setGallerySheetOpen(true)}
+              className="col-span-2 sm:col-span-1 h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Images className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{t.galleryBtn}</span>
+              {galleryImages.length > 0 && (
+                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#C8CCD6] tabular-nums">
+                  {galleryImages.length}
+                </span>
+              )}
+            </button>
           </div>
         </div>
       </section>
+
+      {/* Subscription Plan & Quota Card */}
+      {activePlan && (
+        <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  effectivePlanKey === 'pro'
+                    ? 'bg-amber-500 text-[#0B0D11]'
+                    : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08]'
+                }`}
+              >
+                {effectivePlanKey === 'pro' ? (
+                  <Crown className="w-4 h-4" />
+                ) : (
+                  <Store className="w-4 h-4" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                    {planName}
+                  </p>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase ${
+                      effectivePlanKey === 'pro'
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#646873] dark:text-[#C8CCD6]'
+                    }`}
+                  >
+                    {activePlan.badgeText}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                  {isPlanExpired
+                    ? 'Previous Pro period ended · Currently on Free Plan'
+                    : effectivePlanKey === 'pro' && userSubscription?.expiresAtMs
+                      ? `Valid until ${new Date(userSubscription.expiresAtMs).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        })}`
+                      : activePlan.tagline}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenUpgrade?.()}
+              className={`h-9 px-3 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                effectivePlanKey === 'pro'
+                  ? 'text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40'
+                  : 'text-[#0B0D11] bg-amber-500 hover:bg-amber-400'
+              }`}
+            >
+              {effectivePlanKey === 'pro' ? 'Plan Details' : 'Upgrade to Pro'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            {[
+              { label: 'Shops', val: formatQuota(restaurants.length, activePlan.maxShops) },
+              { label: 'Tables', val: formatQuota(tableCount, activePlan.maxTablesPerShop) },
+              { label: 'Dishes', val: formatQuota(menuCount, activePlan.maxMenuItemsPerShop) },
+              { label: 'Uploads', val: formatQuota(uploadedPhotoCount, activePlan.maxGalleryPhotos) },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="px-2.5 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06]"
+              >
+                <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6] uppercase tracking-wider">
+                  {stat.label}
+                </p>
+                <p className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums mt-0.5 truncate">
+                  {stat.val}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {onOpenSupportChat && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenSupportChat(
+                  effectivePlanKey === 'pro'
+                    ? undefined
+                    : 'Hello Admin! I would like to upgrade my account to Pro Plan or ask a question.'
+                )
+              }
+              className="w-full min-h-[42px] inline-flex items-center justify-between gap-2 px-3.5 py-2 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="truncate">
+                  {effectivePlanKey === 'pro'
+                    ? 'Chat with Admin Support'
+                    : 'Chat with Admin to Upgrade to Pro'}
+                </span>
+              </span>
+              {unreadSupportCount > 0 ? (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums shrink-0">
+                  {unreadSupportCount} new
+                </span>
+              ) : (
+                <ChevronRight className="w-4 h-4 text-[#7C808B] shrink-0" />
+              )}
+            </button>
+          )}
+
+          {isAdmin && onOpenAdminConsole && (
+            <button
+              type="button"
+              onClick={onOpenAdminConsole}
+              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-90 rounded-xl transition-all cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Open Admin Console (Manage Users & Free/Pro Plans)</span>
+            </button>
+          )}
+        </section>
+      )}
 
       {/* Shops Switcher */}
       <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
@@ -446,39 +627,23 @@ export function OwnerSettingsPanel({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-2">
-                {t.coverImageLabel}
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {IMAGE_PRESETS.map((preset) => {
-                  const selected = coverImage === preset.url;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setCoverImage(preset.url)}
-                      className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                        selected
-                          ? 'border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
-                          : 'border-transparent hover:border-[#D8D4CA] dark:hover:border-white/20'
-                      }`}
-                    >
-                      <FoodImage
-                        src={preset.url}
-                        alt={preset.label}
-                        className="w-full h-full object-cover"
-                      />
-                      {selected && (
-                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center shadow-xs">
-                          <Check className="w-3 h-3 stroke-[3]" />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <ImagePickerField
+              restaurantId={activeShop.id}
+              restaurantIsActive={activeShop.isActive}
+              currency={activeShop.currency}
+              ownerId={user.uid}
+              label={t.coverImageLabel}
+              value={coverImage}
+              onChange={setCoverImage}
+              galleryImages={galleryImages}
+              loadingGallery={loadingGallery}
+              onGalleryUpdated={onGalleryUpdated}
+              onOpenGalleryManager={() => setGallerySheetOpen(true)}
+              allowCustomUpload={activePlan?.features.allowCustomGalleryUpload ?? true}
+              maxUploadedPhotos={activePlan?.maxGalleryPhotos ?? -1}
+              planName={planName}
+              onOpenUpgrade={onOpenUpgrade}
+            />
 
             {errorMsg && (
               <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
@@ -505,6 +670,25 @@ export function OwnerSettingsPanel({
           </div>
         </form>
       </BottomSheet>
+
+      <PhotoGallerySheet
+        open={gallerySheetOpen}
+        onClose={() => setGallerySheetOpen(false)}
+        restaurantId={activeShop.id}
+        restaurantIsActive={activeShop.isActive}
+        currency={activeShop.currency}
+        ownerId={user.uid}
+        galleryImages={galleryImages}
+        loadingGallery={loadingGallery}
+        onGalleryUpdated={onGalleryUpdated}
+        onSampleHidden={onSampleHidden}
+        onSelectImage={editOpen ? (url) => setCoverImage(url) : undefined}
+        selectedUrl={editOpen ? coverImage : undefined}
+        allowCustomUpload={activePlan?.features.allowCustomGalleryUpload ?? true}
+        maxUploadedPhotos={activePlan?.maxGalleryPhotos ?? -1}
+        planName={planName}
+        onOpenUpgrade={onOpenUpgrade}
+      />
     </div>
   );
 }

@@ -244,5 +244,22 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     enforcedBy: 'getRestaurant(restaurantId).data.isActive == true',
   },
+  {
+    id: 15,
+    name: 'Guest Gallery List Scraping',
+    actor: 'guest',
+    operation: 'list',
+    path: '/galleryImages',
+    expectedResult: 'PERMISSION_DENIED',
+    enforcedBy: 'isVerified() && resource.data.ownerId == request.auth.uid',
+  },
+  {
+    id: 16,
+    name: 'Cross-Owner Gallery Delete',
+    actor: 'ownerB',
+    operation: 'delete',
+    path: '/galleryImages/img-owned-by-ownerA',
+    expectedResult: 'PERMISSION_DENIED',
+    enforcedBy: 'isVerified() && existing().ownerId == request.auth.uid',
+  },
 ];
-
