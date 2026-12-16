@@ -698,8 +698,8 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
       ) : (
         /* Paid & Cancelled History View (Owner-Only Delete Controls) */
         <div className="space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="relative flex-1 sm:max-w-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="relative w-full flex-1 min-w-0">
               <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
@@ -716,7 +716,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
 
             {grouped.history.length > 0 &&
               (confirmClearAll ? (
-                <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-center justify-between sm:justify-end gap-2">
+                <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-center justify-between sm:justify-end gap-2 shrink-0">
                   <span className="text-xs font-semibold text-red-700 dark:text-red-300">
                     {lang === 'my'
                       ? `မှတ်တမ်း ${grouped.history.length} ခုလုံး ဖျက်မလား?`
@@ -745,7 +745,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                 <button
                   type="button"
                   onClick={() => setConfirmClearAll(true)}
-                  className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-600 dark:text-red-400 bg-white dark:bg-zinc-900 border border-red-200/80 dark:border-red-800/60 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer shrink-0"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 bg-white dark:bg-zinc-900 border border-red-200/80 dark:border-red-800/60 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5 shrink-0" />
                   <span>{lang === 'my' ? 'မှတ်တမ်းအားလုံးဖျက်မည်' : 'Clear History'}</span>

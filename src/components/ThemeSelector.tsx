@@ -30,7 +30,7 @@ export function ThemeSelector({
       <div
         role="radiogroup"
         aria-label={lang === 'my' ? 'အပြင်အဆင်' : 'Theme'}
-        className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-800 rounded-lg shrink-0"
+        className="inline-flex items-center p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl shrink-0 self-end sm:self-auto"
       >
         {OPTIONS.map((opt) => {
           const Icon = opt.icon;
@@ -43,7 +43,7 @@ export function ThemeSelector({
               role="radio"
               aria-checked={active}
               onClick={() => onChangeTheme(opt.mode)}
-              className={`min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                 active
                   ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'

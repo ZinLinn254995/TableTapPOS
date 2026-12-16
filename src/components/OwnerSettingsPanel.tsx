@@ -272,8 +272,8 @@ export function OwnerSettingsPanel({
       {/* Unified Grouped List: Store Status, Theme, Language & Account */}
       <section className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-100 dark:divide-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
         {/* Shop Open/Pause Toggle Row */}
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div
               className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                 isActive
@@ -311,12 +311,19 @@ export function OwnerSettingsPanel({
         </div>
 
         {/* Theme Mode Row (Light / Dark / System) */}
-        <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Palette className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
-            <span className="text-xs sm:text-sm font-medium text-zinc-950 dark:text-zinc-50">
-              {lang === 'my' ? 'အပြင်အဆင်' : 'Appearance'}
-            </span>
+        <div className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-700/70 flex items-center justify-center shrink-0">
+              <Palette className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate">
+                {lang === 'my' ? 'အပြင်အဆင်' : 'Appearance'}
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                {lang === 'my' ? 'အလင်း / အမှောင် / စနစ်' : 'Light, dark, or system'}
+              </p>
+            </div>
           </div>
 
           <ThemeSelector
@@ -328,21 +335,28 @@ export function OwnerSettingsPanel({
         </div>
 
         {/* Language Row */}
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Globe className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
-            <span className="text-xs sm:text-sm font-medium text-zinc-950 dark:text-zinc-50">
-              {lang === 'my' ? 'ဘာသာစကား' : 'Language'}
-            </span>
+        <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-700/70 flex items-center justify-center shrink-0">
+              <Globe className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate">
+                {lang === 'my' ? 'ဘာသာစကား' : 'Language'}
+              </p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                {lang === 'my' ? 'မြန်မာ / English' : 'Burmese or English'}
+              </p>
+            </div>
           </div>
 
-          <div className="inline-flex items-center p-0.5 bg-zinc-100 dark:bg-zinc-800 rounded-lg shrink-0">
+          <div className="inline-flex items-center p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl shrink-0">
             <button
               type="button"
               onClick={() => {
                 if (lang !== 'my') onToggleLang();
               }}
-              className={`min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                 lang === 'my'
                   ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
@@ -355,7 +369,7 @@ export function OwnerSettingsPanel({
               onClick={() => {
                 if (lang !== 'en') onToggleLang();
               }}
-              className={`min-h-[32px] px-2.5 py-1 text-xs font-semibold rounded-md transition-all whitespace-nowrap cursor-pointer ${
+              className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                 lang === 'en'
                   ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
                   : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
@@ -367,13 +381,13 @@ export function OwnerSettingsPanel({
         </div>
 
         {/* Account & Sign Out Row */}
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 font-display text-xs font-bold flex items-center justify-center shrink-0">
+        <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 font-display text-xs font-bold flex items-center justify-center shrink-0">
               {ownerInitial}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50 truncate">
+              <p className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate">
                 {user.displayName || 'Shop Owner'}
               </p>
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{user.email}</p>
@@ -383,7 +397,7 @@ export function OwnerSettingsPanel({
           <button
             type="button"
             onClick={onSignOut}
-            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-[0.97] rounded-xl shrink-0 transition-all whitespace-nowrap cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100/80 dark:hover:bg-red-950/60 border border-red-200/70 dark:border-red-900/60 active:scale-[0.98] rounded-xl shrink-0 transition-all whitespace-nowrap cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             <span>{t.signOut}</span>
