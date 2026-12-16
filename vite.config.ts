@@ -25,7 +25,7 @@ export default defineConfig(() => {
           short_name: 'Table Tap',
           description:
             'Scan table QR codes to browse digital menus and place orders without an account. Built for modern restaurants and shop owners.',
-          theme_color: '#0F5132',
+          theme_color: '#09090B',
           background_color: '#F8F9FA',
           display: 'standalone',
           orientation: 'portrait-primary',
@@ -138,6 +138,9 @@ export default defineConfig(() => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

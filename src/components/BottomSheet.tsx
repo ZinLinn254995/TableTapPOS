@@ -418,8 +418,8 @@ export function BottomSheet({
 
   const panelShapeClass =
     desktopVariant === 'drawer'
-      ? `w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-[26px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-zinc-200 shadow-2xl`
-      : `w-full ${maxWidthClass} max-h-[92dvh] rounded-t-[26px] sm:rounded-2xl border border-zinc-200/90 shadow-2xl`;
+      ? `w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-[26px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-zinc-200 dark:border-zinc-800 shadow-2xl`
+      : `w-full ${maxWidthClass} max-h-[92dvh] rounded-t-[26px] sm:rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-2xl`;
 
   const sheetNode = (
     <div
@@ -436,19 +436,19 @@ export function BottomSheet({
         }
         pointerDownOnBackdropRef.current = false;
       }}
-      className={`fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-[3px] flex overscroll-none touch-none ${backdropLayoutClass}`}
+      className={`fixed inset-0 z-50 bg-zinc-950/45 dark:bg-black/65 backdrop-blur-[3px] flex overscroll-none touch-none ${backdropLayoutClass}`}
     >
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className={`relative bg-white overflow-hidden flex flex-col animate-sheet-up overscroll-contain touch-pan-y will-change-transform ${panelShapeClass} ${panelClassName}`}
+        className={`relative bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 overflow-hidden flex flex-col animate-sheet-up overscroll-contain touch-pan-y will-change-transform ${panelShapeClass} ${panelClassName}`}
       >
         {handleStyle === 'bar' && (
           <div
             data-sheet-drag-handle="true"
             className="sm:hidden pt-3 pb-1.5 flex justify-center shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
           >
-            <div className="w-9 h-1 rounded-full bg-zinc-300" />
+            <div className="w-9 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           </div>
         )}
 

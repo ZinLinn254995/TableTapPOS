@@ -27,6 +27,9 @@ import {
   type OrderItem,
   type OrderStatus,
   type Restaurant,
+  type ServiceRequest,
+  type ServiceRequestStatus,
+  type ServiceType,
 } from '../types';
 
 function clampString(value: string, max: number): string {
@@ -155,6 +158,34 @@ export async function getRestaurantById(restaurantId: string): Promise<Restauran
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, path);
   }
+}
+
+export function subscribeToRestaurant(
+  restaurantId: string,
+  onChange: (restaurant: Restaurant | null) => void,
+  onError?: (error: unknown) => void
+): Unsubscribe {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId)) {
+    onChange(null);
+    return () => {};
+  }
+  const ref = doc(db, 'restaurants', restaurantId);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(null);
+        return;
+      }
+      onChange({
+        id: snap.id,
+        ...(snap.data() as Omit<Restaurant, 'id'>),
+      });
+    },
+    (error) => {
+      if (onError) onError(error);
+    }
+  );
 }
 
 export interface CreateRestaurantInput {
@@ -791,3 +822,110 @@ export async function clearCustomerHistoryBatch(
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// --- 6. Table Service Requests (Uses deployed orders + customerHistory rules with SRV- prefix) ---
+
+const VALID_SERVICE_TYPES: ReadonlySet<ServiceType> = new Set([
+  'call_staff',
+  'request_bill',
+  'water_tissue',
+  'clean_table',
+  'custom',
+]);
+
+export function isServiceCallOrder(order: Pick<Order, 'orderNumber'>): boolean {
+  return typeof order.orderNumber === 'string' && order.orderNumber.startsWith('SRV-');
+}
+
+export function orderToServiceRequest(order: Order): ServiceRequest {
+  const serviceType: ServiceType = VALID_SERVICE_TYPES.has(order.guestLabel as ServiceType)
+    ? (order.guestLabel as ServiceType)
+    : 'call_staff';
+
+  const status: ServiceRequestStatus =
+    order.status === 'pending'
+      ? 'pending'
+      : order.status === 'preparing'
+        ? 'acknowledged'
+        : 'completed';
+
+  return {
+    id: order.id,
+    restaurantId: order.restaurantId,
+    tableCode: order.tableCode,
+    serviceType,
+    note: order.note || '',
+    status,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+  };
+}
+
+export async function createServiceRequest(input: {
+  restaurantId: string;
+  tableCode: string;
+  serviceType: ServiceType;
+  note: string;
+  currency: CurrencyCode;
+}): Promise<{ id: string }> {
+  const requestId = generateSafeId('srv');
+  const serviceNumber = `SRV-${Math.floor(1000 + Math.random() * 9000)}`;
+  const path = `restaurants/${input.restaurantId}/orders/${requestId}`;
+  const cleanNote = clampString(input.note, BLUEPRINT_LIMITS.SERVICE_NOTE_MAX);
+
+  const payload = {
+    restaurantId: input.restaurantId,
+    orderNumber: serviceNumber,
+    tableCode: sanitizeCode(input.tableCode, 'COUNTER'),
+    guestLabel: input.serviceType,
+    note: cleanNote,
+    items: [
+      {
+        itemId: 'srv-call',
+        name: input.serviceType,
+        price: 0,
+        quantity: 1,
+        note: '',
+      },
+    ],
+    totalAmount: 0,
+    currency: input.currency,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'restaurants', input.restaurantId, 'orders', requestId), payload);
+    batch.set(doc(db, 'restaurants', input.restaurantId, 'customerHistory', requestId), payload);
+    await batch.commit();
+    return { id: requestId };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateServiceRequestStatus(
+  restaurantId: string,
+  requestId: string,
+  nextStatus: Exclude<ServiceRequestStatus, 'pending'>
+): Promise<void> {
+  if (nextStatus === 'acknowledged') {
+    await updateOrderStatus(restaurantId, requestId, 'preparing');
+    return;
+  }
+
+  // Transition to 'cancelled' first (permitted from both 'pending' and 'preparing'),
+  // then clean up the finished service-call record from both collections so order lists stay clean.
+  await updateOrderStatus(restaurantId, requestId, 'cancelled');
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'restaurants', restaurantId, 'orders', requestId));
+    batch.delete(doc(db, 'restaurants', restaurantId, 'customerHistory', requestId));
+    await batch.commit();
+  } catch {
+    // Already transitioned to completed ('cancelled'), so any transient delete error is harmless.
+  }
+}
+

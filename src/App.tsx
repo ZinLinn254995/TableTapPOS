@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebas
 import { auth, googleProvider } from './firebase';
 import type { Lang } from './types';
 import { ensureOwnerProfile } from './services/firestoreService';
+import { useTheme } from './hooks/useTheme';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CustomerMenuView } from './components/CustomerMenuView';
 import { OwnerDashboardView, type DashboardTab } from './components/OwnerDashboardView';
@@ -45,6 +46,7 @@ function loadSavedLang(): Lang {
 function TableTapApp() {
   const [route, setRoute] = useState<AppRoute>(() => parseInitialRoute(window.history.state));
   const [lang, setLang] = useState<Lang>(loadSavedLang);
+  const { themeMode, setThemeMode } = useTheme();
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -109,13 +111,36 @@ function TableTapApp() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError(
-          lang === 'my'
-            ? 'Google Account ဝင်ရောက်ရာတွင် အမှားဖြစ်သွားပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။'
-            : msg
-        );
+      if (!code.includes('popup-closed-by-user') && !msg.includes('popup-closed-by-user')) {
+        if (code.includes('unauthorized-domain') || msg.includes('unauthorized-domain')) {
+          const host = typeof window !== 'undefined' ? window.location.hostname : '';
+          setAuthError(
+            lang === 'my'
+              ? `ဤ Domain (${host}) ကို Firebase Authorized domains ထဲတွင် ထည့်သွင်းရန် လိုအပ်ပါသည်။`
+              : `Unauthorized domain (${host}). Add this hostname to Firebase Authentication → Settings → Authorized domains.`
+          );
+        } else if (code.includes('popup-blocked') || msg.includes('popup-blocked')) {
+          setAuthError(
+            lang === 'my'
+              ? 'Browser မှ Sign-in Popup ကို ပိတ်ထားပါသည်။ Pop-up ခွင့်ပြုပြီး ထပ်မံကြိုးစားပါ။'
+              : 'Sign-in popup was blocked by your browser. Please allow popups and try again.'
+          );
+        } else if (code.includes('network-request-failed') || msg.includes('network-request-failed')) {
+          setAuthError(
+            lang === 'my'
+              ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်မံကြိုးစားကြည့်ပါ။'
+              : 'Network error during Google sign-in. Please check your internet connection and retry.'
+          );
+        } else {
+          setAuthError(
+            lang === 'my'
+              ? `Google Account ဝင်ရောက်ရာတွင် အမှားဖြစ်သွားပါသည် (${code || msg})။ ထပ်မံကြိုးစားကြည့်ပါ။`
+              : msg
+          );
+        }
       }
     } finally {
       setSigningIn(false);
@@ -134,6 +159,8 @@ function TableTapApp() {
           restaurantId={route.shopId}
           initialTableCode={route.tableCode}
           lang={lang}
+          themeMode={themeMode}
+          onChangeTheme={setThemeMode}
           onToggleLang={toggleLang}
           fromOwnerApp={route.fromOwnerApp}
           currentUserUid={user?.uid ?? null}
@@ -154,6 +181,8 @@ function TableTapApp() {
           signingIn={signingIn}
           authError={authError}
           lang={lang}
+          themeMode={themeMode}
+          onChangeTheme={setThemeMode}
           initialTab={route.tab}
           onToggleLang={toggleLang}
           onSignIn={handleOwnerSignIn}

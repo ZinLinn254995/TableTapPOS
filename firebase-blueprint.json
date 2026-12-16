@@ -354,6 +354,62 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "A real-time table service call (e.g., call waiter, request bill, water/tissue, clean table) sent by a seated guest to the restaurant owner dashboard.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tableCode": {
+          "type": "string",
+          "description": "Table code from QR scan or guest selection.",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceType": {
+          "type": "string",
+          "description": "Type of table service requested by the guest.",
+          "enum": ["call_staff", "request_bill", "water_tissue", "clean_table", "custom"]
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional short note from the guest.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "description": "Handling state of the service call.",
+          "enum": ["pending", "acknowledged", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the service request was sent."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest status update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "tableCode",
+        "serviceType",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -380,6 +436,10 @@
     "/restaurants/{restaurantId}/customerHistory/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
       "description": "Separate guest-facing table order status and payment history (read-only for customers; owner can clear for new guests without affecting Owner History)."
+    },
+    "/restaurants/{restaurantId}/serviceRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Real-time table service requests sent by guests and acknowledged/completed by the restaurant owner."
     }
   }
 }

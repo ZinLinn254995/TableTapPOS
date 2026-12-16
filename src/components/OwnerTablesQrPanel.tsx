@@ -471,8 +471,8 @@ export function OwnerTablesQrPanel({
         key={table.id}
         className={`rounded-[22px] flex flex-col justify-between overflow-hidden transition-all duration-150 ${
           isOccupied
-            ? 'bg-zinc-950 text-white shadow-[0_8px_24px_rgba(9,9,11,0.18)]'
-            : 'bg-white text-zinc-950 border border-zinc-200/80 shadow-[0_1px_2px_rgba(9,9,11,0.04)] hover:border-zinc-300'
+            ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-[0_8px_24px_rgba(9,9,11,0.18)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)]'
+            : 'bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 border border-zinc-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none hover:border-zinc-300 dark:hover:border-zinc-700'
         }`}
       >
         {/* Tap Table Tile Body -> Opens QR & Edit/Delete CRUD Dialog */}
@@ -490,23 +490,25 @@ export function OwnerTablesQrPanel({
           <div className="flex items-start justify-between gap-2 w-full">
             <span
               className={`font-mono text-[22px] sm:text-2xl font-extrabold tracking-tight leading-none tabular-nums ${
-                isOccupied ? 'text-white' : 'text-zinc-950'
+                isOccupied ? 'text-white dark:text-zinc-950' : 'text-zinc-950 dark:text-zinc-50'
               }`}
             >
               {table.code}
             </span>
 
             {isOccupied ? (
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-white/75 tabular-nums pt-0.5 shrink-0">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-white/75 dark:text-zinc-950/75 tabular-nums pt-0.5 shrink-0">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
-                    active?.hasPending ? 'bg-amber-400' : 'bg-emerald-400'
+                    active?.hasPending
+                      ? 'bg-amber-400 dark:bg-amber-500'
+                      : 'bg-emerald-400 dark:bg-emerald-600'
                   }`}
                 />
                 {elapsed && <span>{elapsed}</span>}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-zinc-400 tabular-nums pt-0.5 shrink-0">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums pt-0.5 shrink-0">
                 <Users className="w-3 h-3 shrink-0" />
                 <span>{table.seats}</span>
               </span>
@@ -517,20 +519,20 @@ export function OwnerTablesQrPanel({
           <div className="w-full min-w-0">
             {active ? (
               <div>
-                <p className="font-mono text-[17px] sm:text-lg font-bold tracking-tight text-white tabular-nums leading-tight truncate">
+                <p className="font-mono text-[17px] sm:text-lg font-bold tracking-tight text-white dark:text-zinc-950 tabular-nums leading-tight truncate">
                   {formatCurrency(active.total, restaurant.currency)}
                 </p>
-                <p className="text-[11px] font-medium text-white/55 truncate mt-1">
+                <p className="text-[11px] font-medium text-white/55 dark:text-zinc-950/60 truncate mt-1">
                   {table.label} ·{' '}
                   {lang === 'my' ? `${active.count} ခု` : `${active.count} orders`}
                 </p>
               </div>
             ) : (
               <div>
-                <p className="text-[13px] font-semibold text-zinc-800 truncate leading-snug">
+                <p className="text-[13px] font-semibold text-zinc-800 dark:text-zinc-200 truncate leading-snug">
                   {table.label}
                 </p>
-                <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                <p className="text-[11px] text-zinc-400 dark:text-zinc-500 truncate mt-0.5">
                   {lang === 'my' ? 'အားလပ်နေသည်' : 'Available'}
                 </p>
               </div>
@@ -545,8 +547,8 @@ export function OwnerTablesQrPanel({
             onClick={() => onTakeTableOrder(table.code)}
             className={`w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl transition-all active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               isOccupied
-                ? 'bg-white text-zinc-950 hover:bg-zinc-100'
-                : 'bg-zinc-100 text-zinc-900 hover:bg-zinc-950 hover:text-white'
+                ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-950 dark:hover:bg-zinc-100 hover:text-white dark:hover:text-zinc-950'
             }`}
           >
             {isOccupied ? (
@@ -573,13 +575,13 @@ export function OwnerTablesQrPanel({
     <div className="space-y-4">
       {/* Ultra-Clean Top Action Row */}
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 text-[11px] font-medium text-zinc-500">
+        <div className="flex items-center gap-3.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-zinc-950" />
+            <span className="w-2.5 h-2.5 rounded-full bg-zinc-950 dark:bg-zinc-100" />
             <span>{lang === 'my' ? 'အသုံးပြုနေ' : 'Occupied'}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-white border border-zinc-300" />
+            <span className="w-2.5 h-2.5 rounded-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700" />
             <span>{lang === 'my' ? 'အားလပ်' : 'Free'}</span>
           </span>
         </div>
@@ -587,7 +589,7 @@ export function OwnerTablesQrPanel({
         <button
           type="button"
           onClick={openAddSheet}
-          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer shrink-0"
+          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4 shrink-0" />
           <span>{t.addTableBtn}</span>
@@ -596,11 +598,11 @@ export function OwnerTablesQrPanel({
 
       {/* Spatial POS Floor Grid */}
       {tables.length === 0 ? (
-        <div className="bg-white border border-zinc-200/80 rounded-2xl p-8 sm:p-12 text-center shadow-[0_1px_2px_rgba(9,9,11,0.04)]">
-          <div className="w-12 h-12 rounded-2xl bg-zinc-100 text-zinc-400 flex items-center justify-center mx-auto mb-3">
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 sm:p-12 text-center shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
+          <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-3">
             <UtensilsCrossed className="w-5 h-5" />
           </div>
-          <p className="text-sm text-zinc-600 max-w-md mx-auto mb-6">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto mb-6">
             {lang === 'my'
               ? 'စားပွဲများ မထည့်သွင်းရသေးပါ။ စားပွဲအသစ်ထည့်ပါ သို့မဟုတ် နမူနာစားပွဲ ၄ လုံးကို တစ်ချက်နှိပ်၍ စတင်ပါ။'
               : 'No dining tables added yet. Add a table or generate 4 starter tables to begin.'}
@@ -609,7 +611,7 @@ export function OwnerTablesQrPanel({
             <button
               type="button"
               onClick={openAddSheet}
-              className="min-h-[46px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+              className="min-h-[46px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.addTableBtn}</span>
@@ -618,7 +620,7 @@ export function OwnerTablesQrPanel({
               type="button"
               disabled={seeding}
               onClick={handleSeedTables}
-              className="min-h-[46px] px-5 py-2.5 text-sm font-semibold text-zinc-900 bg-zinc-100 hover:bg-zinc-200/80 active:scale-[0.98] rounded-xl transition-all cursor-pointer disabled:opacity-50"
+              className="min-h-[46px] px-5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 active:scale-[0.98] rounded-xl transition-all cursor-pointer disabled:opacity-50"
             >
               {seeding ? t.loadingSample : t.loadSampleTablesBtn}
             </button>
@@ -629,10 +631,10 @@ export function OwnerTablesQrPanel({
           {zoneSections.map((section) => (
             <section key={section.zoneName} className="space-y-2">
               <div className="flex items-baseline justify-between px-1">
-                <h2 className="text-xs font-bold text-zinc-500 uppercase tracking-wide leading-[1.5]">
+                <h2 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide leading-[1.5]">
                   {section.zoneName}
                 </h2>
-                <span className="font-mono text-xs font-medium text-zinc-400 tabular-nums">
+                <span className="font-mono text-xs font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
                   {section.tables.length}
                 </span>
               </div>
@@ -677,15 +679,15 @@ export function OwnerTablesQrPanel({
           <>
             <div
               data-sheet-drag-handle="true"
-              className="px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2.5 py-1 rounded-xl bg-zinc-950 text-white font-mono text-sm font-bold tabular-nums shrink-0">
+                <span className="px-2.5 py-1 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 font-mono text-sm font-bold tabular-nums shrink-0">
                   {qrTable.code}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-zinc-950 truncate">{qrTable.label}</h3>
-                  <p className="text-[11px] text-zinc-500 truncate">
+                  <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50 truncate">{qrTable.label}</h3>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                     {qrTable.seats} {lang === 'my' ? 'ခုံ' : 'seats'}
                     {qrTable.zone ? ` · ${qrTable.zone}` : ''}
                   </p>
@@ -695,7 +697,7 @@ export function OwnerTablesQrPanel({
                 type="button"
                 aria-label={t.close}
                 onClick={() => setQrTable(null)}
-                className="w-9 h-9 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -703,14 +705,14 @@ export function OwnerTablesQrPanel({
 
             {/* 2-Tab Switcher: QR Code | Edit Table */}
             <div className="px-5 pt-3.5 pb-2 shrink-0">
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-100 rounded-xl">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl">
                 <button
                   type="button"
                   onClick={() => setTableDialogTab('qr')}
                   className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     tableDialogTab === 'qr'
-                      ? 'bg-white text-zinc-950 shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-950'
+                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
                   }`}
                 >
                   <QrCode className="w-3.5 h-3.5 shrink-0" />
@@ -721,8 +723,8 @@ export function OwnerTablesQrPanel({
                   onClick={() => setTableDialogTab('edit')}
                   className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     tableDialogTab === 'edit'
-                      ? 'bg-white text-zinc-950 shadow-xs'
-                      : 'text-zinc-500 hover:text-zinc-950'
+                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
                   }`}
                 >
                   <Pencil className="w-3.5 h-3.5 shrink-0" />
@@ -738,10 +740,10 @@ export function OwnerTablesQrPanel({
                     <img
                       src={qrPreviewUrl}
                       alt={`${restaurant.name} ${qrTable.code} QR Code`}
-                      className="w-full max-w-[250px] rounded-2xl border border-zinc-200 shadow-xs"
+                      className="w-full max-w-[250px] rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-xs"
                     />
                   ) : (
-                    <div className="w-full max-w-[250px] aspect-[900/1140] rounded-2xl bg-[#F4F5F7] border border-zinc-200 flex flex-col items-center justify-center p-6">
+                    <div className="w-full max-w-[250px] aspect-[900/1140] rounded-2xl bg-[#F4F5F7] border border-zinc-200 dark:border-zinc-700 flex flex-col items-center justify-center p-6">
                       <QRCodeSVG
                         value={buildTableUrl(qrTable.code)}
                         size={172}
@@ -752,19 +754,19 @@ export function OwnerTablesQrPanel({
                     </div>
                   )}
 
-                  <p className="text-xs text-zinc-500 text-center mt-3 leading-relaxed">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center mt-3 leading-relaxed">
                     {lang === 'my'
                       ? 'Gallery ထဲတွင် ပုံအဖြစ်သိမ်းဆည်းပြီး Print ထုတ်ခြင်း သို့မဟုတ် မျှဝေခြင်း ပြုလုပ်နိုင်ပါသည်'
                       : 'Save this QR card image to your phone gallery to share or print anytime'}
                   </p>
                 </div>
 
-                <div className="px-5 py-4 pb-safe border-t border-zinc-100 bg-[#F4F5F7] shrink-0">
+                <div className="px-5 py-4 pb-safe border-t border-zinc-100 dark:border-zinc-800 bg-[#F4F5F7] dark:bg-zinc-950 shrink-0">
                   <button
                     type="button"
                     disabled={!qrBlob || savingQr}
                     onClick={handleSaveQrToGallery}
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
                   >
                     {qrSavedNotice ? (
                       <>
@@ -791,7 +793,7 @@ export function OwnerTablesQrPanel({
               >
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                       {lang === 'my' ? 'စားပွဲကုဒ် (T-01) *' : 'Code (T-01) *'}
                     </label>
                     <input
@@ -801,31 +803,31 @@ export function OwnerTablesQrPanel({
                       value={editCode}
                       onChange={(e) => setEditCode(e.target.value)}
                       placeholder="T-01"
-                      className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-950 transition-colors"
+                      className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                       {lang === 'my' ? 'ထိုင်ခုံအရေအတွက်' : 'Seats'}
                     </label>
-                    <div className="min-h-[46px] p-1 bg-zinc-100 border border-zinc-200/80 rounded-xl flex items-center justify-between">
+                    <div className="min-h-[46px] p-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl flex items-center justify-between">
                       <button
                         type="button"
                         aria-label="Decrease seats"
                         onClick={() => setEditSeats((s) => Math.max(1, s - 1))}
-                        className="w-9 h-9 rounded-lg bg-white text-zinc-950 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
+                        className="w-9 h-9 rounded-lg bg-white dark:bg-zinc-700 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="font-mono text-sm font-bold text-zinc-950 tabular-nums">
+                      <span className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                         {editSeats}
                       </span>
                       <button
                         type="button"
                         aria-label="Increase seats"
                         onClick={() => setEditSeats((s) => Math.min(30, s + 1))}
-                        className="w-9 h-9 rounded-lg bg-zinc-950 text-white flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                        className="w-9 h-9 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -834,7 +836,7 @@ export function OwnerTablesQrPanel({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                     {lang === 'my' ? 'စားပွဲအမည် *' : 'Table Label *'}
                   </label>
                   <input
@@ -843,12 +845,12 @@ export function OwnerTablesQrPanel({
                     maxLength={BLUEPRINT_LIMITS.TABLE_LABEL_MAX}
                     value={editLabel}
                     onChange={(e) => setEditLabel(e.target.value)}
-                    className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-950 transition-colors"
+                    className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
+                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                     {lang === 'my' ? 'နေရာ / ဇုန်' : 'Zone / Area'}
                   </label>
                   <input
@@ -857,18 +859,18 @@ export function OwnerTablesQrPanel({
                     value={editZone}
                     onChange={(e) => setEditZone(e.target.value)}
                     placeholder="Main Hall"
-                    className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-950 transition-colors"
+                    className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
                   />
                 </div>
 
                 {editError && (
-                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+                  <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl p-3">
                     {editError}
                   </p>
                 )}
 
                 {editSavedNotice && (
-                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-3">
                     <Check className="w-4 h-4 shrink-0" />
                     <span>
                       {lang === 'my'
@@ -881,7 +883,7 @@ export function OwnerTablesQrPanel({
                 <button
                   type="submit"
                   disabled={savingEdit || !editCode.trim()}
-                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
                 >
                   <Check className="w-4 h-4 shrink-0" />
                   <span>
@@ -894,10 +896,10 @@ export function OwnerTablesQrPanel({
                 </button>
 
                 {/* Safe 2-Step Delete Table Section */}
-                <div className="pt-3 border-t border-zinc-100">
+                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
                   {confirmDeleteTable ? (
-                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-red-700">
+                    <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-red-700 dark:text-red-300">
                         {lang === 'my' ? 'ဤစားပွဲကို ဖျက်မလား?' : 'Delete this table?'}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -905,7 +907,7 @@ export function OwnerTablesQrPanel({
                           type="button"
                           disabled={deletingTable}
                           onClick={() => setConfirmDeleteTable(false)}
-                          className="min-h-[36px] px-3 py-1 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-lg cursor-pointer"
+                          className="min-h-[36px] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg cursor-pointer"
                         >
                           {t.cancel}
                         </button>
@@ -923,7 +925,7 @@ export function OwnerTablesQrPanel({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteTable(true)}
-                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{lang === 'my' ? 'ဤစားပွဲကို ဖျက်မည်' : 'Delete this table'}</span>
@@ -946,14 +948,14 @@ export function OwnerTablesQrPanel({
       >
         <div
           data-sheet-drag-handle="true"
-          className="px-5 py-3.5 border-b border-zinc-100 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+          className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
         >
-          <h3 className="text-base font-bold text-zinc-950">{t.addTableBtn}</h3>
+          <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">{t.addTableBtn}</h3>
           <button
             type="button"
             aria-label={t.close}
             onClick={() => setAddSheetOpen(false)}
-            className="w-9 h-9 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -965,7 +967,7 @@ export function OwnerTablesQrPanel({
         >
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 {lang === 'my' ? 'စားပွဲကုဒ် (T-01) *' : 'Code (T-01) *'}
               </label>
               <input
@@ -975,31 +977,31 @@ export function OwnerTablesQrPanel({
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="T-01"
-                className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-950 transition-colors"
+                className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 mb-1">
+              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 {lang === 'my' ? 'ထိုင်ခုံအရေအတွက်' : 'Seats'}
               </label>
-              <div className="min-h-[46px] p-1 bg-zinc-100 border border-zinc-200/80 rounded-xl flex items-center justify-between">
+              <div className="min-h-[46px] p-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl flex items-center justify-between">
                 <button
                   type="button"
                   aria-label="Decrease seats"
                   onClick={() => setSeats((s) => Math.max(1, s - 1))}
-                  className="w-9 h-9 rounded-lg bg-white text-zinc-950 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-white dark:bg-zinc-700 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="font-mono text-sm font-bold text-zinc-950 tabular-nums">
+                <span className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                   {seats}
                 </span>
                 <button
                   type="button"
                   aria-label="Increase seats"
                   onClick={() => setSeats((s) => Math.min(30, s + 1))}
-                  className="w-9 h-9 rounded-lg bg-zinc-950 text-white flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -1008,7 +1010,7 @@ export function OwnerTablesQrPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 mb-1">
+            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
               {lang === 'my' ? 'စားပွဲအမည် *' : 'Table Label *'}
             </label>
             <input
@@ -1017,12 +1019,12 @@ export function OwnerTablesQrPanel({
               maxLength={BLUEPRINT_LIMITS.TABLE_LABEL_MAX}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-950 transition-colors"
+              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 mb-1">
+            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
               {lang === 'my' ? 'နေရာ / ဇုန်' : 'Zone / Area'}
             </label>
             <input
@@ -1031,12 +1033,12 @@ export function OwnerTablesQrPanel({
               value={zone}
               onChange={(e) => setZone(e.target.value)}
               placeholder="Main Hall"
-              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm border border-zinc-200 rounded-xl focus:outline-none focus:border-zinc-950 transition-colors"
+              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
             />
           </div>
 
           {error && (
-            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+            <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl p-3">
               {error}
             </p>
           )}
@@ -1045,14 +1047,14 @@ export function OwnerTablesQrPanel({
             <button
               type="button"
               onClick={() => setAddSheetOpen(false)}
-              className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-semibold text-zinc-700 bg-zinc-100 hover:bg-zinc-200/80 rounded-xl cursor-pointer transition-colors"
+              className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 rounded-xl cursor-pointer transition-colors"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={adding || !code.trim()}
-              className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-zinc-950 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+              className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{adding ? t.saving : t.addTableBtn}</span>

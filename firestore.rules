@@ -161,6 +161,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll([
+          'restaurantId', 'tableCode', 'serviceType', 'note',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'restaurantId', 'tableCode', 'serviceType', 'note',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.restaurantId)
+        && data.tableCode is string && data.tableCode.size() >= 1 && data.tableCode.size() <= 24 && data.tableCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.serviceType is string && data.serviceType in ['call_staff', 'request_bill', 'water_tissue', 'clean_table', 'custom']
+        && data.note is string && data.note.size() <= 120
+        && data.status is string && data.status in ['pending', 'acknowledged', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. Private Shop Owner Profiles (Strict PII Isolation)
@@ -188,8 +206,7 @@ service cloud.firestore {
 
     // 2. Public Restaurant Storefronts
     match /restaurants/{restaurantId} {
-      allow get: if isValidId(restaurantId)
-        && (resource == null || existing().isActive == true || (isVerified() && existing().ownerId == request.auth.uid));
+      allow get: if isValidId(restaurantId);
       allow list: if resource.data.isActive == true
         || (isVerified() && resource.data.ownerId == request.auth.uid);
       allow create: if isVerified()
@@ -401,6 +418,52 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(orderId)
+          && isRestaurantOwner(restaurantId);
+      }
+
+      // 7. Table Service Requests Subcollection (Guest bell calls -> Owner live alert strip)
+      match /serviceRequests/{requestId} {
+        allow get: if isValidId(restaurantId)
+          && isValidId(requestId)
+          && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+          && (
+            isRestaurantOwner(restaurantId)
+            || (getRestaurant(restaurantId).data.isActive == true && (resource == null || existing().restaurantId == restaurantId))
+          );
+        allow list: if isValidId(restaurantId)
+          && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+          && (
+            (resource.data.restaurantId == restaurantId && getRestaurant(restaurantId).data.isActive == true)
+            || (isVerified() && resource.data.restaurantId == restaurantId && isRestaurantOwner(restaurantId))
+          );
+        allow create: if isValidId(restaurantId)
+          && isValidId(requestId)
+          && isValidServiceRequest(incoming())
+          && incoming().restaurantId == restaurantId
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+          && getRestaurant(restaurantId).data.isActive == true;
+        allow update: if isValidServiceRequest(incoming())
+          && isVerified()
+          && isValidId(restaurantId)
+          && isValidId(requestId)
+          && existing().status != 'completed'
+          && incoming().restaurantId == existing().restaurantId
+          && incoming().tableCode == existing().tableCode
+          && incoming().serviceType == existing().serviceType
+          && incoming().note == existing().note
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isRestaurantOwner(restaurantId)
+          && (
+            (existing().status == 'pending' && incoming().status in ['acknowledged', 'completed'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            || (existing().status == 'acknowledged' && incoming().status == 'completed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isVerified()
+          && isValidId(restaurantId)
+          && isValidId(requestId)
           && isRestaurantOwner(restaurantId);
       }
     }

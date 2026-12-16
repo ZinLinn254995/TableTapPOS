@@ -1,4 +1,4 @@
-import type { Lang, OrderStatus } from './types';
+import type { Lang, OrderStatus, ServiceType } from './types';
 
 export const copy = {
   my: {
@@ -128,6 +128,24 @@ export const copy = {
     printNow: 'Print ထုတ်မည်',
     scanToOrder: 'QR စကန်ဖတ်၍ မှာယူပါ',
     noLoginNeededShort: 'Account မလိုပါ',
+
+    // Table Service Calls & Owner Alerts
+    callStaffBtn: 'ဝန်ထမ်းခေါ်မည်',
+    serviceSheetTitle: 'စားပွဲဝန်ဆောင်မှု ခေါ်ဆိုရန်',
+    serviceSheetSubtitle: 'လိုအပ်ချက်ကို ရွေးချယ်လိုက်ပါက ဝန်ထမ်းထံ ချက်ချင်းအချက်ပေးပါမည်။',
+    serviceNoteLabel: 'ထပ်မံမှာကြားလိုသည် (မထည့်လည်းရ)',
+    serviceNotePlaceholder: 'ဥပမာ - ဇွန်းအပိုတစ်ချောင်း၊ ရေခဲထပ်ထည့်ပေးပါ',
+    sendServiceBtn: 'ဝန်ထမ်းခေါ်မည်',
+    sendingService: 'ပေးပို့နေသည်...',
+    servicePendingStatus: 'ဝန်ထမ်းထံ အကြောင်းကြားထားပါသည်',
+    serviceAckStatus: 'ဝန်ထမ်း လာနေပါပြီ',
+    soundOn: 'အသံဖွင့်ထား',
+    soundOff: 'အသံပိတ်ထား',
+    liveAlertsTitle: 'တိုက်ရိုက်အချက်ပေးချက်များ',
+    newOrderAlert: 'အော်ဒါအသစ် ရောက်ရှိနေသည်',
+    viewOrdersBtn: 'အော်ဒါကြည့်မည်',
+    onTheWayBtn: 'လာနေပြီ',
+    doneBtn: 'ပြီးပြီ',
   },
   en: {
     brand: 'Table Tap',
@@ -256,6 +274,24 @@ export const copy = {
     printNow: 'Print Card',
     scanToOrder: 'Scan to View Menu & Order',
     noLoginNeededShort: 'No Account Required',
+
+    // Table Service Calls & Owner Alerts
+    callStaffBtn: 'Call Staff',
+    serviceSheetTitle: 'Request Table Service',
+    serviceSheetSubtitle: 'Choose what you need and staff will be alerted right away.',
+    serviceNoteLabel: 'Optional note',
+    serviceNotePlaceholder: 'e.g. Extra spoon, more ice please',
+    sendServiceBtn: 'Notify Staff',
+    sendingService: 'Sending...',
+    servicePendingStatus: 'Staff has been notified',
+    serviceAckStatus: 'Staff is on the way',
+    soundOn: 'Sound On',
+    soundOff: 'Muted',
+    liveAlertsTitle: 'Live Alerts',
+    newOrderAlert: 'New order waiting',
+    viewOrdersBtn: 'View Orders',
+    onTheWayBtn: 'On the way',
+    doneBtn: 'Done',
   },
 } as const;
 
@@ -269,4 +305,15 @@ export function getStatusLabel(status: OrderStatus, lang: Lang): string {
     cancelled: { my: 'ပယ်ဖျက်ပြီး', en: 'Cancelled' },
   };
   return map[status][lang];
+}
+
+export function getServiceTypeLabel(serviceType: ServiceType, lang: Lang): string {
+  const map: Record<ServiceType, { my: string; en: string }> = {
+    call_staff: { my: 'ဝန်ထမ်းခေါ်မည်', en: 'Call Waiter' },
+    request_bill: { my: 'ငွေရှင်းတောင်းမည်', en: 'Request Bill' },
+    water_tissue: { my: 'ရေ / တစ်ရှူး', en: 'Water & Tissue' },
+    clean_table: { my: 'စားပွဲသန့်ရှင်းပေးပါ', en: 'Clean Table' },
+    custom: { my: 'အခြားအကူအညီ', en: 'Other Request' },
+  };
+  return map[serviceType][lang];
 }

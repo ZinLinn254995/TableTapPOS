@@ -212,4 +212,37 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     expectedResult: 'PERMISSION_DENIED',
     enforcedBy: 'incoming().createdAt == request.time && incoming().updatedAt == request.time',
   },
+  {
+    id: 13,
+    name: 'Service Request Status Spoofing on Guest Create',
+    actor: 'guest',
+    operation: 'create',
+    path: '/restaurants/shopA/serviceRequests/req-spoof-status',
+    payload: {
+      restaurantId: 'shopA',
+      tableCode: 'T-01',
+      serviceType: 'call_staff',
+      note: '',
+      status: 'acknowledged',
+    },
+    expectedResult: 'PERMISSION_DENIED',
+    enforcedBy: "incoming().status == 'pending'",
+  },
+  {
+    id: 14,
+    name: 'Service Request Creation under Paused/Inactive Restaurant',
+    actor: 'guest',
+    operation: 'create',
+    path: '/restaurants/paused-shop/serviceRequests/req-paused',
+    payload: {
+      restaurantId: 'paused-shop',
+      tableCode: 'T-01',
+      serviceType: 'request_bill',
+      note: '',
+      status: 'pending',
+    },
+    expectedResult: 'PERMISSION_DENIED',
+    enforcedBy: 'getRestaurant(restaurantId).data.isActive == true',
+  },
 ];
+

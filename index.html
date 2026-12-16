@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Table Tap" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg?v=3" />
     <title>Table Tap — Digital Menu & QR Ordering</title>
     <meta
       name="description"
@@ -28,8 +28,21 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('sarpwe_theme') || 'system';
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && sysDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#09090B' : '#F4F5F7');
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#F4F5F7] text-zinc-950 antialiased selection:bg-zinc-950/10 selection:text-zinc-950">
+  <body class="bg-[#F4F5F7] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 antialiased selection:bg-zinc-950/10 dark:selection:bg-zinc-100/15 selection:text-zinc-950 dark:selection:text-zinc-50">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

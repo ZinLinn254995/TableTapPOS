@@ -1,8 +1,11 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type Lang = 'my' | 'en';
+export type ThemeMode = 'light' | 'dark' | 'system';
 export type CurrencyCode = 'MMK' | 'USD' | 'THB';
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'paid' | 'cancelled';
+export type ServiceType = 'call_staff' | 'request_bill' | 'water_tissue' | 'clean_table' | 'custom';
+export type ServiceRequestStatus = 'pending' | 'acknowledged' | 'completed';
 
 // Verbatim Blueprint Validation Constants (synchronized with firebase-blueprint.json & firestore.rules)
 export const BLUEPRINT_LIMITS = {
@@ -34,6 +37,7 @@ export const BLUEPRINT_LIMITS = {
   ORDER_ITEMS_MAX: 30,
   ITEM_QTY_MAX: 50,
   TOTAL_AMOUNT_MAX: 50000000,
+  SERVICE_NOTE_MAX: 120,
 } as const;
 
 export interface OwnerProfile {
@@ -107,6 +111,17 @@ export interface Order {
   totalAmount: number;
   currency: CurrencyCode;
   status: OrderStatus;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface ServiceRequest {
+  id: string;
+  restaurantId: string;
+  tableCode: string;
+  serviceType: ServiceType;
+  note: string;
+  status: ServiceRequestStatus;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
