@@ -4,10 +4,8 @@ import {
   ChevronRight,
   ExternalLink,
   LogOut,
-  Palette,
   Pencil,
   Plus,
-  Store,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -145,7 +143,7 @@ export function OwnerSettingsPanel({
     'w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors';
 
   return (
-    <div className="w-full grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-start">
+    <div className="w-full space-y-3 sm:space-y-4">
       {/* Bistro Profile Hero Card */}
       <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
         <div className="relative h-32 sm:h-40 w-full bg-[#141720] overflow-hidden">
@@ -209,9 +207,8 @@ export function OwnerSettingsPanel({
         </div>
       </section>
 
-      <div className="space-y-3 sm:space-y-4">
-        {/* Shops Switcher */}
-        <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
+      {/* Shops Switcher */}
+      <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
         <div className="px-4 py-2.5 flex items-center justify-between gap-3 border-b border-[#EFECE6] dark:border-white/[0.06]">
           <span className="text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
             My Restaurants
@@ -262,30 +259,10 @@ export function OwnerSettingsPanel({
         </div>
       </section>
 
-      {/* Unified Preferences Group */}
-      <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
-        {/* Store Status Switch */}
-        <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                isActive
-                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25'
-                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#7C808B] dark:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08]'
-              }`}
-            >
-              <Store className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
-                {isActive ? t.shopOpenStatus : t.shopClosedStatus}
-              </p>
-              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
-                Accept or pause QR orders
-              </p>
-            </div>
-          </div>
-
+      {/* Unified Control & Account Panel */}
+      <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4 space-y-3.5">
+        {/* 1. Full-Row Interactive Store Status Toggle */}
+        <div>
           <button
             type="button"
             role="switch"
@@ -293,62 +270,76 @@ export function OwnerSettingsPanel({
             aria-label={isActive ? t.shopOpenStatus : t.shopClosedStatus}
             disabled={togglingStatus}
             onClick={handleToggleActive}
-            className={`w-12 h-7 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer disabled:opacity-60 ${
-              isActive ? 'bg-emerald-600 justify-end' : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+            className={`w-full min-h-[60px] px-3.5 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 ${
+              isActive
+                ? 'bg-emerald-500/[0.08] dark:bg-emerald-400/[0.08] border-emerald-500/30 dark:border-emerald-400/25'
+                : 'bg-[#F5F4F0] dark:bg-[#1B1F29] border-[#E5E3DC] dark:border-white/[0.08]'
             }`}
           >
-            <span className="w-6 h-6 rounded-full bg-white shadow-sm block" />
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                {isActive ? t.shopOpenStatus : t.shopClosedStatus}
+              </p>
+              <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                {isActive ? 'Customers can scan QR & place orders' : 'QR ordering is currently paused'}
+              </p>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className={`w-12 h-7 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                isActive ? 'bg-emerald-600 justify-end' : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+              }`}
+            >
+              <span className="w-6 h-6 rounded-full bg-white shadow-sm block" />
+            </span>
           </button>
         </div>
 
-        {/* Appearance */}
-        <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] text-amber-600 dark:text-amber-400 border border-[#E5E3DC] dark:border-white/[0.08] flex items-center justify-center shrink-0">
-              <Palette className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
-                Appearance
-              </p>
-              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
-                Light, dark, or system
-              </p>
-            </div>
+        {/* 2. Full-Width Theme Selector Grid */}
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2 px-0.5">
+            <span className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+              Appearance
+            </span>
+            <span className="text-[11px] text-[#7C808B] dark:text-[#9499A6]">
+              {themeMode === 'light' ? 'Light theme' : themeMode === 'dark' ? 'Dark theme' : 'Match device'}
+            </span>
           </div>
 
           <ThemeSelector
             themeMode={themeMode}
             onChangeTheme={onChangeTheme}
-            variant="segmented"
+            variant="tiles"
           />
         </div>
 
-        {/* Account & Sign Out */}
-        <div className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
+        {/* 3. Account Card & Touch-Friendly Sign Out */}
+        <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-display text-xs font-bold flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-display text-sm font-extrabold flex items-center justify-center shrink-0">
               {ownerInitial}
             </div>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+              <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
                 {user.displayName || 'Shop Owner'}
               </p>
-              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">{user.email}</p>
+              <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] truncate">
+                {user.email}
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onSignOut}
-            className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 rounded-lg shrink-0 transition-colors whitespace-nowrap cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/[0.08] hover:bg-rose-500/[0.14] border border-rose-500/25 rounded-xl shrink-0 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             <span>{t.signOut}</span>
           </button>
         </div>
       </section>
-      </div>
 
       {/* Edit Shop Details BottomSheet */}
       <BottomSheet

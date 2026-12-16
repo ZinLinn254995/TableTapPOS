@@ -4,7 +4,7 @@ import type { ThemeMode } from '../types';
 interface ThemeSelectorProps {
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
-  variant?: 'segmented' | 'compact' | 'overlay';
+  variant?: 'segmented' | 'compact' | 'overlay' | 'tiles';
 }
 
 const OPTIONS: Array<{
@@ -22,6 +22,42 @@ export function ThemeSelector({
   onChangeTheme,
   variant = 'segmented',
 }: ThemeSelectorProps) {
+  if (variant === 'tiles') {
+    return (
+      <div
+        role="radiogroup"
+        aria-label="Theme"
+        className="grid grid-cols-3 gap-2 w-full"
+      >
+        {OPTIONS.map((opt) => {
+          const Icon = opt.icon;
+          const active = themeMode === opt.mode;
+          return (
+            <button
+              key={opt.mode}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChangeTheme(opt.mode)}
+              className={`min-h-[54px] flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-xl border text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer ${
+                active
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] border-[#141720] dark:border-amber-400 shadow-xs'
+                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
+              }`}
+            >
+              <Icon
+                className={`w-4 h-4 shrink-0 ${
+                  active ? 'text-amber-400 dark:text-[#0B0D11]' : 'text-[#646873] dark:text-[#9499A6]'
+                }`}
+              />
+              <span className="whitespace-nowrap leading-none">{opt.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
   if (variant === 'segmented') {
     return (
       <div
