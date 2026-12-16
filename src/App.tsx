@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
-import type { Lang } from './types';
 import { ensureOwnerProfile } from './services/firestoreService';
 import { useTheme } from './hooks/useTheme';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -33,19 +32,8 @@ function parseInitialRoute(historyState?: unknown): AppRoute {
   return { view: 'owner' };
 }
 
-function loadSavedLang(): Lang {
-  try {
-    const saved = localStorage.getItem('sarpwe_lang');
-    if (saved === 'en' || saved === 'my') return saved;
-  } catch {
-    // ignore
-  }
-  return 'my';
-}
-
 function TableTapApp() {
   const [route, setRoute] = useState<AppRoute>(() => parseInitialRoute(window.history.state));
-  const [lang, setLang] = useState<Lang>(loadSavedLang);
   const { themeMode, setThemeMode } = useTheme();
 
   const [user, setUser] = useState<User | null>(null);
@@ -92,18 +80,6 @@ function TableTapApp() {
     return unsubscribe;
   }, []);
 
-  function toggleLang() {
-    setLang((prev) => {
-      const next: Lang = prev === 'my' ? 'en' : 'my';
-      try {
-        localStorage.setItem('sarpwe_lang', next);
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }
-
   async function handleOwnerSignIn() {
     if (signingIn) return;
     setSigningIn(true);
@@ -118,28 +94,14 @@ function TableTapApp() {
         if (code.includes('unauthorized-domain') || msg.includes('unauthorized-domain')) {
           const host = typeof window !== 'undefined' ? window.location.hostname : '';
           setAuthError(
-            lang === 'my'
-              ? `ဤ Domain (${host}) ကို Firebase Authorized domains ထဲတွင် ထည့်သွင်းရန် လိုအပ်ပါသည်။`
-              : `Unauthorized domain (${host}). Add this hostname to Firebase Authentication → Settings → Authorized domains.`
+            `Unauthorized domain (${host}). Add this hostname to Firebase Authentication → Settings → Authorized domains.`
           );
         } else if (code.includes('popup-blocked') || msg.includes('popup-blocked')) {
-          setAuthError(
-            lang === 'my'
-              ? 'Browser မှ Sign-in Popup ကို ပိတ်ထားပါသည်။ Pop-up ခွင့်ပြုပြီး ထပ်မံကြိုးစားပါ။'
-              : 'Sign-in popup was blocked by your browser. Please allow popups and try again.'
-          );
+          setAuthError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
         } else if (code.includes('network-request-failed') || msg.includes('network-request-failed')) {
-          setAuthError(
-            lang === 'my'
-              ? 'အင်တာနက်ချိတ်ဆက်မှု မတည်ငြိမ်ပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်မံကြိုးစားကြည့်ပါ။'
-              : 'Network error during Google sign-in. Please check your internet connection and retry.'
-          );
+          setAuthError('Network error during Google sign-in. Please check your internet connection and retry.');
         } else {
-          setAuthError(
-            lang === 'my'
-              ? `Google Account ဝင်ရောက်ရာတွင် အမှားဖြစ်သွားပါသည် (${code || msg})။ ထပ်မံကြိုးစားကြည့်ပါ။`
-              : msg
-          );
+          setAuthError(msg);
         }
       }
     } finally {
@@ -166,12 +128,10 @@ function TableTapApp() {
             authReady={authReady}
             signingIn={signingIn}
             authError={authError}
-            lang={lang}
             themeMode={themeMode}
             onChangeTheme={setThemeMode}
             initialTab={route.view === 'owner' ? route.tab : undefined}
             tabSyncSeq={route.view === 'owner' ? route.tabSeq : undefined}
-            onToggleLang={toggleLang}
             onSignIn={handleOwnerSignIn}
             onSignOut={handleOwnerSignOut}
             onPreviewCustomerMenu={(shopId, tableCode, returnTab) =>
@@ -191,10 +151,8 @@ function TableTapApp() {
         <CustomerMenuView
           restaurantId={route.shopId}
           initialTableCode={route.tableCode}
-          lang={lang}
           themeMode={themeMode}
           onChangeTheme={setThemeMode}
-          onToggleLang={toggleLang}
           fromOwnerApp={route.fromOwnerApp}
           currentUserUid={user?.uid ?? null}
           onReturnToDashboard={
@@ -209,7 +167,7 @@ function TableTapApp() {
           }
         />
       )}
-      <OfflineIndicator lang={lang} />
+      <OfflineIndicator />
     </>
   );
 }

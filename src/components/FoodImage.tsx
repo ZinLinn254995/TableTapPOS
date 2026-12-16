@@ -14,12 +14,12 @@ export function FoodImage({ src, alt, className = 'w-full h-full object-cover', 
   if (!src || failed) {
     return (
       <div
-        className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-neutral-100 to-neutral-200/80 dark:from-zinc-800 dark:to-zinc-900 text-neutral-500 dark:text-zinc-400 p-4 text-center select-none"
+        className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#ECEAE3] to-[#E2DFD5] dark:from-[#1B1F29] dark:to-[#13161D] text-[#646873] dark:text-[#9499A6] p-3 text-center select-none"
         role="img"
         aria-label={alt}
       >
-        <Utensils className="w-6 h-6 text-neutral-400 dark:text-zinc-500 mb-2" />
-        <span className="text-xs font-medium text-neutral-600 dark:text-zinc-300 line-clamp-2 max-w-[16ch]">
+        <Utensils className="w-5 h-5 text-amber-600/70 dark:text-amber-400/70 mb-1.5 shrink-0" />
+        <span className="text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] line-clamp-2 max-w-[16ch]">
           {fallbackTitle || alt}
         </span>
       </div>

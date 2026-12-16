@@ -1,16 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
   DEFAULT_CATEGORIES,
   formatCurrency,
   GENERATED_ASSETS,
   IMAGE_PRESETS,
-  type Lang,
   type MenuItem,
   type Restaurant,
 } from '../types';
-import { copy } from '../i18n';
+import { t } from '../i18n';
 import {
   createMenuItem,
   deleteMenuItem,
@@ -20,12 +19,12 @@ import {
 } from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
+import { CreatableSelectField } from './CreatableSelectField';
 
 interface OwnerMenuPanelProps {
   restaurant: Restaurant;
   ownerId: string;
   items: MenuItem[];
-  lang: Lang;
   onRefresh: () => Promise<void>;
 }
 
@@ -33,10 +32,8 @@ export function OwnerMenuPanel({
   restaurant,
   ownerId,
   items,
-  lang,
   onRefresh,
 }: OwnerMenuPanelProps) {
-  const t = copy[lang];
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
@@ -44,7 +41,6 @@ export function OwnerMenuPanel({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
 
-  // Form state
   const [name, setName] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [description, setDescription] = useState('');
@@ -61,7 +57,7 @@ export function OwnerMenuPanel({
     setName('');
     setNameEn('');
     setDescription('');
-    setCategory(DEFAULT_CATEGORIES[0]);
+    setCategory(categories[0] || DEFAULT_CATEGORIES[0]);
     setPrice('4500');
     setImageUrl(GENERATED_ASSETS.mohinga);
     setIsAvailable(true);
@@ -167,48 +163,51 @@ export function OwnerMenuPanel({
     }
   }
 
+  const inputClass =
+    'w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors';
+
   return (
-    <div className="space-y-4">
-      {/* Crisp Search + Add Bar */}
-      <div className="flex items-center gap-2.5">
+    <div className="flex-1 flex flex-col space-y-3">
+      {/* Search + Compact Add Bar */}
+      <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.searchMenuPlaceholder}
-            className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200/90 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+            placeholder="Search menu..."
+            className="w-full min-h-[42px] pl-9 pr-3 py-1 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
           />
         </div>
         {items.length > 0 && (
           <button
             type="button"
             onClick={openCreateModal}
-            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>{lang === 'my' ? 'အသစ်ထည့်' : t.addMenuItemBtn}</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Add</span>
           </button>
         )}
       </div>
 
-      {/* Swipeable Category Filter Bar */}
+      {/* Compact Category Filter Strip */}
       {items.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
             onClick={() => setCategoryFilter('ALL')}
-            className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-[0.98] ${
+            className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               categoryFilter === 'ALL'
-                ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs'
-                : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
             }`}
           >
-            {t.allCategories}{' '}
+            All{' '}
             <span
-              className={`font-mono ml-1 tabular-nums ${
-                categoryFilter === 'ALL' ? 'text-white/75 dark:text-zinc-950/75' : 'text-zinc-400 dark:text-zinc-500'
+              className={`font-mono ml-0.5 tabular-nums ${
+                categoryFilter === 'ALL' ? 'text-amber-400 dark:text-[#0B0D11]' : 'text-[#7C808B] dark:text-[#7A808E]'
               }`}
             >
               {items.length}
@@ -219,10 +218,10 @@ export function OwnerMenuPanel({
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`min-h-[38px] px-4 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-[0.98] ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 categoryFilter === cat
-                  ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs'
-                  : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
+                  : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
               }`}
             >
               {cat}
@@ -231,22 +230,20 @@ export function OwnerMenuPanel({
         </div>
       )}
 
-      {/* Empty State / Grouped Category Menu */}
+      {/* Empty State / Minimalist Grouped Menu List */}
       {items.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 sm:p-12 text-center shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
-          <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50 mb-1.5">
-            {lang === 'my' ? 'မီနူးဟင်းပွဲ မထည့်ရသေးပါ' : 'Your menu is empty'}
+        <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
+          <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] mb-1.5">
+            Your menu is empty
           </h3>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mb-6">
-            {lang === 'my'
-              ? 'ဟင်းပွဲအသစ်များ ကိုယ်တိုင်ထည့်သွင်းနိုင်သလို နမူနာ မြန်မာဟင်းပွဲ ၅ မျိုးကိုလည်း တစ်ချက်နှိပ်၍ စမ်းသပ်ထည့်သွင်းနိုင်ပါသည်။'
-              : 'Add your first dish manually or load 5 sample Burmese dishes to preview your QR menu right away.'}
+          <p className="text-sm text-[#646873] dark:text-[#9499A6] max-w-md mx-auto mb-5">
+            Add your first dish manually or load 5 sample dishes to preview your QR menu right away.
           </p>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={openCreateModal}
-              className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+              className="h-10 inline-flex items-center justify-center gap-1.5 px-4 text-xs sm:text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.addMenuItemBtn}</span>
@@ -255,49 +252,48 @@ export function OwnerMenuPanel({
               type="button"
               disabled={seeding}
               onClick={handleLoadSample}
-              className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 active:scale-[0.98] rounded-xl transition-all cursor-pointer disabled:opacity-50"
+              className="h-10 inline-flex items-center justify-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>{seeding ? t.loadingSample : t.loadSampleBtn}</span>
             </button>
           </div>
         </div>
       ) : groupedSections.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
-          {lang === 'my' ? 'ရှာဖွေထားသော ဟင်းပွဲ မတွေ့ပါ။' : 'No menu items match your filter.'}
+        <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
+          No menu items match your filter.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5 sm:space-y-4">
           {groupedSections.map((section) => (
             <section key={section.category} className="space-y-1.5">
               <div className="flex items-baseline justify-between px-1">
-                <h2 className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wide leading-[1.5]">
+                <h2 className="text-xs font-bold text-[#646873] dark:text-[#9499A6] uppercase tracking-wider leading-[1.5]">
                   {section.category}
                 </h2>
-                <span className="font-mono text-xs font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
+                <span className="font-mono text-xs font-medium text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                   {section.items.length}
                 </span>
               </div>
 
               {/* Unified Minimalist List View (Mobile, Tablet & Desktop) */}
-              <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-100 dark:divide-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
+              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
                 {section.items.map((item) => {
                   const confirmingDelete = confirmDeleteId === item.id;
                   return (
                     <article
                       key={item.id}
-                      className={`px-3.5 py-2.5 sm:px-4 sm:py-3 transition-opacity ${
+                      className={`px-3 py-2 sm:px-4 sm:py-2.5 transition-opacity ${
                         item.isAvailable ? '' : 'opacity-60'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        {/* Compact Thumbnail + Dish Name & Price */}
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer group"
+                          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer group"
                         >
-                          <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/60 dark:border-zinc-700/60 shrink-0">
+                          <div className="w-11 h-11 rounded-xl overflow-hidden bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] shrink-0">
                             <FoodImage
                               src={item.imageUrl}
                               alt={item.name}
@@ -308,7 +304,7 @@ export function OwnerMenuPanel({
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate leading-[1.5] group-hover:text-zinc-700 dark:group-hover:text-zinc-300 transition-colors">
+                              <h3 className="text-[13.5px] sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
                                 {item.name}
                               </h3>
                               {item.isPopular && item.isAvailable && (
@@ -319,15 +315,15 @@ export function OwnerMenuPanel({
                             </div>
 
                             <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                              <span className="font-mono text-xs sm:text-[13px] font-bold tabular-nums text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                              <span className="font-mono text-xs font-bold tabular-nums text-[#646873] dark:text-[#C8CCD6] whitespace-nowrap">
                                 {formatCurrency(item.price, restaurant.currency)}
                               </span>
                               {!item.isAvailable ? (
-                                <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 truncate">
+                                <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 truncate">
                                   · {t.unavailable}
                                 </span>
                               ) : item.nameEn ? (
-                                <span className="hidden md:inline text-xs text-zinc-400 dark:text-zinc-500 truncate">
+                                <span className="hidden md:inline text-xs text-[#7C808B] dark:text-[#7A808E] truncate">
                                   · {item.nameEn}
                                 </span>
                               ) : null}
@@ -335,28 +331,28 @@ export function OwnerMenuPanel({
                           </div>
                         </button>
 
-                        {/* Minimalist Inline Controls: Stock Switch + Edit + Delete */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        {/* Compact Inline Controls: Stock Switch + Delete (Tap row to edit) */}
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
                             role="switch"
                             aria-checked={item.isAvailable}
                             aria-label={`${item.name}: ${item.isAvailable ? t.available : t.unavailable}`}
                             onClick={() => handleToggleStock(item)}
-                            className="min-h-[36px] inline-flex items-center gap-2 px-1 cursor-pointer"
+                            className="h-8 inline-flex items-center gap-1.5 px-1 cursor-pointer"
                           >
                             <span
-                              className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                              className={`w-8 h-[18px] rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
                                 item.isAvailable
                                   ? 'bg-emerald-600 justify-end'
-                                  : 'bg-zinc-300 dark:bg-zinc-700 justify-start'
+                                  : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
                               }`}
                             >
-                              <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
+                              <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs block" />
                             </span>
                             <span
-                              className={`hidden md:inline text-xs font-medium min-w-[68px] text-left ${
-                                item.isAvailable ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-400 dark:text-zinc-500'
+                              className={`hidden md:inline text-xs font-medium min-w-[64px] text-left ${
+                                item.isAvailable ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#7C808B] dark:text-[#7A808E]'
                               }`}
                             >
                               {item.isAvailable ? t.available : t.unavailable}
@@ -365,43 +361,34 @@ export function OwnerMenuPanel({
 
                           <button
                             type="button"
-                            aria-label={t.editItem}
-                            onClick={() => openEditModal(item)}
-                            className="w-9 h-9 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 active:scale-95 flex items-center justify-center transition-all cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            type="button"
                             aria-label={t.deleteItem}
                             onClick={() =>
                               setConfirmDeleteId(confirmingDelete ? null : item.id)
                             }
-                            className="w-9 h-9 rounded-xl text-zinc-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-95 flex items-center justify-center transition-all cursor-pointer"
+                            className="w-7 h-7 rounded-lg text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 active:scale-95 flex items-center justify-center transition-all cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
 
                       {confirmingDelete && (
-                        <div className="mt-2.5 pt-2.5 border-t border-red-100 dark:border-red-900/50 flex items-center justify-between gap-2">
-                          <span className="text-xs text-red-700 dark:text-red-300 font-semibold">
-                            {lang === 'my' ? 'ဖျက်ရန် သေချာပါသလား?' : 'Delete this dish?'}
+                        <div className="mt-2.5 pt-2.5 border-t border-rose-500/20 flex items-center justify-between gap-2">
+                          <span className="text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                            Delete this dish?
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="min-h-[34px] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 rounded-lg cursor-pointer"
+                              className="min-h-[34px] px-3 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
                             >
                               {t.cancel}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDelete(item)}
-                              className="min-h-[34px] px-3 py-1 text-xs font-semibold text-white bg-red-600 rounded-lg cursor-pointer"
+                              className="min-h-[34px] px-3 py-1 text-xs font-semibold text-white bg-rose-600 rounded-lg cursor-pointer"
                             >
                               {t.deleteItem}
                             </button>
@@ -417,32 +404,26 @@ export function OwnerMenuPanel({
         </div>
       )}
 
-      {/* Native Bottom Sheet (Mobile) / Modal (Desktop) for Add & Edit Dish */}
+      {/* Add & Edit Dish Bottom Sheet */}
       <BottomSheet
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         maxWidthClass="sm:max-w-lg"
         handleStyle="bar"
-        ariaLabel={
-          editingItem ? (lang === 'my' ? 'ဟင်းပွဲ ပြင်ဆင်ရန်' : 'Edit Dish') : t.addMenuItemBtn
-        }
+        ariaLabel={editingItem ? 'Edit Dish' : t.addMenuItemBtn}
       >
         <div
           data-sheet-drag-handle="true"
-          className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
         >
-          <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">
-            {editingItem
-              ? lang === 'my'
-                ? 'ဟင်းပွဲ ပြင်ဆင်ရန်'
-                : 'Edit Dish'
-              : t.addMenuItemBtn}
+          <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">
+            {editingItem ? 'Edit Dish' : t.addMenuItemBtn}
           </h3>
           <button
             type="button"
             aria-label={t.close}
             onClick={() => setModalOpen(false)}
-            className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -452,8 +433,8 @@ export function OwnerMenuPanel({
           <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {lang === 'my' ? 'ဟင်းပွဲအမည် *' : 'Dish Name *'}
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                  Dish Name *
                 </label>
                 <input
                   type="text"
@@ -461,29 +442,27 @@ export function OwnerMenuPanel({
                   maxLength={BLUEPRINT_LIMITS.ITEM_NAME_MAX}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder={lang === 'my' ? 'ဥပမာ - ရန်ကုန်မုန့်ဟင်းခါး' : 'e.g. Signature Mohinga'}
-                  className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                  placeholder="e.g. Signature Mohinga"
+                  className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {lang === 'my' ? 'အင်္ဂလိပ်အမည် (မထည့်လည်းရ)' : 'Secondary / English Name'}
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                  Subtitle (Optional)
                 </label>
                 <input
                   type="text"
                   maxLength={BLUEPRINT_LIMITS.ITEM_NAME_MAX}
                   value={nameEn}
                   onChange={(e) => setNameEn(e.target.value)}
-                  className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                  className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {lang === 'my'
-                    ? `ဈေးနှုန်း (${restaurant.currency}) *`
-                    : `Price (${restaurant.currency}) *`}
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                  Price ({restaurant.currency}) *
                 </label>
                 <input
                   type="number"
@@ -493,47 +472,40 @@ export function OwnerMenuPanel({
                   step="any"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono tabular-nums bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                  className={`${inputClass} font-mono tabular-nums`}
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {lang === 'my' ? 'အမျိုးအစား *' : 'Category *'}
-                </label>
-                <input
-                  type="text"
+                <CreatableSelectField
+                  key={`${editingItem?.id ?? 'new'}-${modalOpen}`}
+                  label="Category"
                   required
-                  list="menu-categories"
-                  maxLength={BLUEPRINT_LIMITS.CATEGORY_MAX}
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                  onChange={setCategory}
+                  options={categories.length > 0 ? categories : DEFAULT_CATEGORIES}
+                  maxLength={BLUEPRINT_LIMITS.CATEGORY_MAX}
+                  newPlaceholder="Enter new category..."
                 />
-                <datalist id="menu-categories">
-                  {DEFAULT_CATEGORIES.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  {lang === 'my' ? 'အသေးစိတ်ဖော်ပြချက်' : 'Description'}
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                  Description
                 </label>
                 <textarea
                   rows={2}
                   maxLength={BLUEPRINT_LIMITS.ITEM_DESC_MAX}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 resize-none transition-colors"
+                  className="w-full px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2">
-                {lang === 'my' ? 'ဟင်းပွဲဓာတ်ပုံ ရွေးချယ်ရန်' : 'Dish Photography Preset'}
+              <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-2">
+                Dish Photography Preset
               </label>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {IMAGE_PRESETS.map((preset) => {
@@ -545,14 +517,14 @@ export function OwnerMenuPanel({
                       onClick={() => setImageUrl(preset.url)}
                       className={`relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
                         selected
-                          ? 'border-zinc-950 dark:border-zinc-100'
-                          : 'border-transparent hover:border-zinc-300 dark:hover:border-zinc-600'
+                          ? 'border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
+                          : 'border-transparent hover:border-[#D8D4CA] dark:hover:border-white/20'
                       }`}
                     >
-                      <FoodImage src={preset.url} alt={preset.labelEn} />
+                      <FoodImage src={preset.url} alt={preset.label} />
                       {selected && (
-                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center">
-                          <Check className="w-2.5 h-2.5" />
+                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </span>
                       )}
                     </button>
@@ -562,45 +534,45 @@ export function OwnerMenuPanel({
             </div>
 
             <div className="flex items-center gap-6 pt-1">
-              <label className="min-h-[40px] inline-flex items-center gap-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer">
+              <label className="min-h-[40px] inline-flex items-center gap-2.5 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isAvailable}
                   onChange={(e) => setIsAvailable(e.target.checked)}
-                  className="w-4 h-4 accent-zinc-950 dark:accent-zinc-100"
+                  className="w-4 h-4 accent-amber-500"
                 />
                 <span>{t.available}</span>
               </label>
-              <label className="min-h-[40px] inline-flex items-center gap-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer">
+              <label className="min-h-[40px] inline-flex items-center gap-2.5 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isPopular}
                   onChange={(e) => setIsPopular(e.target.checked)}
-                  className="w-4 h-4 accent-zinc-950 dark:accent-zinc-100"
+                  className="w-4 h-4 accent-amber-500"
                 />
                 <span>{t.popularTag}</span>
               </label>
             </div>
 
             {error && (
-              <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl p-3">
+              <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
                 {error}
               </p>
             )}
           </div>
 
-          <div className="px-5 py-4 pb-safe border-t border-zinc-100 dark:border-zinc-800 bg-[#F4F5F7] dark:bg-zinc-950 flex items-center gap-2.5 shrink-0">
+          <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="flex-1 sm:flex-none min-h-[46px] px-5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-xl cursor-pointer transition-colors"
+              className="flex-1 sm:flex-none min-h-[46px] px-5 py-2.5 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:bg-[#ECEAE3] rounded-xl cursor-pointer transition-colors"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="flex-1 min-h-[46px] px-5 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+              className="flex-1 min-h-[46px] px-5 py-2.5 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
             >
               {saving ? t.saving : t.saveChanges}
             </button>

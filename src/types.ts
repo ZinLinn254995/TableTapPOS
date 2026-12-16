@@ -1,6 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type Lang = 'my' | 'en';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type CurrencyCode = 'MMK' | 'USD' | 'THB';
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'paid' | 'cancelled';
@@ -142,28 +141,28 @@ export const GENERATED_ASSETS = {
 } as const;
 
 export const IMAGE_PRESETS = [
-  { id: 'mohinga', labelMy: 'မုန့်ဟင်းခါး', labelEn: 'Mohinga', url: GENERATED_ASSETS.mohinga },
-  { id: 'teaLeaf', labelMy: 'လက်ဖက်သုပ်', labelEn: 'Tea Leaf Salad', url: GENERATED_ASSETS.teaLeafSalad },
-  { id: 'shan', labelMy: 'ရှမ်းခေါက်ဆွဲ', labelEn: 'Shan Noodles', url: GENERATED_ASSETS.shanNoodles },
-  { id: 'porkRice', labelMy: 'ဝက်သားကင်ထမင်း', labelEn: 'Grilled Pork Rice', url: GENERATED_ASSETS.grilledPorkRice },
-  { id: 'milkTea', labelMy: 'လက်ဖက်ရည်အေး', labelEn: 'Iced Milk Tea', url: GENERATED_ASSETS.icedBurmeseTea },
-  { id: 'hero', labelMy: 'ဆိုင်ခန်းပုံ', labelEn: 'Bistro Table', url: GENERATED_ASSETS.hero },
+  { id: 'mohinga', label: 'Mohinga', url: GENERATED_ASSETS.mohinga },
+  { id: 'teaLeaf', label: 'Tea Leaf Salad', url: GENERATED_ASSETS.teaLeafSalad },
+  { id: 'shan', label: 'Shan Noodles', url: GENERATED_ASSETS.shanNoodles },
+  { id: 'porkRice', label: 'Grilled Pork Rice', url: GENERATED_ASSETS.grilledPorkRice },
+  { id: 'milkTea', label: 'Iced Milk Tea', url: GENERATED_ASSETS.icedBurmeseTea },
+  { id: 'hero', label: 'Bistro Table', url: GENERATED_ASSETS.hero },
 ] as const;
 
 export const DEFAULT_CATEGORIES = [
-  'ခေါက်ဆွဲနှင့်မုန့်ဟင်းခါး',
-  'ထမင်းနှင့်ဟင်း',
-  'အသုပ်နှင့်အမြည်း',
-  'လက်ဖက်ရည်နှင့်အအေး',
-  'အချိုပွဲ',
+  'Noodles & Soups',
+  'Rice & Mains',
+  'Salads & Starters',
+  'Drinks & Tea',
+  'Desserts',
 ] as const;
 
 export const SAMPLE_MENU_ITEMS = [
   {
-    name: 'ရန်ကုန်ရှယ် မုန့်ဟင်းခါး',
-    nameEn: 'Signature Yangon Mohinga',
-    description: 'ငါးခူဟင်းရည်ပျစ်ပျစ်၊ ပဲကြော်၊ ဘဲဥပြုတ်နှင့် နံနံပင်မွှေးမွှေး။',
-    category: 'ခေါက်ဆွဲနှင့်မုန့်ဟင်းခါး',
+    name: 'Signature Yangon Mohinga',
+    nameEn: 'Traditional Fish Noodle Soup',
+    description: 'Rich catfish & lemongrass broth with rice noodles, crispy lentil fritter, boiled duck egg, and fresh cilantro.',
+    category: 'Noodles & Soups',
     price: 4500,
     imageUrl: GENERATED_ASSETS.mohinga,
     isAvailable: true,
@@ -171,10 +170,10 @@ export const SAMPLE_MENU_ITEMS = [
     sortOrder: 1,
   },
   {
-    name: 'အညာလက်ဖက်သုပ် ရှယ်',
-    nameEn: 'Artisanal Laphet Thoke',
-    description: 'နှပ်ပြီးသားလက်ဖက်ညွန့်၊ မြေပဲလှော်၊ နှမ်းလှော်၊ ကြက်သွန်ဖြူကြော်နှင့် ခရမ်းချဉ်သီး။',
-    category: 'အသုပ်နှင့်အမြည်း',
+    name: 'Artisanal Laphet Thoke',
+    nameEn: 'Fermented Tea Leaf Salad',
+    description: 'Hand-pressed fermented tea leaves tossed with roasted peanuts, toasted sesame, garlic crisps, and vine tomatoes.',
+    category: 'Salads & Starters',
     price: 5500,
     imageUrl: GENERATED_ASSETS.teaLeafSalad,
     isAvailable: true,
@@ -182,10 +181,10 @@ export const SAMPLE_MENU_ITEMS = [
     sortOrder: 2,
   },
   {
-    name: 'တောင်ကြီး ရှမ်းခေါက်ဆွဲ (ကြက်သား)',
-    nameEn: 'Taunggyi Chicken Shan Noodles',
-    description: 'ခရမ်းချဉ်သီးကြက်သားနှစ်၊ မြေပဲထောင်း၊ မုန်ညင်းချဉ်နှင့် ငရုတ်သီးဆီချက်။',
-    category: 'ခေါက်ဆွဲနှင့်မုန့်ဟင်းခါး',
+    name: 'Taunggyi Chicken Shan Noodles',
+    nameEn: 'Shan Rice Noodles',
+    description: 'Silky Shan noodles glazed in spiced tomato-chicken ragu with crushed peanuts, pickled mustard greens, and chili oil.',
+    category: 'Noodles & Soups',
     price: 5000,
     imageUrl: GENERATED_ASSETS.shanNoodles,
     isAvailable: true,
@@ -193,10 +192,10 @@ export const SAMPLE_MENU_ITEMS = [
     sortOrder: 3,
   },
   {
-    name: 'မီးသွေးကင် ဝက်သားသုံးထပ်သားထမင်း',
-    nameEn: 'Charcoal Grilled Pork Belly Rice',
-    description: 'ပျားရည်ဆမ်းဝက်သားကင်၊ ရှမ်းဆန်မွှေးထမင်းနှင့် ချဉ်စပ်ငရုတ်သီးဆော့စ်။',
-    category: 'ထမင်းနှင့်ဟင်း',
+    name: 'Charcoal Grilled Pork Belly Rice',
+    nameEn: 'Honey-Glazed Pork Belly',
+    description: 'Smoky honey-glazed pork belly served with fragrant Shan jasmine rice and tangy house chili dipping sauce.',
+    category: 'Rice & Mains',
     price: 8500,
     imageUrl: GENERATED_ASSETS.grilledPorkRice,
     isAvailable: true,
@@ -204,10 +203,10 @@ export const SAMPLE_MENU_ITEMS = [
     sortOrder: 4,
   },
   {
-    name: 'မြန်မာလက်ဖက်ရည်အေး နှင့် ပလာတာ',
-    nameEn: 'Iced Burmese Milk Tea & Pastry',
-    description: 'လက်ဖက်ခြောက်နှပ်ရည်အနှစ်၊ နို့ဆီစိမ့်စိမ့်နှင့် ရေခဲအေးအေး။',
-    category: 'လက်ဖက်ရည်နှင့်အအေး',
+    name: 'Iced Burmese Milk Tea & Pastry',
+    nameEn: 'Sweet Black Tea & Flaky Paratha',
+    description: 'Strong-brewed black tea swirled with creamy condensed milk over crushed ice, paired with warm flaky paratha.',
+    category: 'Drinks & Tea',
     price: 3500,
     imageUrl: GENERATED_ASSETS.icedBurmeseTea,
     isAvailable: true,
@@ -217,10 +216,10 @@ export const SAMPLE_MENU_ITEMS = [
 ] as const;
 
 export const SAMPLE_TABLES = [
-  { code: 'T-01', label: 'စားပွဲ ၁', seats: 4, zone: 'Main Hall' },
-  { code: 'T-02', label: 'စားပွဲ ၂', seats: 4, zone: 'Main Hall' },
-  { code: 'T-03', label: 'ပြတင်းပေါက် စားပွဲ ၃', seats: 2, zone: 'Window' },
-  { code: 'VIP-1', label: 'VIP အခန်း ၁', seats: 8, zone: 'VIP Room' },
+  { code: 'T-01', label: 'Table 1', seats: 4, zone: 'Main Hall' },
+  { code: 'T-02', label: 'Table 2', seats: 4, zone: 'Main Hall' },
+  { code: 'T-03', label: 'Window Table 3', seats: 2, zone: 'Window' },
+  { code: 'VIP-1', label: 'VIP Room 1', seats: 8, zone: 'VIP Room' },
 ] as const;
 
 export function formatCurrency(amount: number, currency: CurrencyCode): string {

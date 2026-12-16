@@ -18,14 +18,13 @@ import {
 import type { User } from 'firebase/auth';
 import {
   type DiningTable,
-  type Lang,
   type MenuItem,
   type Order,
   type Restaurant,
   type ServiceRequest,
   type ThemeMode,
 } from '../types';
-import { copy, getServiceTypeLabel } from '../i18n';
+import { getServiceTypeLabel, t } from '../i18n';
 import {
   fetchOwnerMenuItems,
   fetchOwnerRestaurants,
@@ -57,12 +56,10 @@ interface OwnerDashboardViewProps {
   authReady: boolean;
   signingIn: boolean;
   authError: string | null;
-  lang: Lang;
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
   initialTab?: DashboardTab;
   tabSyncSeq?: number;
-  onToggleLang: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onPreviewCustomerMenu: (
@@ -77,17 +74,14 @@ export function OwnerDashboardView({
   authReady,
   signingIn,
   authError,
-  lang,
   themeMode,
   onChangeTheme,
   initialTab,
   tabSyncSeq,
-  onToggleLang,
   onSignIn,
   onSignOut,
   onPreviewCustomerMenu,
 }: OwnerDashboardViewProps) {
-  const t = copy[lang];
   const uid = user?.uid ?? null;
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -176,7 +170,6 @@ export function OwnerDashboardView({
     void loadShopSubdata();
   }, [authReady, uid, activeShopId, loadShopSubdata]);
 
-  // Unlock Web Audio cleanly on first user interaction
   useEffect(() => {
     const handleUnlock = () => unlockAlertAudio();
     window.addEventListener('pointerdown', handleUnlock, { passive: true });
@@ -187,7 +180,6 @@ export function OwnerDashboardView({
     };
   }, []);
 
-  // Real-time orders & table service calls listener strictly gated on authReady && uid && activeShopId
   useEffect(() => {
     if (!authReady || !uid || !activeShopId) {
       setOrders([]);
@@ -259,7 +251,6 @@ export function OwnerDashboardView({
     [serviceRequests]
   );
 
-  // Refresh relative timestamps for active service calls every 30s
   useEffect(() => {
     if (activeServiceRequests.length === 0) return;
     setRelativeNow(Date.now());
@@ -269,7 +260,6 @@ export function OwnerDashboardView({
     return () => window.clearInterval(timer);
   }, [activeServiceRequests.length]);
 
-  // Auto-clear fresh order banner once it is no longer pending
   useEffect(() => {
     if (!freshOrderAlert) return;
     const current = foodOrders.find((o) => o.id === freshOrderAlert.id);
@@ -303,22 +293,22 @@ export function OwnerDashboardView({
 
   function formatRelativeTime(call: ServiceRequest): string {
     if (!call.createdAt || typeof call.createdAt.toMillis !== 'function') {
-      return lang === 'my' ? 'ယခုလေးတင်' : 'Just now';
+      return 'Just now';
     }
     const diffSec = Math.max(0, Math.floor((relativeNow - call.createdAt.toMillis()) / 1000));
-    if (diffSec < 45) return lang === 'my' ? 'ယခုလေးတင်' : 'Just now';
+    if (diffSec < 45) return 'Just now';
     const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return lang === 'my' ? `${diffMin} မိနစ်` : `${diffMin}m ago`;
+    if (diffMin < 60) return `${diffMin}m ago`;
     const diffHr = Math.floor(diffMin / 60);
-    return lang === 'my' ? `${diffHr} နာရီ` : `${diffHr}h ago`;
+    return `${diffHr}h ago`;
   }
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F4F5F7] dark:bg-zinc-950 flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
-          <div className="w-4 h-4 rounded-full border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-950 dark:border-t-zinc-100 animate-spin" />
-          <span>{lang === 'my' ? 'ဖွင့်နေသည်...' : 'Loading...'}</span>
+      <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#646873] dark:text-[#9499A6]">
+          <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
+          <span>Loading...</span>
         </div>
       </div>
     );
@@ -327,25 +317,21 @@ export function OwnerDashboardView({
   if (!user) {
     return (
       <OwnerSignInScreen
-        lang={lang}
         themeMode={themeMode}
         onChangeTheme={onChangeTheme}
         signingIn={signingIn}
         authError={authError}
         onSignIn={onSignIn}
-        onToggleLang={onToggleLang}
       />
     );
   }
 
   if (loadingShops && restaurants.length === 0) {
     return (
-      <div className="min-h-screen bg-[#F4F5F7] dark:bg-zinc-950 flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
-          <div className="w-4 h-4 rounded-full border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-950 dark:border-t-zinc-100 animate-spin" />
-          <span>
-            {lang === 'my' ? 'ဆိုင်အချက်အလက်များ ဖတ်ယူနေသည်...' : 'Loading your workspace...'}
-          </span>
+      <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-sm font-medium text-[#646873] dark:text-[#9499A6]">
+          <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
+          <span>Loading your workspace...</span>
         </div>
       </div>
     );
@@ -353,12 +339,12 @@ export function OwnerDashboardView({
 
   if (restaurants.length === 0 || creatingNewShop) {
     return (
-      <div className="min-h-screen bg-[#F4F5F7] dark:bg-zinc-950 flex flex-col">
+      <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex flex-col">
         <main className="flex-1 p-5 sm:p-10">
           <div className="max-w-xl mx-auto mb-5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
-              <img src="/icon.svg?v=3" alt={t.brand} className="w-7 h-7 rounded-lg" />
-              <span className="font-display text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+              <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shadow-xs" />
+              <span className="font-display text-lg font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE]">
                 {t.brand}
               </span>
             </div>
@@ -366,27 +352,18 @@ export function OwnerDashboardView({
               <ThemeSelector
                 themeMode={themeMode}
                 onChangeTheme={onChangeTheme}
-                lang={lang}
                 variant="compact"
               />
               <button
                 type="button"
-                onClick={onToggleLang}
-                className="px-2.5 py-1.5 font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-lg cursor-pointer transition-colors"
-              >
-                {lang === 'my' ? 'EN' : 'မြန်မာ'}
-              </button>
-              <button
-                type="button"
                 onClick={onSignOut}
-                className="px-2.5 py-1.5 font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+                className="px-2.5 py-1.5 font-semibold text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] cursor-pointer"
               >
                 {t.signOut}
               </button>
             </div>
           </div>
           <CreateShopForm
-            lang={lang}
             ownerId={user.uid}
             onCancel={restaurants.length > 0 ? () => setCreatingNewShop(false) : undefined}
             onCreated={async (created) => {
@@ -418,47 +395,40 @@ export function OwnerDashboardView({
   }> = [
     {
       id: 'orders',
-      label: t.tabOrders,
+      label: 'Orders',
       icon: ClipboardList,
       count: activeOrdersCount,
       urgentCount: pendingOrdersCount,
     },
-    { id: 'tables', label: t.tabTables, icon: LayoutGrid, count: tables.length },
-    { id: 'menu', label: t.tabMenu, icon: UtensilsCrossed, count: menuItems.length },
-    { id: 'settings', label: t.tabSettings, icon: Settings },
+    { id: 'tables', label: 'Tables', icon: LayoutGrid, count: tables.length },
+    { id: 'menu', label: 'Menu', icon: UtensilsCrossed, count: menuItems.length },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
-    <div className="min-h-screen bg-[#F4F5F7] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 flex">
-      {/* Desktop Sidebar (256px) — Crisp POS Studio */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-white dark:bg-zinc-900 border-r border-zinc-200/80 dark:border-zinc-800 shrink-0 sticky top-0 h-screen">
-        <div className="h-16 px-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+    <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex">
+      {/* Desktop Sidebar (260px) — Modern Bistro Slate */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] shrink-0 sticky top-0 h-screen">
+        <div className="h-16 px-5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <img src="/icon.svg?v=3" alt={t.brand} className="w-7 h-7 rounded-lg" />
-            <span className="font-display text-lg font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
+            <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shadow-xs" />
+            <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE]">
               {t.brand}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onToggleLang}
-            className="px-2 py-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 rounded-md cursor-pointer transition-colors"
-          >
-            {lang === 'my' ? 'EN' : 'မြန်မာ'}
-          </button>
         </div>
 
-        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 space-y-2">
-          <label className="block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            {lang === 'my' ? 'လက်ရှိဆိုင်' : 'Active Restaurant'}
+        <div className="p-4 border-b border-[#EFECE6] dark:border-white/[0.06] space-y-2">
+          <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
+            Active Restaurant
           </label>
           <select
             value={activeShop?.id || ''}
             onChange={(e) => setSelectedShopId(e.target.value)}
-            className="w-full px-3 py-2 text-sm font-semibold text-zinc-950 dark:text-zinc-50 bg-[#F4F5F7] dark:bg-zinc-800/80 border border-zinc-200/90 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+            className="w-full min-h-[44px] px-3 py-1.5 leading-[2] text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
           >
             {restaurants.map((shop) => (
-              <option key={shop.id} value={shop.id} className="bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50">
+              <option key={shop.id} value={shop.id} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
                 {shop.name}
               </option>
             ))}
@@ -466,9 +436,9 @@ export function OwnerDashboardView({
           <button
             type="button"
             onClick={() => setCreatingNewShop(true)}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] rounded-lg transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>{t.newShopBtn}</span>
           </button>
         </div>
@@ -485,20 +455,24 @@ export function OwnerDashboardView({
                 onClick={() => setActiveTab(item.id)}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm font-semibold rounded-xl transition-all cursor-pointer ${
                   active
-                    ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80'
+                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                    : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? 'text-amber-400 dark:text-[#0B0D11]' : ''
+                    }`}
+                  />
                   <span>{item.label}</span>
                 </span>
                 {hasUrgent ? (
                   <span
                     className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md tabular-nums ${
                       active
-                        ? 'bg-amber-400 text-zinc-950'
-                        : 'bg-amber-500 text-white'
+                        ? 'bg-amber-400 dark:bg-[#0B0D11] text-[#0B0D11] dark:text-amber-400'
+                        : 'bg-amber-500 text-[#0B0D11]'
                     }`}
                   >
                     {item.urgentCount}
@@ -507,8 +481,8 @@ export function OwnerDashboardView({
                   <span
                     className={`font-mono text-xs tabular-nums ${
                       active
-                        ? 'text-white/75 dark:text-zinc-950/75'
-                        : 'text-zinc-400 dark:text-zinc-500'
+                        ? 'text-white/70 dark:text-[#0B0D11]/75'
+                        : 'text-[#7C808B] dark:text-[#7A808E]'
                     }`}
                   >
                     {item.count}
@@ -519,15 +493,14 @@ export function OwnerDashboardView({
           })}
         </nav>
 
-        <div className="p-4 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
+        <div className="p-4 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2.5">
           <div className="flex items-center justify-between gap-2 pb-1">
-            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-              {lang === 'my' ? 'အပြင်အဆင်' : 'Theme'}
+            <span className="text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
+              Theme
             </span>
             <ThemeSelector
               themeMode={themeMode}
               onChangeTheme={onChangeTheme}
-              lang={lang}
               variant="compact"
             />
           </div>
@@ -536,15 +509,15 @@ export function OwnerDashboardView({
             onClick={handleToggleSound}
             className={`w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
               soundEnabled
-                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50'
-                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200/80 dark:border-zinc-700 hover:text-zinc-900 dark:hover:text-zinc-200'
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/15'
+                : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
             }`}
           >
             <span className="inline-flex items-center gap-2">
               {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
               <span>{soundEnabled ? t.soundOn : t.soundOff}</span>
             </span>
-            <span className="text-[10px] font-mono uppercase opacity-75">
+            <span className="text-[10px] font-mono uppercase opacity-80">
               {soundEnabled ? 'ON' : 'OFF'}
             </span>
           </button>
@@ -552,23 +525,25 @@ export function OwnerDashboardView({
             <button
               type="button"
               onClick={() => onPreviewCustomerMenu(activeShop.id, tables[0]?.code, activeTab)}
-              className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+              className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 dark:hover:border-amber-400/35 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               <span>{t.previewCustomerMenu}</span>
             </button>
           )}
-          <PWAInstallButton lang={lang} variant="sidebar" showFallbackGuide />
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+          <PWAInstallButton variant="sidebar" showFallbackGuide />
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EFECE6] dark:border-white/[0.06]">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50 truncate">{user.displayName}</p>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{user.email}</p>
+              <p className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                {user.displayName}
+              </p>
+              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">{user.email}</p>
             </div>
             <button
               type="button"
               aria-label={t.signOut}
               onClick={onSignOut}
-              className="p-2 text-zinc-400 dark:text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg shrink-0 cursor-pointer transition-colors"
+              className="p-2 text-[#7C808B] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] rounded-lg shrink-0 cursor-pointer transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -576,79 +551,53 @@ export function OwnerDashboardView({
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Sticky Header Bar: Logo + App Name (Left) & Active Shop Name (Right) */}
-        <header className="sticky top-0 z-20 shrink-0 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border-b border-zinc-200/80 dark:border-zinc-800 shadow-[0_1px_3px_rgba(9,9,11,0.04)] dark:shadow-none px-4 sm:px-8 pt-safe">
+        {/* Compact Frosted Header: Logo + Brand (Left) & Active Shop (Right) */}
+        <header className="sticky top-0 z-20 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe">
           <div className="max-w-[1200px] h-14 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 shrink-0">
               <img
                 src="/icon.svg?v=3"
                 alt={t.brand}
-                className="w-8 h-8 rounded-lg shrink-0 shadow-xs"
+                className="w-8 h-8 rounded-xl shrink-0 shadow-xs"
               />
-              <span className="font-display text-base font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 whitespace-nowrap">
+              <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
                 {t.brand}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center min-w-0">
               {activeShop && (
-                <p className="text-xs sm:text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 truncate max-w-[115px] sm:max-w-[240px] text-right">
+                <p className="text-xs sm:text-[13px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] truncate max-w-[180px] sm:max-w-[280px] text-right">
                   {activeShop.name}
                 </p>
               )}
-              <button
-                type="button"
-                aria-label={soundEnabled ? t.soundOn : t.soundOff}
-                title={soundEnabled ? t.soundOn : t.soundOff}
-                onClick={handleToggleSound}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
-                  soundEnabled
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/70'
-                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200/80 dark:border-zinc-700'
-                }`}
-              >
-                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              </button>
-              <div className="lg:hidden shrink-0">
-                <PWAInstallButton lang={lang} variant="compact" showFallbackGuide />
-              </div>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-4 pb-28 sm:px-8 sm:pt-5 sm:pb-28 lg:pb-10 max-w-[1200px] w-full">
-          {/* Persistent Live Alert Strip (Service Calls across all tabs + New Pending Orders) */}
+        <main className="flex-1 flex flex-col px-3.5 pt-3 pb-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:px-6 sm:pt-4 sm:pb-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))] lg:px-8 lg:pt-6 lg:pb-8 max-w-[1200px] w-full">
+          {/* Persistent Live Alert Strip (New Orders + Active Service Calls) */}
           {activeShop &&
             (activeServiceRequests.length > 0 ||
               freshOrderAlert !== null ||
               (pendingOrdersCount > 0 && activeTab !== 'orders')) && (
-              <section
-                aria-label={t.liveAlertsTitle}
-                className="mb-5 space-y-2.5"
-              >
-                {/* New Order Alert Banner (on non-orders tabs when pending > 0, or on orders tab when a brand new order arrives) */}
+              <section aria-label={t.liveAlertsTitle} className="mb-3 space-y-2.5">
                 {(freshOrderAlert !== null || (pendingOrdersCount > 0 && activeTab !== 'orders')) && (
-                  <div className="bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 rounded-2xl p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_4px_16px_rgba(9,9,11,0.14)] dark:shadow-none">
+                  <div className="bg-[#141720] dark:bg-[#1B1F29] border border-transparent dark:border-amber-400/30 text-[#F5F3EE] rounded-2xl p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_6px_22px_rgba(20,23,32,0.14)] dark:shadow-none">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0 shadow-xs">
                         <ShoppingBag className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs sm:text-sm font-bold truncate">
                           {freshOrderAlert
-                            ? lang === 'my'
-                              ? `အော်ဒါအသစ် ရောက်ရှိပါသည် · ${freshOrderAlert.orderNumber} (${freshOrderAlert.tableCode})`
-                              : `New Order Arrived · ${freshOrderAlert.orderNumber} (${freshOrderAlert.tableCode})`
-                            : lang === 'my'
-                              ? `${t.newOrderAlert} (${pendingOrdersCount} ခု)`
-                              : `${pendingOrdersCount} ${t.newOrderAlert}`}
+                            ? `New Order Arrived · ${freshOrderAlert.orderNumber} (${freshOrderAlert.tableCode})`
+                            : `${pendingOrdersCount} ${t.newOrderAlert}`}
                         </p>
-                        <p className="text-[11px] text-white/75 dark:text-zinc-950/75 truncate">
-                          {lang === 'my'
-                            ? `လက်ခံစစ်ဆေးရန်ကျန်သော အော်ဒါ ${pendingOrdersCount} ခု ရှိနေပါသည်`
-                            : `${pendingOrdersCount} pending order(s) waiting for confirmation`}
+                        <p className="text-[11px] text-[#C8CCD6] truncate">
+                          {`${pendingOrdersCount} pending order(s) waiting for confirmation`}
                         </p>
                       </div>
                     </div>
@@ -661,7 +610,7 @@ export function OwnerDashboardView({
                             setFreshOrderAlert(null);
                             setActiveTab('orders');
                           }}
-                          className="min-h-[36px] px-3.5 py-1.5 text-xs font-bold bg-amber-400 hover:bg-amber-300 text-zinc-950 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                          className="min-h-[36px] px-3.5 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {t.viewOrdersBtn}
                         </button>
@@ -671,7 +620,7 @@ export function OwnerDashboardView({
                           type="button"
                           aria-label={t.close}
                           onClick={() => setFreshOrderAlert(null)}
-                          className="w-8 h-8 rounded-lg bg-white/15 dark:bg-zinc-950/15 hover:bg-white/25 dark:hover:bg-zinc-950/25 flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -680,9 +629,8 @@ export function OwnerDashboardView({
                   </div>
                 )}
 
-                {/* Active Table Service Calls */}
                 {activeServiceRequests.length > 0 && (
-                  <div className="bg-white dark:bg-zinc-900 border border-amber-300/90 dark:border-amber-800/80 rounded-2xl overflow-hidden divide-y divide-zinc-100 dark:divide-zinc-800 shadow-[0_2px_10px_rgba(245,158,11,0.08)] dark:shadow-none">
+                  <div className="bg-white dark:bg-[#13161D] border border-amber-500/45 dark:border-amber-400/35 rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06] shadow-[0_4px_16px_rgba(245,158,11,0.08)] dark:shadow-none">
                     {activeServiceRequests.map((req) => {
                       const isAck = req.status === 'acknowledged';
                       const isBusy = updatingCallId === req.id;
@@ -695,8 +643,8 @@ export function OwnerDashboardView({
                             <div
                               className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                                 isAck
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800'
-                                  : 'bg-amber-500 text-white'
+                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25'
+                                  : 'bg-amber-500 text-[#0B0D11]'
                               }`}
                             >
                               {isAck ? (
@@ -708,18 +656,18 @@ export function OwnerDashboardView({
 
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 tabular-nums">
+                                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] tabular-nums">
                                   {req.tableCode}
                                 </span>
-                                <span className="text-xs sm:text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                                  {getServiceTypeLabel(req.serviceType, lang)}
+                                <span className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                                  {getServiceTypeLabel(req.serviceType)}
                                 </span>
-                                <span className="text-[11px] font-mono text-zinc-400 dark:text-zinc-500 tabular-nums">
+                                <span className="text-[11px] font-mono text-[#7C808B] dark:text-[#9499A6] tabular-nums">
                                   · {formatRelativeTime(req)}
                                 </span>
                               </div>
                               {req.note && (
-                                <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-0.5 break-words">
+                                <p className="text-xs text-[#646873] dark:text-[#C8CCD6] mt-0.5 break-words">
                                   {req.note}
                                 </p>
                               )}
@@ -732,7 +680,7 @@ export function OwnerDashboardView({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleUpdateServiceCall(req.id, 'acknowledged')}
-                                className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-950/80 border border-amber-200/80 dark:border-amber-800 rounded-xl transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                                className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/25 rounded-xl transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                               >
                                 {t.onTheWayBtn}
                               </button>
@@ -741,7 +689,7 @@ export function OwnerDashboardView({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleUpdateServiceCall(req.id, 'completed')}
-                              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white rounded-xl transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-90 rounded-xl transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
                             >
                               <Check className="w-3.5 h-3.5 shrink-0" />
                               <span>{t.doneBtn}</span>
@@ -759,7 +707,6 @@ export function OwnerDashboardView({
             <OwnerOrdersPanel
               restaurant={activeShop}
               orders={foodOrders}
-              lang={lang}
             />
           )}
 
@@ -768,7 +715,6 @@ export function OwnerDashboardView({
               restaurant={activeShop}
               ownerId={user.uid}
               items={menuItems}
-              lang={lang}
               onRefresh={loadShopSubdata}
             />
           )}
@@ -779,7 +725,6 @@ export function OwnerDashboardView({
               ownerId={user.uid}
               tables={tables}
               orders={foodOrders}
-              lang={lang}
               onRefresh={loadShopSubdata}
               onTakeTableOrder={(tableCode) =>
                 onPreviewCustomerMenu(activeShop.id, tableCode, 'tables')
@@ -794,7 +739,6 @@ export function OwnerDashboardView({
               restaurants={restaurants}
               menuCount={menuItems.length}
               tableCount={tables.length}
-              lang={lang}
               themeMode={themeMode}
               onChangeTheme={onChangeTheme}
               onSelectShop={(shopId) => setSelectedShopId(shopId)}
@@ -803,51 +747,49 @@ export function OwnerDashboardView({
               onPreviewMenu={() =>
                 onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings')
               }
-              onToggleLang={onToggleLang}
               onSignOut={onSignOut}
             />
           )}
         </main>
 
-        {/* Crisp Frosted-Glass Mobile Bottom Navigation Bar */}
+        {/* Clean Compact Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Owner navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 min-h-[68px] pt-1.5 pb-safe bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800 shadow-[0_-4px_20px_rgba(9,9,11,0.04)] dark:shadow-none grid grid-cols-4"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-xl border-t border-[#E5E3DC] dark:border-white/[0.08] pb-safe"
         >
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            const hasUrgent =
-              item.id === 'orders' && typeof item.urgentCount === 'number' && item.urgentCount > 0;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition-colors cursor-pointer ${
-                  active
-                    ? 'text-zinc-950 dark:text-zinc-50 font-semibold'
-                    : 'text-zinc-400 dark:text-zinc-500 font-medium'
-                }`}
-              >
-                <div
-                  className={`relative px-4 py-1 rounded-full transition-all ${
+          <div className="min-h-[52px] grid grid-cols-4">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              const hasUrgent =
+                item.id === 'orders' && typeof item.urgentCount === 'number' && item.urgentCount > 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 text-[11px] transition-colors cursor-pointer ${
                     active
-                      ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                      : 'bg-transparent text-zinc-500 dark:text-zinc-400'
+                      ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                      : 'text-[#7C808B] dark:text-[#9499A6] font-medium hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.25 : 1.9} />
-                  {hasUrgent && (
-                    <span className="absolute -top-1.5 -right-0.5 font-mono text-[10px] font-bold bg-amber-500 text-white ring-2 ring-white dark:ring-zinc-900 rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center tabular-nums">
-                      {item.urgentCount}
-                    </span>
+                  {active && (
+                    <span className="absolute top-0 inset-x-6 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
                   )}
-                </div>
-                <span className="truncate max-w-full leading-[1.85]">{item.label}</span>
-              </button>
-            );
-          })}
+                  <div className="relative flex items-center justify-center w-7 h-6">
+                    <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.25 : 1.85} />
+                    {hasUrgent && (
+                      <span className="absolute -top-1 -right-2 font-mono text-[9px] font-bold bg-amber-500 text-[#0B0D11] ring-2 ring-white dark:ring-[#13161D] rounded-full min-w-[16px] h-[16px] px-1 flex items-center justify-center tabular-nums">
+                        {item.urgentCount}
+                      </span>
+                    )}
+                  </div>
+                  <span className="truncate max-w-full leading-tight">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
       </div>
     </div>

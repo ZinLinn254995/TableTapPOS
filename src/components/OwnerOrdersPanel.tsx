@@ -13,12 +13,11 @@ import {
 } from 'lucide-react';
 import {
   formatCurrency,
-  type Lang,
   type Order,
   type OrderStatus,
   type Restaurant,
 } from '../types';
-import { copy, getStatusLabel } from '../i18n';
+import { getStatusLabel, t } from '../i18n';
 import {
   deleteOrder,
   deleteOrderHistoryBatch,
@@ -28,11 +27,10 @@ import {
 interface OwnerOrdersPanelProps {
   restaurant: Restaurant;
   orders: Order[];
-  lang: Lang;
 }
 
 type ActiveStage = 'pending' | 'preparing' | 'ready' | 'served';
-type BoardMode = 'active' | 'history';
+type StageFilter = ActiveStage | 'all' | 'history';
 
 function getOrderDate(order: Order): Date | null {
   if (!order.createdAt || typeof order.createdAt.toDate !== 'function') {
@@ -53,30 +51,22 @@ function formatClockTime(order: Order): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatElapsed(order: Order, nowMs: number, lang: Lang): string {
+function formatElapsed(order: Order, nowMs: number): string {
   const date = getOrderDate(order);
-  if (!date) return lang === 'my' ? 'ယခုလေးတင်' : 'Just now';
+  if (!date) return 'Just now';
   const diffMin = getElapsedMinutes(order, nowMs);
-  if (diffMin < 1) return lang === 'my' ? 'ယခုလေးတင်' : 'Just now';
+  if (diffMin < 1) return 'Just now';
   if (diffMin < 60) {
-    return lang === 'my' ? `${diffMin} မိနစ်` : `${diffMin}m`;
+    return `${diffMin}m`;
   }
   const hrs = Math.floor(diffMin / 60);
   const mins = diffMin % 60;
-  return lang === 'my'
-    ? mins > 0
-      ? `${hrs} နာရီ ${mins} မိနစ်`
-      : `${hrs} နာရီ`
-    : mins > 0
-      ? `${hrs}h ${mins}m`
-      : `${hrs}h`;
+  return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
-export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelProps) {
-  const t = copy[lang];
+export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) {
 
-  const [mode, setMode] = useState<BoardMode>('active');
-  const [selectedStage, setSelectedStage] = useState<ActiveStage | 'all'>('all');
+  const [selectedStage, setSelectedStage] = useState<StageFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
@@ -153,13 +143,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
     try {
       await updateOrderStatus(restaurant.id, orderId, nextStatus);
     } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : lang === 'my'
-            ? 'အော်ဒါအခြေအနေ ပြောင်းလဲရာတွင် အမှားဖြစ်သွားပါသည်။'
-            : 'Status update failed.'
-      );
+      setActionError(err instanceof Error ? err.message : 'Status update failed.');
     } finally {
       setUpdatingId(null);
     }
@@ -173,13 +157,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
       await deleteOrder(restaurant.id, orderId);
       setConfirmDeleteId(null);
     } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : lang === 'my'
-            ? 'မှတ်တမ်းဖျက်ရာတွင် အမှားဖြစ်သွားပါသည်။'
-            : 'Could not delete order history.'
-      );
+      setActionError(err instanceof Error ? err.message : 'Could not delete order history.');
     } finally {
       setDeletingId(null);
     }
@@ -196,13 +174,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
       );
       setConfirmClearAll(false);
     } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : lang === 'my'
-            ? 'မှတ်တမ်းအားလုံးဖျက်ရာတွင် အမှားဖြစ်သွားပါသည်။'
-            : 'Could not clear order history.'
-      );
+      setActionError(err instanceof Error ? err.message : 'Could not clear order history.');
     } finally {
       setClearingAll(false);
     }
@@ -210,65 +182,49 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
 
   const stageMeta: Array<{
     key: ActiveStage;
-    step: string;
     title: string;
-    hint: string;
     items: Order[];
     dotColor: string;
     accentText: string;
-    badgeClass: string;
     emptyText: string;
   }> = [
     {
       key: 'pending',
-      step: '01',
-      title: lang === 'my' ? 'အော်ဒါအသစ်' : 'New',
-      hint: lang === 'my' ? 'လက်ခံရန် စောင့်ဆိုင်းဆဲ' : 'Waiting to accept',
+      title: 'New',
       items: grouped.pending,
       dotColor: 'bg-amber-500',
       accentText: 'text-amber-700 dark:text-amber-400',
-      badgeClass: 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-200/90 dark:border-amber-800/60',
-      emptyText: lang === 'my' ? 'အော်ဒါအသစ် မရှိသေးပါ' : 'No new orders',
+      emptyText: 'No new orders',
     },
     {
       key: 'preparing',
-      step: '02',
-      title: lang === 'my' ? 'ချက်ပြုတ်ဆဲ' : 'Cooking',
-      hint: lang === 'my' ? 'မီးဖိုချောင်တွင် ပြင်ဆင်နေ' : 'In kitchen',
+      title: 'Cooking',
       items: grouped.preparing,
-      dotColor: 'bg-blue-600 dark:bg-blue-500',
-      accentText: 'text-blue-700 dark:text-blue-400',
-      badgeClass: 'bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 border-blue-200/90 dark:border-blue-800/60',
-      emptyText: lang === 'my' ? 'ချက်ပြုတ်နေသော အော်ဒါမရှိပါ' : 'Nothing cooking right now',
+      dotColor: 'bg-sky-500',
+      accentText: 'text-sky-700 dark:text-sky-400',
+      emptyText: 'Nothing cooking right now',
     },
     {
       key: 'ready',
-      step: '03',
-      title: lang === 'my' ? 'အဆင်သင့်' : 'Ready',
-      hint: lang === 'my' ? 'စားပွဲသို့ ပို့ဆောင်ရန်' : 'Ready to serve',
+      title: 'Ready',
       items: grouped.ready,
-      dotColor: 'bg-emerald-600 dark:bg-emerald-500',
+      dotColor: 'bg-emerald-500',
       accentText: 'text-emerald-700 dark:text-emerald-400',
-      badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-200/90 dark:border-emerald-800/60',
-      emptyText: lang === 'my' ? 'ပို့ဆောင်ရန် အသင့်မရှိသေးပါ' : 'No orders ready',
+      emptyText: 'No orders ready',
     },
     {
       key: 'served',
-      step: '04',
-      title: lang === 'my' ? 'ငွေရှင်းရန်' : 'To Pay',
-      hint: lang === 'my' ? 'ပို့ဆောင်ပြီး · ငွေရှင်းရန်ကျန်' : 'Awaiting payment',
+      title: 'To Pay',
       items: grouped.served,
-      dotColor: 'bg-indigo-600 dark:bg-indigo-500',
+      dotColor: 'bg-indigo-500',
       accentText: 'text-indigo-700 dark:text-indigo-400',
-      badgeClass: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 border-indigo-200/90 dark:border-indigo-800/60',
-      emptyText: lang === 'my' ? 'ငွေရှင်းရန် ကျန်ရှိသောအော်ဒါမရှိပါ' : 'No unpaid served orders',
+      emptyText: 'No unpaid served orders',
     },
   ];
 
   const visibleStages =
     selectedStage === 'all' ? stageMeta : stageMeta.filter((s) => s.key === selectedStage);
 
-  // On phone "All" view, skip empty stages so cashiers reach live tickets immediately
   const nonEmptyStages = stageMeta.filter((s) => s.items.length > 0);
 
   function renderOrderTicket(order: Order) {
@@ -282,60 +238,54 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
     const stageStyle =
       order.status === 'pending'
         ? {
-            tableTile: 'bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200 border-amber-200/90 dark:border-amber-800/60',
-            statusLabel: lang === 'my' ? 'အသစ်' : 'New',
-            statusColor: 'text-amber-700 dark:text-amber-400',
+            cardBorder: 'border-amber-500/45 dark:border-amber-400/35',
+            tableTile: 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/25',
           }
         : order.status === 'preparing'
           ? {
-              tableTile: 'bg-blue-50 dark:bg-blue-950/40 text-blue-950 dark:text-blue-200 border-blue-200/90 dark:border-blue-800/60',
-              statusLabel: lang === 'my' ? 'ချက်နေသည်' : 'Cooking',
-              statusColor: 'text-blue-700 dark:text-blue-400',
+              cardBorder: 'border-[#E5E3DC] dark:border-white/[0.08]',
+              tableTile: 'bg-sky-500/12 text-sky-800 dark:text-sky-300 border-sky-500/25',
             }
           : order.status === 'ready'
             ? {
-                tableTile: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-200 border-emerald-200/90 dark:border-emerald-800/60',
-                statusLabel: lang === 'my' ? 'အဆင်သင့်' : 'Ready',
-                statusColor: 'text-emerald-700 dark:text-emerald-400',
+                cardBorder: 'border-emerald-500/40 dark:border-emerald-400/35',
+                tableTile: 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 border-emerald-500/25',
               }
             : {
-                tableTile: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-200 border-indigo-200/90 dark:border-indigo-800/60',
-                statusLabel: lang === 'my' ? 'ငွေရှင်းရန်' : 'To Pay',
-                statusColor: 'text-indigo-700 dark:text-indigo-400',
+                cardBorder: 'border-[#E5E3DC] dark:border-white/[0.08]',
+                tableTile: 'bg-indigo-500/12 text-indigo-800 dark:text-indigo-300 border-indigo-500/25',
               };
 
     const primaryAction =
       order.status === 'pending'
         ? {
             next: 'preparing' as OrderStatus,
-            label: lang === 'my' ? 'လက်ခံပြီး ချက်ပြုတ်မည်' : 'Accept & Cook',
+            label: 'Accept & Cook',
             icon: ChefHat,
-            className: 'bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950',
+            className: 'bg-amber-500 hover:bg-amber-400 text-[#0B0D11] font-bold',
           }
         : order.status === 'preparing'
           ? {
               next: 'ready' as OrderStatus,
-              label: lang === 'my' ? 'အဆင်သင့်ဖြစ်ပြီ' : 'Mark Ready',
+              label: 'Mark Ready',
               icon: Check,
-              className: 'bg-blue-600 hover:bg-blue-700 text-white',
+              className: 'bg-sky-600 hover:bg-sky-500 text-white font-semibold',
             }
           : order.status === 'ready'
             ? {
                 next: 'served' as OrderStatus,
-                label: lang === 'my' ? 'စားပွဲသို့ ပို့ဆောင်ပြီး' : 'Mark Served',
+                label: 'Mark Served',
                 icon: CheckCircle2,
-                className: 'bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950',
+                className:
+                  'bg-[#141720] dark:bg-[#F5F3EE] hover:opacity-90 text-white dark:text-[#0B0D11] font-semibold',
               }
             : order.status === 'served'
               ? {
                   next: 'paid' as OrderStatus,
-                  label:
-                    lang === 'my'
-                      ? `ငွေရှင်းပြီးပြီ · ${formatCurrency(order.totalAmount, order.currency)}`
-                      : `Mark Paid · ${formatCurrency(order.totalAmount, order.currency)}`,
+                  label: `Mark Paid · ${formatCurrency(order.totalAmount, order.currency)}`,
                   icon: Banknote,
                   className:
-                    'bg-emerald-600 hover:bg-emerald-700 text-white shadow-[0_2px_10px_rgba(5,150,105,0.22)]',
+                    'bg-emerald-600 hover:bg-emerald-500 text-white font-bold',
                 }
               : null;
 
@@ -344,27 +294,29 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
     return (
       <article
         key={order.id}
-        className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between gap-3.5 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none"
+        className={`bg-white dark:bg-[#13161D] border ${stageStyle.cardBorder} rounded-2xl p-3.5 flex flex-col justify-between gap-2.5`}
       >
         <div>
-          {/* Crisp POS Ticket Header */}
-          <div className="flex items-start justify-between gap-2.5 pb-3 border-b border-zinc-100 dark:border-zinc-800">
-            <div className="flex items-center gap-2.5 min-w-0">
+          {/* Ticket Header */}
+          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#EFECE6] dark:border-white/[0.06]">
+            <div className="flex items-center gap-2 min-w-0">
               <div
-                className={`px-2.5 py-1 rounded-xl border font-mono text-sm font-bold tracking-tight shrink-0 tabular-nums ${stageStyle.tableTile}`}
+                className={`px-2 py-0.5 rounded-lg border font-mono text-xs sm:text-sm font-bold tracking-tight shrink-0 tabular-nums ${stageStyle.tableTile}`}
               >
                 {order.tableCode}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-semibold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                  <span className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                     {order.orderNumber}
                   </span>
                   {order.guestLabel && (
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400 truncate">· {order.guestLabel}</span>
+                    <span className="text-xs text-[#646873] dark:text-[#9499A6] truncate">
+                      · {order.guestLabel}
+                    </span>
                   )}
                 </div>
-                <p className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums">
+                <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                   {formatClockTime(order)} · {itemCount} {t.itemsCount}
                 </p>
               </div>
@@ -372,35 +324,37 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
 
             <div
               className={`inline-flex items-center gap-1 text-xs font-mono font-semibold tabular-nums shrink-0 pt-0.5 ${
-                isDelayed ? 'text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'
+                isDelayed ? 'text-rose-600 dark:text-rose-400' : 'text-[#646873] dark:text-[#9499A6]'
               }`}
             >
               <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>{formatElapsed(order, nowMs, lang)}</span>
+              <span>{formatElapsed(order, nowMs)}</span>
             </div>
           </div>
 
-          {/* Crisp Dish Checklist */}
-          <ul className="py-3 space-y-2.5">
+          {/* Kitchen Dish Checklist */}
+          <ul className="py-2.5 space-y-2">
             {order.items.map((item, idx) => (
               <li
                 key={`${item.itemId}-${idx}`}
-                className="flex items-start justify-between gap-2.5"
+                className="flex items-start justify-between gap-2"
               >
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 font-mono text-xs font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+                <div className="flex items-start gap-2 min-w-0">
+                  <span className="w-6 h-6 rounded-md bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] text-[#141720] dark:text-[#F5F3EE] font-mono text-[11px] font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5">
                     {item.quantity}×
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 leading-snug">{item.name}</p>
+                    <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-snug">
+                      {item.name}
+                    </p>
                     {item.note && (
-                      <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
-                        {lang === 'my' ? 'မှတ်ချက်' : 'Note'}: {item.note}
+                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                        Note: {item.note}
                       </p>
                     )}
                   </div>
                 </div>
-                <span className="font-mono text-xs font-medium tabular-nums text-zinc-500 dark:text-zinc-400 shrink-0 pt-1">
+                <span className="font-mono text-xs font-medium tabular-nums text-[#646873] dark:text-[#9499A6] shrink-0 pt-1">
                   {formatCurrency(item.price * item.quantity, order.currency)}
                 </span>
               </li>
@@ -408,34 +362,32 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
           </ul>
 
           {order.note && (
-            <div className="mt-1 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200">
+            <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200">
               <span className="font-semibold">{t.orderNoteLabel}:</span> {order.note}
             </div>
           )}
         </div>
 
-        {/* Thumb-Zone Action Footer */}
-        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
+        {/* Action Footer */}
+        <div className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t.totalLabel}</span>
-            <span className="font-mono text-[15px] font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
+            <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6]">{t.totalLabel}</span>
+            <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
               {formatCurrency(order.totalAmount, order.currency)}
             </span>
           </div>
 
           {isConfirmingCancel ? (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200/90 dark:border-red-800/60 space-y-2">
-              <p className="text-xs font-semibold text-red-800 dark:text-red-300">
-                {lang === 'my'
-                  ? 'ဤအော်ဒါကို ပယ်ဖျက်ရန် သေချာပါသလား?'
-                  : 'Cancel this table order?'}
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-2">
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Cancel this table order?
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => setConfirmCancelId(null)}
-                  className="min-h-[42px] py-2 px-3 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                  className="h-9 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg transition-colors cursor-pointer"
                 >
                   {t.cancel}
                 </button>
@@ -443,9 +395,9 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                   type="button"
                   disabled={busy}
                   onClick={() => handleStatusTransition(order.id, 'cancelled')}
-                  className="min-h-[42px] py-2 px-3 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                  className="h-9 px-3 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {lang === 'my' ? 'ပယ်ဖျက်မည်' : 'Confirm Cancel'}
+                  Confirm Cancel
                 </button>
               </div>
             </div>
@@ -456,7 +408,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                   type="button"
                   disabled={busy}
                   onClick={() => handleStatusTransition(order.id, primaryAction.next)}
-                  className={`w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 ${primaryAction.className}`}
+                  className={`w-full h-10 inline-flex items-center justify-center gap-1.5 px-3.5 text-xs sm:text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 ${primaryAction.className}`}
                 >
                   <PrimaryIcon className="w-4 h-4 shrink-0" />
                   <span>{primaryAction.label}</span>
@@ -468,9 +420,9 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                   type="button"
                   disabled={busy}
                   onClick={() => setConfirmCancelId(order.id)}
-                  className="w-full min-h-[36px] py-1.5 text-xs font-medium text-zinc-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full h-7 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {lang === 'my' ? 'အော်ဒါ ပယ်ဖျက်မည်' : 'Cancel order'}
+                  Cancel order
                 </button>
               )}
             </div>
@@ -481,165 +433,141 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
   }
 
   return (
-    <div className="space-y-4">
-      {/* Top Bar: Segmented Mode Switcher + Crisp Revenue Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label={lang === 'my' ? 'အော်ဒါကြည့်ရှုပုံ' : 'Order view mode'}
-          className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center p-1 bg-zinc-200/75 dark:bg-zinc-800 rounded-2xl"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'active'}
-            onClick={() => setMode('active')}
-            className={`min-h-[40px] px-4 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-              mode === 'active'
-                ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
-            }`}
-          >
-            {lang === 'my' ? 'လက်ရှိအော်ဒါများ' : 'Active'}{' '}
-            <span className="font-mono tabular-nums ml-1 text-zinc-400 dark:text-zinc-500">
-              {grouped.activeCount}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'history'}
-            onClick={() => setMode('history')}
-            className={`min-h-[40px] px-4 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-              mode === 'history'
-                ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
-            }`}
-          >
-            {lang === 'my' ? 'ပြီးစီးမှတ်တမ်း' : 'History'}{' '}
-            <span className="font-mono tabular-nums ml-1 text-zinc-400 dark:text-zinc-500">
-              {grouped.history.length}
-            </span>
-          </button>
+    <div className="flex-1 flex flex-col space-y-3">
+      {/* Two-Metric Financial Bar */}
+      <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+            Paid Revenue
+          </p>
+          <p className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
+            {formatCurrency(grouped.paidRevenue, restaurant.currency)}
+          </p>
         </div>
-
-        {/* Crisp Two-Metric Financial Strip */}
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-5 bg-white dark:bg-zinc-900 sm:bg-transparent dark:sm:bg-transparent border border-zinc-200/80 dark:border-zinc-800 sm:border-0 rounded-2xl px-3.5 py-2.5 sm:p-0 shadow-[0_1px_2px_rgba(9,9,11,0.03)] dark:shadow-none sm:shadow-none">
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              {lang === 'my' ? 'ငွေရှင်းပြီး' : 'Paid Revenue'}
-            </p>
-            <p className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
-              {formatCurrency(grouped.paidRevenue, restaurant.currency)}
-            </p>
-          </div>
-          <div className="border-l border-zinc-200/80 dark:border-zinc-800 pl-3 sm:pl-5 min-w-0">
-            <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
-              {lang === 'my' ? 'စားပွဲကျန်ငွေ' : 'Open Bills'}
-            </p>
-            <p className="font-mono text-sm font-bold tabular-nums text-zinc-950 dark:text-zinc-50 truncate">
-              {formatCurrency(grouped.openBills, restaurant.currency)}
-            </p>
-          </div>
+        <div className="border-l border-[#EFECE6] dark:border-white/[0.08] pl-3 sm:pl-5 min-w-0">
+          <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+            Open Bills
+          </p>
+          <p className="font-mono text-sm font-bold tabular-nums text-amber-600 dark:text-amber-400 truncate">
+            {formatCurrency(grouped.openBills, restaurant.currency)}
+          </p>
         </div>
       </div>
 
       {actionError && (
-        <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl p-3.5">
+        <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl p-3">
           {actionError}
         </p>
       )}
 
-      {mode === 'active' ? (
-        <>
-          {/* Compact 1-Tap Horizontal Stage Filter Bar (Mobile Scrollable, Desktop Grid) */}
-          <div className="flex sm:grid sm:grid-cols-5 gap-2 overflow-x-auto no-scrollbar pb-0.5">
+      {/* Compact Horizontal Stage & History Filter Bar */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button
+          type="button"
+          onClick={() => setSelectedStage('all')}
+          className={`h-8 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+            selectedStage === 'all'
+              ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+              : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+          }`}
+        >
+          <span className="whitespace-nowrap">All</span>
+          <span
+            className={`font-mono text-xs font-bold tabular-nums ${
+              selectedStage === 'all' ? 'text-amber-400 dark:text-[#0B0D11]' : 'text-[#7C808B] dark:text-[#7A808E]'
+            }`}
+          >
+            {grouped.activeCount}
+          </span>
+        </button>
+
+        {stageMeta.map((stage) => {
+          const isSelected = selectedStage === stage.key;
+          const hasOrders = stage.items.length > 0;
+          return (
             <button
+              key={stage.key}
               type="button"
-              onClick={() => setSelectedStage('all')}
-              className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-between gap-2 shrink-0 transition-all cursor-pointer active:scale-[0.98] ${
-                selectedStage === 'all'
-                  ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-950 dark:border-zinc-100 shadow-xs'
-                  : 'bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+              onClick={() =>
+                setSelectedStage((prev) => (prev === stage.key ? 'all' : stage.key))
+              }
+              className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                isSelected
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
+                  : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
               }`}
             >
-              <span className="whitespace-nowrap">{lang === 'my' ? 'အားလုံး' : 'All'}</span>
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  isSelected ? 'bg-amber-400 dark:bg-[#0B0D11]' : stage.dotColor
+                }`}
+              />
+              <span className="whitespace-nowrap">{stage.title}</span>
               <span
                 className={`font-mono text-xs font-bold tabular-nums ${
-                  selectedStage === 'all' ? 'text-white/80 dark:text-zinc-950/80' : 'text-zinc-400 dark:text-zinc-500'
+                  isSelected
+                    ? 'text-amber-400 dark:text-[#0B0D11]'
+                    : hasOrders
+                      ? stage.accentText
+                      : 'text-[#B8B4A8] dark:text-white/25'
                 }`}
               >
-                {grouped.activeCount}
+                {stage.items.length}
               </span>
             </button>
+          );
+        })}
 
-            {stageMeta.map((stage) => {
-              const isSelected = selectedStage === stage.key;
-              const hasOrders = stage.items.length > 0;
-              return (
-                <button
-                  key={stage.key}
-                  type="button"
-                  onClick={() =>
-                    setSelectedStage((prev) => (prev === stage.key ? 'all' : stage.key))
-                  }
-                  className={`min-h-[42px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-between gap-2 shrink-0 transition-all cursor-pointer active:scale-[0.98] ${
-                    isSelected
-                      ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-950 dark:border-zinc-100 shadow-xs'
-                      : 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        isSelected ? 'bg-white dark:bg-zinc-950' : stage.dotColor
-                      }`}
-                    />
-                    <span>{stage.title}</span>
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums ${
-                      isSelected
-                        ? 'text-white dark:text-zinc-950'
-                        : hasOrders
-                          ? stage.accentText
-                          : 'text-zinc-300 dark:text-zinc-600'
-                    }`}
-                  >
-                    {stage.items.length}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <button
+          type="button"
+          onClick={() =>
+            setSelectedStage((prev) => (prev === 'history' ? 'all' : 'history'))
+          }
+          className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+            selectedStage === 'history'
+              ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
+              : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+          }`}
+        >
+          <span className="whitespace-nowrap">History</span>
+          <span
+            className={`font-mono text-xs font-bold tabular-nums ${
+              selectedStage === 'history'
+                ? 'text-amber-400 dark:text-[#0B0D11]'
+                : grouped.history.length > 0
+                  ? 'text-[#646873] dark:text-[#C8CCD6]'
+                  : 'text-[#B8B4A8] dark:text-white/25'
+            }`}
+          >
+            {grouped.history.length}
+          </span>
+        </button>
+      </div>
 
-          {/* Active Orders Board */}
+      {selectedStage !== 'history' ? (
+        <>
+
           {grouped.activeCount === 0 ? (
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl px-6 py-14 text-center shadow-[0_1px_2px_rgba(9,9,11,0.03)] dark:shadow-none">
-              <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-3">
+            <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3">
                 <Utensils className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50 mb-1">{t.noOrdersTitle}</h3>
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
-                {lang === 'my'
-                  ? 'ဧည့်သည်များ စားပွဲ QR ကို စကန်ဖတ်ပြီး မှာယူလိုက်သည်နှင့် ဤနေရာတွင် အဆင့်အလိုက် အလိုအလျောက် ပေါ်လာပါမည်။'
-                  : 'Incoming table QR orders will appear here automatically, from kitchen prep through payment.'}
+              <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] mb-1">{t.noOrdersTitle}</h3>
+              <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] max-w-md mx-auto">
+                Incoming table QR orders will appear here automatically, from kitchen prep through payment.
               </p>
             </div>
           ) : selectedStage === 'all' ? (
             <>
-              {/* Mobile & Tablet: Only show non-empty stages so active tickets are immediately above the fold */}
-              <div className="xl:hidden space-y-5">
+              <div className="xl:hidden space-y-4">
                 {nonEmptyStages.map((stage) => (
                   <section key={stage.key} className="space-y-2.5">
                     <div className="flex items-center justify-between px-1">
                       <div className="flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full ${stage.dotColor}`} />
-                        <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">{stage.title}</h2>
+                        <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">{stage.title}</h2>
                       </div>
-                      <span
-                        className={`font-mono text-xs font-bold tabular-nums ${stage.accentText}`}
-                      >
+                      <span className={`font-mono text-xs font-bold tabular-nums ${stage.accentText}`}>
                         {stage.items.length}
                       </span>
                     </div>
@@ -650,18 +578,17 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                 ))}
               </div>
 
-              {/* Desktop (xl+): Classic 4-Column KDS Board */}
               <div className="hidden xl:grid xl:grid-cols-4 gap-4 items-start">
                 {stageMeta.map((stage) => (
                   <section key={stage.key} className="space-y-3">
-                    <div className="flex items-center justify-between px-1 pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
+                    <div className="flex items-center justify-between px-1 pb-2 border-b border-[#E5E3DC] dark:border-white/[0.08]">
                       <div className="flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full ${stage.dotColor}`} />
-                        <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">{stage.title}</h2>
+                        <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">{stage.title}</h2>
                       </div>
                       <span
                         className={`font-mono text-xs font-bold tabular-nums ${
-                          stage.items.length > 0 ? stage.accentText : 'text-zinc-300 dark:text-zinc-600'
+                          stage.items.length > 0 ? stage.accentText : 'text-[#B8B4A8] dark:text-white/25'
                         }`}
                       >
                         {stage.items.length}
@@ -669,7 +596,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                     </div>
 
                     {stage.items.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-white/50 dark:bg-zinc-900/40 px-4 py-8 text-center text-xs text-zinc-400 dark:text-zinc-500">
+                      <div className="rounded-2xl border border-dashed border-[#D8D4CA] dark:border-white/[0.08] bg-white/50 dark:bg-[#13161D]/40 px-4 py-8 text-center text-xs text-[#7C808B] dark:text-[#7A808E]">
                         {stage.emptyText}
                       </div>
                     ) : (
@@ -682,13 +609,13 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
               </div>
             </>
           ) : (
-            <div>
+            <div className="flex-1 flex flex-col">
               {visibleStages[0].items.length === 0 ? (
-                <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl px-6 py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
                   {visibleStages[0].emptyText}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                   {visibleStages[0].items.map((order) => renderOrderTicket(order))}
                 </div>
               )}
@@ -696,75 +623,61 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
           )}
         </>
       ) : (
-        /* Paid & Cancelled History View (Owner-Only Delete Controls) */
-        <div className="space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-            <div className="relative w-full flex-1 min-w-0">
-              <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="flex-1 flex flex-col space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={
-                  lang === 'my'
-                    ? 'စားပွဲနံပါတ် သို့မဟုတ် အော်ဒါနံပါတ် ရှာရန်...'
-                    : 'Search table, order #, or dish...'
-                }
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200/90 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                placeholder="Search history..."
+                className="w-full h-10 pl-9 pr-3 py-0.5 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
               />
             </div>
 
             {grouped.history.length > 0 &&
               (confirmClearAll ? (
-                <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                  <span className="text-xs font-semibold text-red-700 dark:text-red-300">
-                    {lang === 'my'
-                      ? `မှတ်တမ်း ${grouped.history.length} ခုလုံး ဖျက်မလား?`
-                      : `Clear all ${grouped.history.length} records?`}
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={clearingAll}
-                      onClick={() => setConfirmClearAll(false)}
-                      className="min-h-[36px] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg cursor-pointer"
-                    >
-                      {t.cancel}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={clearingAll}
-                      onClick={handleClearAllHistory}
-                      className="min-h-[36px] px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg cursor-pointer"
-                    >
-                      {t.deleteItem}
-                    </button>
-                  </div>
+                <div className="h-10 px-2 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={clearingAll}
+                    onClick={() => setConfirmClearAll(false)}
+                    className="h-7 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg cursor-pointer"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={clearingAll}
+                    onClick={handleClearAllHistory}
+                    className="h-7 px-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 rounded-lg cursor-pointer"
+                  >
+                    Clear All
+                  </button>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => setConfirmClearAll(true)}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 bg-white dark:bg-zinc-900 border border-red-200/80 dark:border-red-800/60 hover:bg-red-50 dark:hover:bg-red-950/40 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer shrink-0"
+                  className="h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-white dark:bg-[#13161D] border border-rose-500/25 hover:bg-rose-500/10 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'my' ? 'မှတ်တမ်းအားလုံးဖျက်မည်' : 'Clear History'}</span>
+                  <span>Clear</span>
                 </button>
               ))}
           </div>
 
           {filteredHistory.length === 0 ? (
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-12 text-center">
-              <ClipboardList className="w-7 h-7 text-zinc-300 dark:text-zinc-600 mx-auto mb-2.5" />
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                {lang === 'my'
-                  ? 'ငွေရှင်းပြီးသော အော်ဒါမှတ်တမ်း မရှိသေးပါ။'
-                  : 'No paid or cancelled orders yet.'}
+            <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
+              <ClipboardList className="w-7 h-7 text-[#B8B4A8] dark:text-white/20 mx-auto mb-2.5" />
+              <p className="text-sm text-[#646873] dark:text-[#9499A6]">
+                No paid or cancelled orders yet.
               </p>
             </div>
           ) : (
             <>
-              {/* Crisp Mobile Receipt Cards */}
+              {/* Mobile Receipt Cards */}
               <div className="md:hidden space-y-2.5">
                 {filteredHistory.map((order) => {
                   const confirming = confirmDeleteId === order.id;
@@ -772,24 +685,24 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                   return (
                     <article
                       key={order.id}
-                      className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 space-y-2.5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] dark:shadow-none"
+                      className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 space-y-2"
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start justify-between gap-2.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="px-2 py-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-mono text-xs font-bold text-zinc-950 dark:text-zinc-100 shrink-0">
+                          <span className="px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] shrink-0">
                             {order.tableCode}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate tabular-nums">
+                            <p className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate tabular-nums">
                               {order.orderNumber}
                               {order.guestLabel && (
-                                <span className="font-sans font-normal text-zinc-500 dark:text-zinc-400">
+                                <span className="font-sans font-normal text-[#646873] dark:text-[#9499A6]">
                                   {' '}
                                   · {order.guestLabel}
                                 </span>
                               )}
                             </p>
-                            <p className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums">
+                            <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                               {formatClockTime(order)}
                             </p>
                           </div>
@@ -798,7 +711,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                         <span
                           className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${
                             order.status === 'cancelled'
-                              ? 'text-red-600 dark:text-red-400'
+                              ? 'text-rose-600 dark:text-rose-400'
                               : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
@@ -807,25 +720,25 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                           ) : (
                             <Banknote className="w-3.5 h-3.5 shrink-0" />
                           )}
-                          <span>{getStatusLabel(order.status, lang)}</span>
+                          <span>{getStatusLabel(order.status)}</span>
                         </span>
                       </div>
 
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                      <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
                         {order.items.map((item) => `${item.quantity}× ${item.name}`).join(', ')}
                       </p>
 
                       {confirming ? (
-                        <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-red-700 dark:text-red-300">
-                            {lang === 'my' ? 'ဤမှတ်တမ်းကို ဖျက်မလား?' : 'Delete this record?'}
+                        <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                            Delete this record?
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={isDeleting}
                               onClick={() => setConfirmDeleteId(null)}
-                              className="min-h-[36px] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 rounded-lg cursor-pointer"
+                              className="h-8 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
                             >
                               {t.cancel}
                             </button>
@@ -833,24 +746,24 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                               type="button"
                               disabled={isDeleting}
                               onClick={() => handleDeleteHistoryOrder(order.id)}
-                              className="min-h-[36px] px-3 py-1 text-xs font-semibold text-white bg-red-600 rounded-lg disabled:opacity-50 cursor-pointer"
+                              className="h-8 px-2.5 text-xs font-semibold text-white bg-rose-600 rounded-lg disabled:opacity-50 cursor-pointer"
                             >
                               {t.deleteItem}
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3">
+                        <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3">
                           <div>
-                            <span className="text-[11px] text-zinc-400 dark:text-zinc-500 mr-1.5">{t.totalLabel}</span>
-                            <span className="font-mono text-sm font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
+                            <span className="text-[11px] text-[#7C808B] dark:text-[#7A808E] mr-1.5">{t.totalLabel}</span>
+                            <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
                               {formatCurrency(order.totalAmount, order.currency)}
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(order.id)}
-                            className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-zinc-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                            className="h-8 inline-flex items-center gap-1 px-2 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>{t.deleteItem}</span>
@@ -862,56 +775,54 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                 })}
               </div>
 
-              {/* Clean Desktop Table */}
-              <div className="hidden md:block bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(9,9,11,0.03)] dark:shadow-none">
+              {/* Desktop Table */}
+              <div className="hidden md:block bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-zinc-200/80 dark:border-zinc-800 bg-[#F4F5F7]/70 dark:bg-zinc-950/60 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                      <tr className="border-b border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0]/80 dark:bg-[#1B1F29]/70 text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
                         <th className="py-3 px-4">{t.tableLabel}</th>
-                        <th className="py-3 px-4">{lang === 'my' ? 'ဟင်းပွဲများ' : 'Items'}</th>
-                        <th className="py-3 px-4">{lang === 'my' ? 'အချိန်' : 'Time'}</th>
-                        <th className="py-3 px-4">{lang === 'my' ? 'အခြေအနေ' : 'Status'}</th>
+                        <th className="py-3 px-4">Items</th>
+                        <th className="py-3 px-4">Time</th>
+                        <th className="py-3 px-4">Status</th>
                         <th className="py-3 px-4 text-right">{t.totalLabel}</th>
-                        <th className="py-3 px-4 text-right">
-                          {lang === 'my' ? 'လုပ်ဆောင်ချက်' : 'Action'}
-                        </th>
+                        <th className="py-3 px-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-sm">
+                    <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06] text-sm">
                       {filteredHistory.map((order) => {
                         const confirming = confirmDeleteId === order.id;
                         const isDeleting = deletingId === order.id;
                         return (
-                          <tr key={order.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 transition-colors">
+                          <tr key={order.id} className="hover:bg-[#F5F4F0]/60 dark:hover:bg-[#1B1F29]/40 transition-colors">
                             <td className="py-3.5 px-4 whitespace-nowrap">
-                              <p className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50">
+                              <p className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
                                 {order.tableCode}
                               </p>
-                              <p className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                              <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E]">
                                 {order.orderNumber}
                               </p>
                             </td>
                             <td className="py-3.5 px-4 min-w-[200px]">
-                              <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                              <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE]">
                                 {order.items
                                   .map((item) => `${item.quantity}× ${item.name}`)
                                   .join(', ')}
                               </p>
                               {order.guestLabel && (
-                                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
                                   {order.guestLabel}
                                 </p>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                            <td className="py-3.5 px-4 font-mono text-xs tabular-nums text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
                               {formatClockTime(order)}
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <span
                                 className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                                   order.status === 'cancelled'
-                                    ? 'text-red-600 dark:text-red-400'
+                                    ? 'text-rose-600 dark:text-rose-400'
                                     : 'text-emerald-700 dark:text-emerald-400'
                                 }`}
                               >
@@ -920,10 +831,10 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                                 ) : (
                                   <Banknote className="w-3.5 h-3.5 shrink-0" />
                                 )}
-                                <span>{getStatusLabel(order.status, lang)}</span>
+                                <span>{getStatusLabel(order.status)}</span>
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 text-right font-mono text-xs font-bold tabular-nums text-zinc-950 dark:text-zinc-50 whitespace-nowrap">
+                            <td className="py-3.5 px-4 text-right font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
                               {formatCurrency(order.totalAmount, order.currency)}
                             </td>
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -933,7 +844,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                                     type="button"
                                     disabled={isDeleting}
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="px-2.5 py-1 text-xs font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 rounded-lg cursor-pointer"
+                                    className="px-2.5 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
                                   >
                                     {t.cancel}
                                   </button>
@@ -941,7 +852,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                                     type="button"
                                     disabled={isDeleting}
                                     onClick={() => handleDeleteHistoryOrder(order.id)}
-                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-red-600 rounded-lg disabled:opacity-50 cursor-pointer"
+                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-rose-600 rounded-lg disabled:opacity-50 cursor-pointer"
                                   >
                                     {t.deleteItem}
                                   </button>
@@ -951,7 +862,7 @@ export function OwnerOrdersPanel({ restaurant, orders, lang }: OwnerOrdersPanelP
                                   type="button"
                                   onClick={() => setConfirmDeleteId(order.id)}
                                   aria-label={t.deleteItem}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-zinc-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   <span>{t.deleteItem}</span>

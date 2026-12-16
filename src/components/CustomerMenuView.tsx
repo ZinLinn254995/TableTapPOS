@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
@@ -30,7 +30,6 @@ import {
   GENERATED_ASSETS,
   type CartEntry,
   type DiningTable,
-  type Lang,
   type MenuItem,
   type Order,
   type OrderStatus,
@@ -38,7 +37,7 @@ import {
   type ServiceType,
   type ThemeMode,
 } from '../types';
-import { copy, getServiceTypeLabel, getStatusLabel } from '../i18n';
+import { getServiceTypeLabel, getStatusLabel, t } from '../i18n';
 import {
   clearCustomerHistoryBatch,
   createServiceRequest,
@@ -56,14 +55,13 @@ import {
 } from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
+import { CustomSelect } from './CustomSelect';
 import { ThemeSelector } from './ThemeSelector';
 import type { DashboardTab } from './OwnerDashboardView';
 
 interface CustomerMenuViewProps {
   restaurantId: string;
   initialTableCode?: string;
-  lang: Lang;
-  onToggleLang: () => void;
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
   fromOwnerApp?: boolean;
@@ -73,16 +71,16 @@ interface CustomerMenuViewProps {
 
 const STATUS_STEPS: OrderStatus[] = ['pending', 'preparing', 'ready', 'served', 'paid'];
 
-function getCompactStepLabel(status: OrderStatus, lang: Lang): string {
-  const map: Record<OrderStatus, { my: string; en: string }> = {
-    pending: { my: 'လက်ခံ', en: 'Sent' },
-    preparing: { my: 'ချက်နေ', en: 'Cook' },
-    ready: { my: 'အသင့်', en: 'Ready' },
-    served: { my: 'ပို့ပြီး', en: 'Served' },
-    paid: { my: 'ရှင်းပြီး', en: 'Paid' },
-    cancelled: { my: 'ပယ်ဖျက်', en: 'Void' },
+function getCompactStepLabel(status: OrderStatus): string {
+  const map: Record<OrderStatus, string> = {
+    pending: 'Sent',
+    preparing: 'Cook',
+    ready: 'Ready',
+    served: 'Served',
+    paid: 'Paid',
+    cancelled: 'Void',
   };
-  return map[status][lang];
+  return map[status];
 }
 
 function getStatusAccent(status: OrderStatus) {
@@ -90,41 +88,41 @@ function getStatusAccent(status: OrderStatus) {
     return {
       text: 'text-amber-700 dark:text-amber-400',
       bar: 'bg-amber-500',
-      iconBg: 'bg-amber-500 text-white',
+      iconBg: 'bg-amber-500 text-[#0B0D11]',
     };
   }
   if (status === 'preparing') {
     return {
-      text: 'text-blue-700 dark:text-blue-400',
-      bar: 'bg-blue-600 dark:bg-blue-500',
-      iconBg: 'bg-blue-600 dark:bg-blue-500 text-white',
+      text: 'text-sky-700 dark:text-sky-400',
+      bar: 'bg-sky-500',
+      iconBg: 'bg-sky-600 text-white',
     };
   }
   if (status === 'ready') {
     return {
       text: 'text-emerald-700 dark:text-emerald-400',
-      bar: 'bg-emerald-600 dark:bg-emerald-500',
-      iconBg: 'bg-emerald-600 dark:bg-emerald-500 text-white',
+      bar: 'bg-emerald-500',
+      iconBg: 'bg-emerald-600 text-white',
     };
   }
   if (status === 'served') {
     return {
       text: 'text-indigo-700 dark:text-indigo-400',
-      bar: 'bg-indigo-600 dark:bg-indigo-500',
-      iconBg: 'bg-indigo-600 dark:bg-indigo-500 text-white',
+      bar: 'bg-indigo-500',
+      iconBg: 'bg-indigo-600 text-white',
     };
   }
   if (status === 'paid') {
     return {
       text: 'text-emerald-700 dark:text-emerald-400',
-      bar: 'bg-emerald-600 dark:bg-emerald-500',
-      iconBg: 'bg-emerald-600 dark:bg-emerald-500 text-white',
+      bar: 'bg-emerald-500',
+      iconBg: 'bg-emerald-600 text-white',
     };
   }
   return {
-    text: 'text-red-600 dark:text-red-400',
-    bar: 'bg-red-500',
-    iconBg: 'bg-red-600 text-white',
+    text: 'text-rose-600 dark:text-rose-400',
+    bar: 'bg-rose-500',
+    iconBg: 'bg-rose-600 text-white',
   };
 }
 
@@ -136,17 +134,12 @@ function formatOrderClockTime(order: Order): string {
 export function CustomerMenuView({
   restaurantId,
   initialTableCode,
-  lang,
-  onToggleLang,
   themeMode,
   onChangeTheme,
   fromOwnerApp = false,
   currentUserUid = null,
   onReturnToDashboard,
 }: CustomerMenuViewProps) {
-  const t = copy[lang];
-  const langRef = useRef(lang);
-  langRef.current = lang;
   const canGoBackToOwner = Boolean(fromOwnerApp && onReturnToDashboard);
 
   const initialBundle = useMemo(() => getCachedShopBundle(restaurantId), [restaurantId]);
@@ -297,11 +290,7 @@ export function CustomerMenuView({
           if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
             setPausedByRules(true);
           } else {
-            setErrorMsg(
-              langRef.current === 'my'
-                ? 'ဆိုင်အချက်အလက်များ ဖတ်ယူ၍မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်မံကြိုးစားပါ။'
-                : 'Unable to load menu right now. Please check your connection and try again.'
-            );
+            setErrorMsg('Unable to load menu right now. Please check your connection and try again.');
           }
         }
       } finally {
@@ -600,11 +589,7 @@ export function CustomerMenuView({
       setReceiptOpen(true);
     } catch (err) {
       setSubmitError(
-        lang === 'my'
-          ? 'အော်ဒါတင်ရာတွင် အမှားဖြစ်သွားပါသည်။ ထပ်မံကြိုးစားကြည့်ပါ။'
-          : err instanceof Error
-            ? err.message
-            : 'Could not place order. Please try again.'
+        err instanceof Error ? err.message : 'Could not place order. Please try again.'
       );
     } finally {
       setSubmitting(false);
@@ -636,12 +621,8 @@ export function CustomerMenuView({
         raw.includes('Missing or insufficient permissions') || raw.includes('permission-denied');
       setServiceError(
         isPermDenied
-          ? lang === 'my'
-            ? 'Firestore Rules အသစ်ကို Firebase Console တွင် Publish မလုပ်ရသေးပါ (သို့) ဆိုင်ပိတ်ထားပါသည်။'
-            : 'Service calls require publishing the updated Firestore security rules in Firebase Console.'
-          : lang === 'my'
-            ? 'ဝန်ဆောင်မှုခေါ်ဆိုရာတွင် အမှားဖြစ်သွားပါသည်။ ထပ်မံကြိုးစားပါ။'
-            : raw || 'Could not send service request. Please try again.'
+          ? 'Service calls require publishing the updated Firestore security rules in Firebase Console.'
+          : raw || 'Could not send service request. Please try again.'
       );
     } finally {
       setSendingService(false);
@@ -650,97 +631,94 @@ export function CustomerMenuView({
 
   if (loading) {
     return (
-      <div className="min-h-[100dvh] bg-[#F4F5F7] dark:bg-zinc-950 pb-28 animate-pulse">
-        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 pt-safe space-y-2.5">
-          {/* Unified Cover, Shop Identity & Table Bar Skeleton */}
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(9,9,11,0.05)] dark:shadow-none">
-            <div className="relative h-36 sm:h-44 w-full bg-zinc-200 dark:bg-zinc-800">
-              <div className="absolute inset-x-0 top-0 p-3 sm:p-4 flex items-center justify-between gap-2">
-                <div>
-                  {canGoBackToOwner && (
-                    <div className="h-9 w-20 rounded-full bg-white/75 dark:bg-zinc-900/75" />
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="h-9 w-24 rounded-full bg-white/75 dark:bg-zinc-900/75" />
-                  <div className="h-9 w-16 rounded-full bg-white/75 dark:bg-zinc-900/75" />
-                </div>
-              </div>
+      <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] pb-28 animate-pulse">
+        {/* Top Header Bar Skeleton */}
+        <header className="sticky top-0 z-30 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] pt-safe">
+          <div className="max-w-4xl mx-auto h-14 px-3.5 sm:px-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+              <div className="h-4 w-32 rounded-md bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+            </div>
+            <div className="h-8 w-20 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+          </div>
+        </header>
 
-              <div className="absolute inset-x-0 bottom-0 px-3.5 pb-3 sm:px-4 sm:pb-3.5 space-y-1.5">
+        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 space-y-3">
+          {/* Bistro Hero Card Skeleton */}
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl overflow-hidden shadow-[0_2px_12px_rgba(20,23,32,0.04)] dark:shadow-none">
+            <div className="relative h-36 sm:h-44 w-full bg-[#ECEAE3] dark:bg-[#1B1F29]">
+              <div className="absolute inset-x-0 bottom-0 px-4 pb-3.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="h-5 w-44 sm:w-56 rounded-lg bg-white/65 dark:bg-zinc-700/80" />
-                  <div className="h-4 w-16 rounded-md bg-white/50 dark:bg-zinc-700/60" />
+                  <div className="h-5 w-44 sm:w-56 rounded-lg bg-white/65 dark:bg-white/15" />
+                  <div className="h-4 w-16 rounded-md bg-white/45 dark:bg-white/10" />
                 </div>
-                <div className="h-3.5 w-32 rounded-md bg-white/45 dark:bg-zinc-700/50" />
+                <div className="h-3.5 w-32 rounded-md bg-white/45 dark:bg-white/10" />
               </div>
             </div>
 
-            <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3 bg-white dark:bg-zinc-900">
+            <div className="px-4 py-3 flex items-center justify-between gap-3 bg-white dark:bg-[#13161D]">
               <div className="flex items-center gap-2.5">
-                <div className="h-3.5 w-10 rounded bg-zinc-200 dark:bg-zinc-800" />
-                <div className="h-9 w-20 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700" />
+                <div className="h-3.5 w-10 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+                <div className="h-9 w-24 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]" />
               </div>
-              <div className="h-3.5 w-12 rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-9 w-24 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29]" />
             </div>
           </div>
 
           {/* Search & Category Bar Skeleton */}
-          <div className="-mt-2.5 py-2.5 space-y-2.5">
-            <div className="h-[42px] w-full bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-xl px-3.5 flex items-center gap-2.5">
-              <div className="w-4 h-4 rounded-full bg-zinc-200 dark:bg-zinc-800 shrink-0" />
-              <div className="h-3.5 w-36 rounded bg-zinc-200/80 dark:bg-zinc-800" />
+          <div className="py-1.5 space-y-2.5">
+            <div className="h-11 w-full bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl px-3.5 flex items-center gap-2.5">
+              <div className="w-4 h-4 rounded-full bg-[#ECEAE3] dark:bg-[#1B1F29] shrink-0" />
+              <div className="h-3.5 w-36 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
             </div>
 
             <div className="flex items-center gap-2 overflow-hidden">
-              <div className="h-9 w-16 rounded-xl bg-zinc-300 dark:bg-zinc-700 shrink-0" />
-              <div className="h-9 w-24 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shrink-0" />
-              <div className="h-9 w-20 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shrink-0" />
-              <div className="h-9 w-24 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shrink-0" />
+              <div className="h-9 w-16 rounded-xl bg-[#141720]/20 dark:bg-amber-400/20 shrink-0" />
+              <div className="h-9 w-24 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] shrink-0" />
+              <div className="h-9 w-20 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] shrink-0" />
+              <div className="h-9 w-24 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] shrink-0" />
             </div>
           </div>
 
           {/* Menu Section Skeleton */}
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <div className="flex items-baseline justify-between px-1">
-              <div className="h-4 w-28 rounded bg-zinc-300/80 dark:bg-zinc-800" />
-              <div className="h-3.5 w-5 rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div className="h-4 w-28 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+              <div className="h-3.5 w-5 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
             </div>
 
-            {/* Mobile Grouped Dish List Skeleton */}
-            <div className="sm:hidden bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-100 dark:divide-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
+            <div className="sm:hidden bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
               {[0, 1, 2].map((idx) => (
-                <div key={idx} className="p-3.5 flex flex-col gap-2.5">
-                  <div className="flex items-start gap-3">
-                    <div className="w-[82px] h-[82px] rounded-xl bg-zinc-200 dark:bg-zinc-800 shrink-0" />
-                    <div className="flex-1 min-w-0 min-h-[82px] flex flex-col justify-between py-0.5">
-                      <div className="space-y-1.5">
-                        <div className="h-4 w-3/4 rounded bg-zinc-200 dark:bg-zinc-800" />
-                        <div className="h-3 w-full rounded bg-zinc-100 dark:bg-zinc-800/70" />
-                        <div className="h-3 w-2/3 rounded bg-zinc-100 dark:bg-zinc-800/70" />
-                      </div>
-                      <div className="h-4 w-20 rounded bg-zinc-200 dark:bg-zinc-800" />
+                <div key={idx} className="p-3.5 flex flex-col gap-3">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-[84px] h-[84px] rounded-2xl bg-[#ECEAE3] dark:bg-[#1B1F29] shrink-0" />
+                    <div className="flex-1 min-w-0 space-y-2 py-0.5">
+                      <div className="h-4 w-3/4 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+                      <div className="h-3 w-full rounded bg-[#F5F4F0] dark:bg-[#1B1F29]/70" />
+                      <div className="h-3 w-2/3 rounded bg-[#F5F4F0] dark:bg-[#1B1F29]/70" />
                     </div>
                   </div>
-                  <div className="h-10 w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700/80" />
+                  <div className="flex items-center justify-between pt-0.5">
+                    <div className="h-4 w-20 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+                    <div className="h-9 w-24 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]" />
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* Tablet & Desktop Grid Skeleton */}
             <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {[0, 1, 2].map((idx) => (
                 <div
                   key={idx}
-                  className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none"
+                  className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden"
                 >
-                  <div className="aspect-[4/3] w-full bg-zinc-200 dark:bg-zinc-800" />
+                  <div className="aspect-[4/3] w-full bg-[#ECEAE3] dark:bg-[#1B1F29]" />
                   <div className="p-4 space-y-2.5">
-                    <div className="h-4 w-3/4 rounded bg-zinc-200 dark:bg-zinc-800" />
-                    <div className="h-3 w-full rounded bg-zinc-100 dark:bg-zinc-800/70" />
+                    <div className="h-4 w-3/4 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+                    <div className="h-3 w-full rounded bg-[#F5F4F0] dark:bg-[#1B1F29]/70" />
                     <div className="pt-2 flex items-center justify-between gap-2">
-                      <div className="h-4 w-20 rounded bg-zinc-200 dark:bg-zinc-800" />
-                      <div className="h-9 w-20 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700/80" />
+                      <div className="h-4 w-20 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+                      <div className="h-9 w-20 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]" />
                     </div>
                   </div>
                 </div>
@@ -750,12 +728,12 @@ export function CustomerMenuView({
         </div>
 
         {/* Bottom Navigation Bar Skeleton */}
-        <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-zinc-900/95 border-t border-zinc-200/80 dark:border-zinc-800 pb-safe">
-          <div className="max-w-4xl mx-auto min-h-[64px] pt-1.5 pb-1 grid grid-cols-2">
+        <div className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#13161D]/95 border-t border-[#E5E3DC] dark:border-white/[0.08] pb-safe">
+          <div className="max-w-4xl mx-auto min-h-[52px] grid grid-cols-2">
             {[0, 1].map((idx) => (
-              <div key={idx} className="flex flex-col items-center justify-center gap-1">
-                <div className="h-7 w-14 rounded-full bg-zinc-200/80 dark:bg-zinc-800" />
-                <div className="h-2.5 w-10 rounded bg-zinc-200 dark:bg-zinc-800" />
+              <div key={idx} className="flex flex-col items-center justify-center gap-1 py-1.5">
+                <div className="w-5 h-5 rounded-md bg-[#ECEAE3] dark:bg-[#1B1F29]" />
+                <div className="h-2.5 w-10 rounded bg-[#ECEAE3] dark:bg-[#1B1F29]" />
               </div>
             ))}
           </div>
@@ -766,41 +744,62 @@ export function CustomerMenuView({
 
   if (pausedByRules) {
     return (
-      <div className="min-h-[100dvh] bg-[#F4F5F7] dark:bg-zinc-950 flex flex-col items-center justify-center p-5">
-        <div className="max-w-sm w-full mb-3 flex items-center justify-end gap-2">
-          <ThemeSelector themeMode={themeMode} onChangeTheme={onChangeTheme} lang={lang} variant="compact" />
-        </div>
-        <div className="max-w-sm w-full bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-7 text-center shadow-[0_2px_12px_rgba(9,9,11,0.04)] dark:shadow-none">
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/70 dark:border-amber-800/70 flex items-center justify-center mx-auto mb-3.5">
-            <PauseCircle className="w-6 h-6" />
+      <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col">
+        <header className="sticky top-0 z-30 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] pt-safe">
+          <div className="max-w-4xl mx-auto h-14 px-3.5 sm:px-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+              {canGoBackToOwner && (
+                <button
+                  type="button"
+                  onClick={() => onReturnToDashboard?.('settings')}
+                  className="min-h-[36px] inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Back</span>
+                </button>
+              )}
+              <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shrink-0 shadow-xs" />
+              <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+                {t.brand}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeSelector themeMode={themeMode} onChangeTheme={onChangeTheme} variant="compact" />
+            </div>
           </div>
-          <h1 className="font-display text-lg font-bold text-zinc-950 dark:text-zinc-50 mb-1.5">
-            {t.shopClosedTitle}
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed mb-5">
-            {lang === 'my'
-              ? 'လက်ရှိတွင် စားပွဲ QR ဖြင့် အော်ဒါလက်ခံမှု ယာယီပိတ်ထားပါသည်။ မှာယူလိုပါက ဆိုင်ဝန်ထမ်းထံ တိုက်ရိုက်မှာကြားနိုင်ပါသည်။'
-              : 'QR table ordering is currently paused. Please order directly with our staff or check back shortly.'}
-          </p>
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={() => setRefreshNonce((n) => n + 1)}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 rounded-xl hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] transition-all cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span>{lang === 'my' ? 'ပြန်လည်စစ်ဆေးမည်' : 'Check Again'}</span>
-            </button>
-            {canGoBackToOwner && (
+        </header>
+
+        <div className="flex-1 flex flex-col items-center justify-center p-5">
+          <div className="max-w-sm w-full bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-7 text-center shadow-[0_8px_30px_rgba(20,23,32,0.06)] dark:shadow-none">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center mx-auto mb-4">
+              <PauseCircle className="w-6 h-6" />
+            </div>
+            <h1 className="font-display text-lg font-bold text-[#141720] dark:text-[#F5F3EE] mb-1.5">
+              {t.shopClosedTitle}
+            </h1>
+            <p className="text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed mb-5">
+              QR table ordering is currently paused. Please order directly with our staff or check back shortly.
+            </p>
+            <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => onReturnToDashboard?.('settings')}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 rounded-xl hover:bg-zinc-200/80 dark:hover:bg-zinc-700 active:scale-[0.98] transition-all cursor-pointer"
+                onClick={() => setRefreshNonce((n) => n + 1)}
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4" />
-                <span>{lang === 'my' ? 'Dashboard သို့ပြန်မည်' : 'Back to Dashboard'}</span>
+                <RefreshCw className="w-4 h-4" />
+                <span>Check Again</span>
               </button>
-            )}
+              {canGoBackToOwner && (
+                <button
+                  type="button"
+                  onClick={() => onReturnToDashboard?.('settings')}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-xl hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Dashboard</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -809,37 +808,64 @@ export function CustomerMenuView({
 
   if (errorMsg || !restaurant) {
     return (
-      <div className="min-h-[100dvh] bg-[#F4F5F7] dark:bg-zinc-950 flex flex-col items-center justify-center p-5">
-        <div className="max-w-sm w-full mb-3 flex items-center justify-end gap-2">
-          <ThemeSelector themeMode={themeMode} onChangeTheme={onChangeTheme} lang={lang} variant="compact" />
-        </div>
-        <div className="max-w-sm w-full bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-7 text-center shadow-[0_2px_12px_rgba(9,9,11,0.04)] dark:shadow-none">
-          <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-3">
-            <UtensilsCrossed className="w-5 h-5" />
+      <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col">
+        <header className="sticky top-0 z-30 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] pt-safe">
+          <div className="max-w-4xl mx-auto h-14 px-3.5 sm:px-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+              {canGoBackToOwner && (
+                <button
+                  type="button"
+                  onClick={() => onReturnToDashboard?.()}
+                  className="min-h-[36px] inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl transition-all whitespace-nowrap cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Back</span>
+                </button>
+              )}
+              <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shrink-0 shadow-xs" />
+              <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+                {t.brand}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeSelector themeMode={themeMode} onChangeTheme={onChangeTheme} variant="compact" />
+            </div>
           </div>
-          <h1 className="font-display text-xl font-bold text-zinc-950 dark:text-zinc-50 mb-1.5">{t.shopNotFound}</h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">{errorMsg || t.shopClosedDesc}</p>
-          <div className="space-y-2">
-            {errorMsg && (
-              <button
-                type="button"
-                onClick={() => setRefreshNonce((n) => n + 1)}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 rounded-xl hover:bg-zinc-200/80 dark:hover:bg-zinc-700 active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <RefreshCw className="w-4 h-4" />
-                <span>{lang === 'my' ? 'ထပ်မံကြိုးစားမည်' : 'Try Again'}</span>
-              </button>
-            )}
-            {canGoBackToOwner && (
-              <button
-                type="button"
-                onClick={() => onReturnToDashboard?.()}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 rounded-xl hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>{lang === 'my' ? 'နောက်သို့ပြန်မည်' : 'Back to Dashboard'}</span>
-              </button>
-            )}
+        </header>
+
+        <div className="flex-1 flex flex-col items-center justify-center p-5">
+          <div className="max-w-sm w-full bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-7 text-center shadow-[0_8px_30px_rgba(20,23,32,0.06)] dark:shadow-none">
+            <div className="w-14 h-14 rounded-2xl bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] flex items-center justify-center mx-auto mb-4">
+              <UtensilsCrossed className="w-6 h-6" />
+            </div>
+            <h1 className="font-display text-xl font-bold text-[#141720] dark:text-[#F5F3EE] mb-1.5">
+              {t.shopNotFound}
+            </h1>
+            <p className="text-sm text-[#646873] dark:text-[#9499A6] mb-6">
+              {errorMsg || t.shopClosedDesc}
+            </p>
+            <div className="space-y-2.5">
+              {errorMsg && (
+                <button
+                  type="button"
+                  onClick={() => setRefreshNonce((n) => n + 1)}
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Try Again</span>
+                </button>
+              )}
+              {canGoBackToOwner && (
+                <button
+                  type="button"
+                  onClick={() => onReturnToDashboard?.()}
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-xl hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Dashboard</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -851,86 +877,84 @@ export function CustomerMenuView({
 
   return (
     <div
-      className={`min-h-[100dvh] bg-[#F4F5F7] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 transition-colors ${
-        totalItemsInCart > 0 ? 'pb-44' : 'pb-28'
+      className={`min-h-[100dvh] flex flex-col bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] transition-colors ${
+        totalItemsInCart > 0
+          ? 'pb-[calc(8.1875rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:pb-[calc(8.6875rem+max(0.5rem,env(safe-area-inset-bottom)))]'
+          : 'pb-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:pb-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))]'
       }`}
     >
+      {/* Sticky Frosted Header Bar */}
+      <header className="sticky top-0 z-30 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] pt-safe">
+        <div className="max-w-4xl mx-auto h-14 px-3.5 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            {canGoBackToOwner && (
+              <button
+                type="button"
+                onClick={() => onReturnToDashboard?.()}
+                className="min-h-[36px] inline-flex items-center gap-1.5 pl-2.5 pr-3 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] border border-[#E5E3DC] dark:border-white/[0.08] active:scale-[0.97] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span>Back</span>
+              </button>
+            )}
+            <img
+              src="/icon.svg?v=3"
+              alt={t.brand}
+              className="w-8 h-8 rounded-xl shrink-0 shadow-xs"
+            />
+            <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+              {t.brand}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeSelector
+              themeMode={themeMode}
+              onChangeTheme={onChangeTheme}
+              variant="compact"
+            />
+          </div>
+        </div>
+      </header>
+
       {/* Main Content Container */}
-      <div className="relative z-10 max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 pt-safe space-y-2.5">
-        {/* Compact Unified Cover, Shop Identity & Table Bar */}
-        <section className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(9,9,11,0.05)] dark:shadow-none">
-          {/* Compact Cover with Overlaid Controls & Shop Identity */}
-          <div className="relative h-36 sm:h-44 w-full bg-zinc-950 overflow-hidden">
+      <div className="relative z-10 flex-1 flex flex-col w-full max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 space-y-3 sm:space-y-4">
+        {/* Modern Bistro Hero Card: Cover Image, Identity & Table/Staff Strip */}
+        <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl overflow-hidden shadow-[0_2px_14px_rgba(20,23,32,0.05)] dark:shadow-none">
+          {/* Editorial Cover with Shop Identity */}
+          <div className="relative h-36 sm:h-44 w-full bg-[#141720] overflow-hidden">
             <FoodImage
               src={restaurant.coverImage || GENERATED_ASSETS.hero}
               alt={restaurant.name}
               fallbackTitle={restaurant.name}
               className="w-full h-full object-cover"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/35 to-zinc-950/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/95 via-[#0B0D11]/35 to-transparent" />
 
-            {/* Top Controls */}
-            <div className="absolute inset-x-0 top-0 p-3 sm:p-4 flex items-center justify-between gap-2">
-              <div>
-                {canGoBackToOwner && (
-                  <button
-                    type="button"
-                    onClick={() => onReturnToDashboard?.()}
-                    className="min-h-[36px] inline-flex items-center gap-1.5 pl-2.5 pr-3.5 py-1.5 text-xs font-semibold text-zinc-950 dark:text-zinc-50 bg-white/92 dark:bg-zinc-900/90 hover:bg-white dark:hover:bg-zinc-900 backdrop-blur-md border border-black/5 dark:border-white/10 active:scale-[0.97] rounded-full shadow-[0_2px_8px_rgba(9,9,11,0.16)] transition-all whitespace-nowrap cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 text-zinc-950 dark:text-zinc-50 shrink-0" />
-                    <span>{lang === 'my' ? 'နောက်သို့' : 'Back'}</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <ThemeSelector
-                  themeMode={themeMode}
-                  onChangeTheme={onChangeTheme}
-                  lang={lang}
-                  variant="overlay"
-                />
-                <button
-                  type="button"
-                  onClick={onToggleLang}
-                  className="min-h-[36px] px-3.5 py-1.5 text-xs font-semibold text-zinc-950 dark:text-zinc-50 bg-white/92 dark:bg-zinc-900/90 hover:bg-white dark:hover:bg-zinc-900 backdrop-blur-md border border-black/5 dark:border-white/10 active:scale-[0.97] rounded-full shadow-[0_2px_8px_rgba(9,9,11,0.16)] transition-all whitespace-nowrap cursor-pointer"
-                >
-                  {lang === 'my' ? 'EN' : 'မြန်မာ'}
-                </button>
-              </div>
-            </div>
-
-            {/* Bottom Shop Title, Status & Cuisine Overlay */}
-            <div className="absolute inset-x-0 bottom-0 px-3.5 pb-3 pt-6 sm:px-4 sm:pb-3.5 text-white">
+            {/* Bottom Shop Title, Open State & Cuisine Overlay */}
+            <div className="absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-8 sm:px-5 sm:pb-4 text-[#F5F3EE]">
               <div className="flex items-baseline justify-between gap-2.5">
-                <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white truncate leading-[1.4]">
+                <h1 className="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate leading-[1.38]">
                   {restaurant.name}
                 </h1>
                 <span
                   className={`inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${
-                    restaurant.isActive ? 'text-emerald-300' : 'text-zinc-300'
+                    restaurant.isActive ? 'text-emerald-300' : 'text-white/70'
                   }`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      restaurant.isActive ? 'bg-emerald-400' : 'bg-zinc-400'
+                      restaurant.isActive ? 'bg-emerald-400' : 'bg-white/50'
                     }`}
                   />
                   <span>
-                    {restaurant.isActive
-                      ? lang === 'my'
-                        ? 'ဖွင့်ထားသည်'
-                        : 'Open now'
-                      : lang === 'my'
-                        ? 'ခေတ္တပိတ်ထားသည်'
-                        : 'Paused'}
+                    {restaurant.isActive ? 'Open now' : 'Paused'}
                   </span>
                 </span>
               </div>
 
               {(restaurant.cuisine || restaurant.city) && (
-                <p className="text-[11px] sm:text-xs font-medium text-white/80 truncate mt-0.5">
+                <p className="text-[11.5px] sm:text-xs font-medium text-white/80 truncate mt-2 sm:mt-2.5">
                   {restaurant.cuisine}
                   {restaurant.cuisine && restaurant.city ? ' · ' : ''}
                   {restaurant.city}
@@ -940,58 +964,54 @@ export function CustomerMenuView({
           </div>
 
           {restaurant.tagline && (
-            <div className="px-3.5 py-2.5 sm:px-4 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/40">
-              <p className="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">
+            <div className="px-4 py-2.5 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0]/65 dark:bg-[#1B1F29]/45">
+              <p className="text-xs text-[#4A4E59] dark:text-[#C8CCD6] line-clamp-2 leading-relaxed">
                 {restaurant.tagline}
               </p>
             </div>
           )}
 
-          {/* Compact Table Selector & Menu Count Strip */}
-          <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3 bg-white dark:bg-zinc-900">
+          {/* Table Selector & Staff Call Bar */}
+          <div className="px-4 py-2.5 sm:px-5 flex items-center justify-between gap-3 bg-white dark:bg-[#13161D]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+              <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
                 {t.tableLabel}
               </span>
 
               {initialTableCode && !fromOwnerApp ? (
-                <span className="inline-flex items-center min-h-[36px] px-3 py-1 rounded-lg bg-[#F4F5F7] dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums whitespace-nowrap">
+                <span className="inline-flex items-center min-h-[36px] px-3 py-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                   {selectedTable}
                 </span>
               ) : tables.length > 0 ? (
-                <div className="relative inline-flex items-center">
-                  <select
-                    aria-label={t.selectTable}
-                    value={selectedTable}
-                    onChange={(e) => setSelectedTable(e.target.value)}
-                    className="appearance-none min-h-[36px] pl-3 pr-8 py-1 rounded-lg bg-[#F4F5F7] dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700 border border-zinc-200/80 dark:border-zinc-700 font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 transition-colors cursor-pointer"
-                  >
-                    {selectedTable && !tables.some((tbl) => tbl.code === selectedTable) && (
-                      <option value={selectedTable} className="bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50">
-                        {selectedTable}
-                      </option>
-                    )}
-                    {tables.map((tbl) => (
-                      <option key={tbl.id} value={tbl.code} className="bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50">
-                        {tbl.code}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400 pointer-events-none absolute right-2.5" />
-                </div>
+                <CustomSelect
+                  ariaLabel={t.selectTable}
+                  value={selectedTable}
+                  onChange={setSelectedTable}
+                  options={[
+                    ...(selectedTable && !tables.some((tbl) => tbl.code === selectedTable)
+                      ? [{ value: selectedTable, label: selectedTable }]
+                      : []),
+                    ...tables.map((tbl) => ({
+                      value: tbl.code,
+                      label: tbl.code,
+                      sublabel:
+                        tbl.label && tbl.label.trim().toLowerCase() !== tbl.code.trim().toLowerCase()
+                          ? tbl.label
+                          : tbl.zone || undefined,
+                    })),
+                  ]}
+                />
               ) : (
-                <span className="inline-flex items-center min-h-[36px] px-3 py-1 rounded-lg bg-[#F4F5F7] dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums whitespace-nowrap">
+                <span className="inline-flex items-center min-h-[36px] px-3 py-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                   {selectedTable || 'COUNTER'}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
               {menuItems.length > 0 && (
-                <span className="hidden sm:inline text-xs text-zinc-400 dark:text-zinc-500 font-mono tabular-nums whitespace-nowrap">
-                  {lang === 'my'
-                    ? `${menuItems.length} မျိုး`
-                    : `${menuItems.length} ${menuItems.length === 1 ? 'dish' : 'dishes'}`}
+                <span className="hidden sm:inline text-xs text-[#7C808B] dark:text-[#7A808E] font-mono tabular-nums whitespace-nowrap">
+                  {`${menuItems.length} ${menuItems.length === 1 ? 'dish' : 'dishes'}`}
                 </span>
               )}
 
@@ -1003,12 +1023,12 @@ export function CustomerMenuView({
                     setCooldownNow(Date.now());
                     setServiceSheetOpen(true);
                   }}
-                  className={`min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap cursor-pointer ${
                     activeTableServiceCall?.status === 'acknowledged'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                       : activeTableServiceCall?.status === 'pending'
-                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                        : 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-950 dark:border-zinc-100 hover:bg-zinc-800 dark:hover:bg-white'
+                        ? 'bg-amber-500/12 text-amber-800 dark:text-amber-300 border-amber-500/30'
+                        : 'bg-[#141720] dark:bg-amber-500 text-[#F5F3EE] dark:text-[#0B0D11] border-[#141720] dark:border-amber-500 hover:opacity-90'
                   }`}
                 >
                   <Bell className="w-3.5 h-3.5 shrink-0" />
@@ -1024,8 +1044,8 @@ export function CustomerMenuView({
           <div
             className={`rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${
               activeTableServiceCall.status === 'acknowledged'
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-100'
-                : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-800/70 text-amber-950 dark:text-amber-100'
+                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-900 dark:text-emerald-100'
+                : 'bg-amber-500/10 border-amber-500/25 text-amber-950 dark:text-amber-100'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1033,7 +1053,7 @@ export function CustomerMenuView({
                 className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                   activeTableServiceCall.status === 'acknowledged'
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-amber-500 text-white'
+                    : 'bg-amber-500 text-[#0B0D11]'
                 }`}
               >
                 {activeTableServiceCall.status === 'acknowledged' ? (
@@ -1049,7 +1069,7 @@ export function CustomerMenuView({
                     : t.servicePendingStatus}
                 </p>
                 <p className="text-[11px] opacity-80 truncate">
-                  {getServiceTypeLabel(activeTableServiceCall.serviceType, lang)}
+                  {getServiceTypeLabel(activeTableServiceCall.serviceType)}
                   {activeTableServiceCall.note ? ` · ${activeTableServiceCall.note}` : ''}
                 </p>
               </div>
@@ -1060,12 +1080,12 @@ export function CustomerMenuView({
           </div>
         )}
 
-        {/* Compact Live Order Progress Strip or Paid Customer History Banner on Menu Tab */}
+        {/* Compact Live Order Progress Strip or Paid History Banner on Menu Tab */}
         {customerTab === 'menu' && latestActiveOrder && latestActiveAccent ? (
           <button
             type="button"
             onClick={() => setCustomerTab('orders')}
-            className="w-full text-left bg-white dark:bg-zinc-900 border border-zinc-950/15 dark:border-zinc-700 rounded-2xl p-3.5 space-y-2.5 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(9,9,11,0.05)] dark:shadow-none cursor-pointer"
+            className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-2xl p-3.5 space-y-2.5 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1082,26 +1102,20 @@ export function CustomerMenuView({
                 </div>
                 <div className="min-w-0">
                   <p className={`text-xs font-bold truncate leading-[1.45] ${latestActiveAccent.text}`}>
-                    {getStatusLabel(latestActiveOrder.status, lang)}
-                    {latestActiveOrder.status === 'served'
-                      ? lang === 'my'
-                        ? ' · ငွေရှင်းရန်ကျန်'
-                        : ' · Unpaid'
-                      : ''}
+                    {getStatusLabel(latestActiveOrder.status)}
+                    {latestActiveOrder.status === 'served' ? ' · Unpaid' : ''}
                   </p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono truncate tabular-nums">
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] font-mono truncate tabular-nums">
                     {activeGuestOrders.length > 1
-                      ? lang === 'my'
-                        ? `လက်ရှိအော်ဒါ ${activeGuestOrders.length} ခု · ${formatCurrency(unpaidBillTotal, restaurant.currency)}`
-                        : `${activeGuestOrders.length} active orders · ${formatCurrency(unpaidBillTotal, restaurant.currency)}`
+                      ? `${activeGuestOrders.length} active orders · ${formatCurrency(unpaidBillTotal, restaurant.currency)}`
                       : `${latestActiveOrder.orderNumber} · ${formatCurrency(latestActiveOrder.totalAmount, latestActiveOrder.currency)}`}
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
+              <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
             </div>
 
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-5 gap-1.5">
               {STATUS_STEPS.map((step, idx) => {
                 const activeIdx = STATUS_STEPS.indexOf(latestActiveOrder.status);
                 const done = idx <= activeIdx;
@@ -1109,7 +1123,7 @@ export function CustomerMenuView({
                   <div
                     key={step}
                     className={`h-1.5 rounded-full transition-colors ${
-                      done ? latestActiveAccent.bar : 'bg-zinc-200 dark:bg-zinc-800'
+                      done ? latestActiveAccent.bar : 'bg-[#ECEAE3] dark:bg-[#1B1F29]'
                     }`}
                   />
                 );
@@ -1120,55 +1134,45 @@ export function CustomerMenuView({
           <button
             type="button"
             onClick={() => setCustomerTab('orders')}
-            className="w-full text-left bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.99] transition-all shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none cursor-pointer"
+            className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/70 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center shrink-0">
                 <Banknote className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-zinc-950 dark:text-zinc-50 truncate leading-[1.45]">
-                  {lang === 'my'
-                    ? `ငွေရှင်းပြီး Customer မှတ်တမ်း ${historyGuestOrders.length} ခု`
-                    : `${historyGuestOrders.length} Paid Customer History record(s)`}
+                <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.45]">
+                  {`${historyGuestOrders.length} Paid Customer History record(s)`}
                 </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
                   {isOwnerSession
-                    ? lang === 'my'
-                      ? 'Customer အသစ်ရောက်ပါက ဝင်ရောက်ရှင်းလင်းနိုင်ပါသည်'
-                      : 'Tap to review or clear for a new customer'
-                    : lang === 'my'
-                      ? 'အော်ဒါနှင့် ငွေရှင်းပြီးမှတ်တမ်း ကြည့်ရှုရန်'
-                      : 'Tap to view your payment history'}
+                    ? 'Tap to review or clear for a new customer'
+                    : 'Tap to view your payment history'}
                 </p>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-500 shrink-0" />
+            <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
           </button>
         ) : null}
 
         {!restaurant.isActive ? (
-          <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-6 sm:p-8 text-center space-y-4 shadow-[0_1px_3px_rgba(9,9,11,0.04)] dark:shadow-none">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/80 dark:border-amber-800/70 flex items-center justify-center mx-auto">
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-[0_2px_12px_rgba(20,23,32,0.04)] dark:shadow-none">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center mx-auto">
               <PauseCircle className="w-6 h-6" />
             </div>
 
             <div className="space-y-1.5 max-w-sm mx-auto">
-              <h2 className="font-display text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-50">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#141720] dark:text-[#F5F3EE]">
                 {t.shopClosedTitle}
               </h2>
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                {lang === 'my'
-                  ? 'လက်ရှိတွင် စားပွဲ QR ဖြင့် အော်ဒါလက်ခံမှု ယာယီပိတ်ထားပါသည်။ မှာယူလိုပါက ဆိုင်ဝန်ထမ်းထံ တိုက်ရိုက်မှာကြားနိုင်ပါသည်။'
-                  : 'QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.'}
+              <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.
               </p>
             </div>
 
             {isOwnerSession && (
-              <div className="max-w-sm mx-auto px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/70 border border-zinc-200/80 dark:border-zinc-700/80 text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                {lang === 'my'
-                  ? 'ဆိုင်ရှင် View — QR အော်ဒါလက်ခံမှု ပြန်ဖွင့်လိုပါက Settings မှ ဖွင့်နိုင်ပါသည်။'
-                  : 'Owner Preview — Guests see this paused notice until you re-enable QR ordering in Settings.'}
+              <div className="max-w-sm mx-auto px-3.5 py-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs text-[#4A4E59] dark:text-[#C8CCD6] leading-relaxed">
+                Owner Preview — Guests see this paused notice until you re-enable QR ordering in Settings.
               </div>
             )}
 
@@ -1177,69 +1181,63 @@ export function CustomerMenuView({
                 <button
                   type="button"
                   onClick={() => onReturnToDashboard?.('settings')}
-                  className="w-full sm:w-auto flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                  className="w-full sm:w-auto flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-4 h-4 shrink-0" />
-                  <span>
-                    {lang === 'my' ? 'Settings တွင် ပြန်ဖွင့်မည်' : 'Open in Settings'}
-                  </span>
+                  <span>Open in Settings</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setRefreshNonce((n) => n + 1)}
-                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
                 >
                   <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'my' ? 'ပြန်လည်စစ်ဆေးမည်' : 'Check Again'}</span>
+                  <span>Check Again</span>
                 </button>
               )}
             </div>
           </div>
         ) : customerTab === 'orders' ? (
-          /* Read-Only Customer Order Status & Payment History View */
-          <div className="space-y-4">
+          /* Customer Order Status & Payment History View */
+          <div className="flex-1 flex flex-col space-y-3 sm:space-y-4">
             {trackedOrders.length === 0 ? (
-              <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center space-y-3 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
-                <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto">
+              <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center space-y-3 shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none">
+                <div className="w-12 h-12 rounded-2xl bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] flex items-center justify-center mx-auto">
                   <ReceiptText className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                    {lang === 'my' ? 'မှာထားသော အော်ဒါ မရှိသေးပါ' : 'No orders placed yet'}
+                  <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    No orders placed yet
                   </h2>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                    {lang === 'my'
-                      ? 'ဟင်းပွဲများမှာယူပြီးသည်နှင့် ချက်ပြုတ်မှုအဆင့်ဆင့်မှ ငွေရှင်းပြီးသည်အထိ ဤနေရာတွင် ကြည့်ရှုနိုင်ပါမည်။'
-                      : 'Once you place an order, track every kitchen step through payment here.'}
+                  <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-1 leading-relaxed max-w-xs mx-auto">
+                    Once you place an order, track every kitchen step through payment here.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCustomerTab('menu')}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
                 >
                   <UtensilsCrossed className="w-3.5 h-3.5" />
-                  <span>{lang === 'my' ? 'မီနူးကြည့်ပြီး မှာယူမည်' : 'Browse Menu'}</span>
+                  <span>Browse Menu</span>
                 </button>
               </div>
             ) : (
               <>
-                {/* Running Unpaid Bill Dark-Ink Summary Card */}
+                {/* Running Unpaid Bill Obsidian & Gold Summary Card */}
                 {activeGuestOrders.length > 0 && (
-                  <div className="bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 rounded-2xl p-4 space-y-1.5 shadow-[0_6px_20px_rgba(9,9,11,0.16)] dark:shadow-none">
+                  <div className="bg-[#141720] dark:bg-[#1B1F29] border border-transparent dark:border-amber-400/25 text-[#F5F3EE] rounded-2xl p-4 sm:p-5 space-y-1.5 shadow-[0_8px_24px_rgba(20,23,32,0.16)] dark:shadow-none">
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-xs font-semibold text-white/75 dark:text-zinc-950/75">
-                        {lang === 'my' ? 'လက်ရှိကျသင့်ငွေ စုစုပေါင်း' : 'Current Unpaid Bill'}
+                      <span className="text-xs font-semibold text-[#C8CCD6]">
+                        Current Unpaid Bill
                       </span>
-                      <span className="font-mono text-xl font-bold tabular-nums text-white dark:text-zinc-950">
+                      <span className="font-mono text-2xl font-extrabold tabular-nums text-amber-400">
                         {formatCurrency(unpaidBillTotal, restaurant.currency)}
                       </span>
                     </div>
-                    <p className="text-[11.5px] text-white/65 dark:text-zinc-950/65 leading-relaxed">
-                      {lang === 'my'
-                        ? `လက်ရှိအော်ဒါ ${activeGuestOrders.length} ခု · ငွေရှင်းပြီးသည်နှင့် အောက်ဖက်မှတ်တမ်းထဲသို့ အလိုအလျောက်ရောက်ရှိပါမည်။`
-                        : `${activeGuestOrders.length} active order(s) · Moves to payment history once settled.`}
+                    <p className="text-[11.5px] text-[#9499A6] leading-relaxed">
+                      {`${activeGuestOrders.length} active order(s) · Moves to payment history once settled.`}
                     </p>
                   </div>
                 )}
@@ -1248,10 +1246,10 @@ export function CustomerMenuView({
                 {activeGuestOrders.length > 0 && (
                   <section className="space-y-2.5">
                     <div className="flex items-baseline justify-between px-1">
-                      <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                        {lang === 'my' ? 'လက်ရှိအော်ဒါအခြေအနေ' : 'Live Order Status'}
+                      <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                        Live Order Status
                       </h2>
-                      <span className="font-mono text-xs font-bold text-zinc-500 dark:text-zinc-400 tabular-nums">
+                      <span className="font-mono text-xs font-bold text-[#646873] dark:text-[#9499A6] tabular-nums">
                         {activeGuestOrders.length}
                       </span>
                     </div>
@@ -1264,22 +1262,22 @@ export function CustomerMenuView({
                         return (
                           <article
                             key={order.id}
-                            className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 space-y-3.5 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none"
+                            className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5 shadow-[0_1px_3px_rgba(20,23,32,0.04)] dark:shadow-none"
                           >
                             {/* Order Header */}
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                                <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                                   <span>{order.orderNumber}</span>
-                                  <span className="text-zinc-300 dark:text-zinc-600" aria-hidden="true">
+                                  <span className="text-[#D8D4CA] dark:text-white/25" aria-hidden="true">
                                     ·
                                   </span>
-                                  <span className="text-zinc-600 dark:text-zinc-300">
+                                  <span className="text-[#4A4E59] dark:text-[#C8CCD6]">
                                     {t.tableLabel} {order.tableCode}
                                   </span>
                                 </div>
                                 {timeStr && (
-                                  <p className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums mt-0.5">
+                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5">
                                     {timeStr}
                                   </p>
                                 )}
@@ -1295,67 +1293,65 @@ export function CustomerMenuView({
                                 ) : (
                                   <Clock className="w-3.5 h-3.5 shrink-0" />
                                 )}
-                                <span>{getStatusLabel(order.status, lang)}</span>
+                                <span>{getStatusLabel(order.status)}</span>
                               </span>
                             </div>
 
                             {/* 5-Step Progress Bar */}
                             <div className="space-y-1.5">
-                              <div className="grid grid-cols-5 gap-1">
+                              <div className="grid grid-cols-5 gap-1.5">
                                 {STATUS_STEPS.map((step, idx) => {
                                   const completed = idx <= activeIdx;
                                   return (
                                     <div key={step} className="space-y-1">
                                       <div
                                         className={`h-1.5 rounded-full transition-colors ${
-                                          completed ? accent.bar : 'bg-zinc-200 dark:bg-zinc-800'
+                                          completed ? accent.bar : 'bg-[#ECEAE3] dark:bg-[#1B1F29]'
                                         }`}
                                       />
                                       <p
                                         className={`text-[10px] leading-[1.55] truncate text-center ${
                                           completed
-                                            ? 'text-zinc-950 dark:text-zinc-100 font-semibold'
-                                            : 'text-zinc-400 dark:text-zinc-500'
+                                            ? 'text-[#141720] dark:text-[#F5F3EE] font-semibold'
+                                            : 'text-[#7C808B] dark:text-[#7A808E]'
                                         }`}
                                       >
-                                        {getCompactStepLabel(step, lang)}
+                                        {getCompactStepLabel(step)}
                                       </p>
                                     </div>
                                   );
                                 })}
                               </div>
                               {order.status === 'served' && (
-                                <p className="text-[11px] text-indigo-800 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-800/60 rounded-xl px-3 py-2">
-                                  {lang === 'my'
-                                    ? 'ဟင်းပွဲများ ပို့ဆောင်ပြီးပါပြီ။ ငွေရှင်းရန် ဝန်ထမ်း သို့မဟုတ် ကောင်တာသို့ ဆက်သွယ်နိုင်ပါသည်။'
-                                    : 'Dishes served. Please settle your bill at the counter or with staff.'}
+                                <p className="text-[11px] text-indigo-800 dark:text-indigo-200 bg-indigo-500/10 border border-indigo-500/25 rounded-xl px-3 py-2">
+                                  Dishes served. Please settle your bill at the counter or with staff.
                                 </p>
                               )}
                             </div>
 
                             {/* Itemized Dishes (Read-Only) */}
-                            <ul className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2 text-xs">
+                            <ul className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2 text-xs">
                               {order.items.map((item, idx) => (
                                 <li
                                   key={`${item.itemId}-${idx}`}
                                   className="flex items-start justify-between gap-2.5"
                                 >
                                   <div className="flex items-start gap-2 min-w-0">
-                                    <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-100 tabular-nums shrink-0">
+                                    <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] tabular-nums shrink-0">
                                       {item.quantity}×
                                     </span>
                                     <div className="min-w-0 pt-0.5">
-                                      <span className="text-zinc-950 dark:text-zinc-100 font-semibold">
+                                      <span className="text-[#141720] dark:text-[#F5F3EE] font-semibold">
                                         {item.name}
                                       </span>
                                       {item.note && (
-                                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                        <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
                                           {item.note}
                                         </p>
                                       )}
                                     </div>
                                   </div>
-                                  <span className="font-mono text-zinc-600 dark:text-zinc-300 tabular-nums shrink-0 pt-0.5">
+                                  <span className="font-mono text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums shrink-0 pt-0.5">
                                     {formatCurrency(item.price * item.quantity, order.currency)}
                                   </span>
                                 </li>
@@ -1363,29 +1359,29 @@ export function CustomerMenuView({
                             </ul>
 
                             {order.note && (
-                              <p className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 rounded-xl px-3 py-2">
+                              <p className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
                                 <span className="font-semibold">{t.orderNoteLabel}:</span>{' '}
                                 {order.note}
                               </p>
                             )}
 
-                            <div className="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-xs font-semibold">
-                              <span className="text-zinc-500 dark:text-zinc-400">{t.totalLabel}</span>
-                              <span className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                            <div className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs font-semibold">
+                              <span className="text-[#646873] dark:text-[#9499A6]">{t.totalLabel}</span>
+                              <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                                 {formatCurrency(order.totalAmount, order.currency)}
                               </span>
                             </div>
 
                             {/* Owner-Only Per-Order Customer History Removal (Preserves Owner History) */}
                             {isOwnerSession && (
-                              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-end">
+                              <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-end">
                                 {confirmDeleteHistoryId === order.id ? (
                                   <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
                                       disabled={deletingHistoryId === order.id}
                                       onClick={() => setConfirmDeleteHistoryId(null)}
-                                      className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 rounded-lg cursor-pointer"
+                                      className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
                                     >
                                       {t.cancel}
                                     </button>
@@ -1393,23 +1389,19 @@ export function CustomerMenuView({
                                       type="button"
                                       disabled={deletingHistoryId === order.id}
                                       onClick={() => handleDeleteSingleCustomerHistory(order.id)}
-                                      className="min-h-[34px] px-3 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                                      className="min-h-[34px] px-3 py-1 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-lg cursor-pointer"
                                     >
-                                      {lang === 'my' ? 'Customer မှတ်တမ်းမှ ဖျက်မည်' : 'Remove'}
+                                      {deletingHistoryId === order.id ? 'Removing...' : 'Remove'}
                                     </button>
                                   </div>
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteHistoryId(order.id)}
-                                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-zinc-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                                   >
                                     <Trash2 className="w-3 h-3 shrink-0" />
-                                    <span>
-                                      {lang === 'my'
-                                        ? 'Customer မှတ်တမ်းမှ ဖျက်မည်'
-                                        : 'Remove from guest view'}
-                                    </span>
+                                    <span>Remove from guest view</span>
                                   </button>
                                 )}
                               </div>
@@ -1425,10 +1417,10 @@ export function CustomerMenuView({
                 {historyGuestOrders.length > 0 && (
                   <section className="space-y-2.5">
                     <div className="flex items-baseline justify-between px-1">
-                      <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50">
-                        {lang === 'my' ? 'ငွေရှင်းပြီး မှတ်တမ်းများ' : 'Payment History'}
+                      <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                        Payment History
                       </h2>
-                      <span className="font-mono text-xs text-zinc-400 dark:text-zinc-500 tabular-nums">
+                      <span className="font-mono text-xs text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                         {historyGuestOrders.length}
                       </span>
                     </div>
@@ -1440,21 +1432,21 @@ export function CustomerMenuView({
                         return (
                           <article
                             key={order.id}
-                            className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 space-y-2.5 shadow-[0_1px_2px_rgba(9,9,11,0.03)] dark:shadow-none"
+                            className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-4 space-y-2.5 shadow-[0_1px_2px_rgba(20,23,32,0.03)] dark:shadow-none"
                           >
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                                <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                                   <span>{order.orderNumber}</span>
-                                  <span className="text-zinc-300 dark:text-zinc-600" aria-hidden="true">
+                                  <span className="text-[#D8D4CA] dark:text-white/25" aria-hidden="true">
                                     ·
                                   </span>
-                                  <span className="text-zinc-500 dark:text-zinc-400">
+                                  <span className="text-[#646873] dark:text-[#9499A6]">
                                     {t.tableLabel} {order.tableCode}
                                   </span>
                                 </div>
                                 {timeStr && (
-                                  <p className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 tabular-nums mt-0.5">
+                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5">
                                     {timeStr}
                                   </p>
                                 )}
@@ -1462,7 +1454,7 @@ export function CustomerMenuView({
 
                               <span
                                 className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${
-                                  isCancelled ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
+                                  isCancelled ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
                                 }`}
                               >
                                 {isCancelled ? (
@@ -1470,52 +1462,48 @@ export function CustomerMenuView({
                                 ) : (
                                   <Banknote className="w-3.5 h-3.5 shrink-0" />
                                 )}
-                                <span>{getStatusLabel(order.status, lang)}</span>
+                                <span>{getStatusLabel(order.status)}</span>
                               </span>
                             </div>
 
-                            <ul className="pt-2 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5 text-xs">
+                            <ul className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1.5 text-xs">
                               {order.items.map((item, idx) => (
                                 <li
                                   key={`${item.itemId}-${idx}`}
                                   className="flex items-start justify-between gap-2.5"
                                 >
-                                  <div className="min-w-0 text-zinc-700 dark:text-zinc-300">
-                                    <span className="font-mono text-zinc-400 dark:text-zinc-500 mr-1.5 tabular-nums">
+                                  <div className="min-w-0 text-[#4A4E59] dark:text-[#C8CCD6]">
+                                    <span className="font-mono text-[#7C808B] dark:text-[#7A808E] mr-1.5 tabular-nums">
                                       {item.quantity}×
                                     </span>
                                     <span>{item.name}</span>
                                   </div>
-                                  <span className="font-mono text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
+                                  <span className="font-mono text-[#646873] dark:text-[#9499A6] tabular-nums shrink-0">
                                     {formatCurrency(item.price * item.quantity, order.currency)}
                                   </span>
                                 </li>
                               ))}
                             </ul>
 
-                            <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-xs">
-                              <span className="text-zinc-400 dark:text-zinc-500">
-                                {isCancelled
-                                  ? t.totalLabel
-                                  : lang === 'my'
-                                    ? 'ငွေရှင်းပြီး စုစုပေါင်း'
-                                    : 'Total Paid'}
+                            <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between text-xs">
+                              <span className="text-[#7C808B] dark:text-[#7A808E]">
+                                {isCancelled ? t.totalLabel : 'Total Paid'}
                               </span>
-                              <span className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                              <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                                 {formatCurrency(order.totalAmount, order.currency)}
                               </span>
                             </div>
 
                             {/* Owner-Only Per-Order Customer History Removal */}
                             {isOwnerSession && (
-                              <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-end">
+                              <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-end">
                                 {confirmDeleteHistoryId === order.id ? (
                                   <div className="flex items-center gap-1.5">
                                     <button
                                       type="button"
                                       disabled={deletingHistoryId === order.id}
                                       onClick={() => setConfirmDeleteHistoryId(null)}
-                                      className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 rounded-lg cursor-pointer"
+                                      className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
                                     >
                                       {t.cancel}
                                     </button>
@@ -1523,21 +1511,19 @@ export function CustomerMenuView({
                                       type="button"
                                       disabled={deletingHistoryId === order.id}
                                       onClick={() => handleDeleteSingleCustomerHistory(order.id)}
-                                      className="min-h-[34px] px-3 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                                      className="min-h-[34px] px-3 py-1 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-lg cursor-pointer"
                                     >
-                                      {lang === 'my' ? 'ဖျက်မည်' : 'Delete'}
+                                      Delete
                                     </button>
                                   </div>
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteHistoryId(order.id)}
-                                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                                    <span>
-                                      {lang === 'my' ? 'Customer မှတ်တမ်းမှ ဖျက်မည်' : 'Remove'}
-                                    </span>
+                                    <span>Remove</span>
                                   </button>
                                 )}
                               </div>
@@ -1554,26 +1540,24 @@ export function CustomerMenuView({
                   <button
                     type="button"
                     onClick={() => setCustomerTab('menu')}
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-zinc-950 dark:text-zinc-50 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-950 dark:hover:border-zinc-500 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.1] hover:border-amber-500/60 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" />
-                    <span>{lang === 'my' ? 'ဟင်းပွဲများ ထပ်မံမှာယူမည်' : 'Order More Dishes'}</span>
+                    <Plus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <span>Order More Dishes</span>
                   </button>
 
                   {isOwnerSession ? (
                     confirmClearTableHistory ? (
-                      <div className="w-full px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-red-700 dark:text-red-300">
-                          {lang === 'my'
-                            ? `မှတ်တမ်း (${trackedOrders.length}) ခုလုံး ရှင်းမလား?`
-                            : `Clear all ${trackedOrders.length} items?`}
+                      <div className="w-full px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                          {`Clear all ${trackedOrders.length} items?`}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             disabled={clearingTableHistory}
                             onClick={() => setConfirmClearTableHistory(false)}
-                            className="min-h-[34px] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg cursor-pointer"
+                            className="min-h-[34px] px-3 py-1 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-white dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg cursor-pointer"
                           >
                             {t.cancel}
                           </button>
@@ -1581,15 +1565,9 @@ export function CustomerMenuView({
                             type="button"
                             disabled={clearingTableHistory}
                             onClick={handleClearTableCustomerHistory}
-                            className="min-h-[34px] px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                            className="min-h-[34px] px-3 py-1 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-lg cursor-pointer"
                           >
-                            {clearingTableHistory
-                              ? lang === 'my'
-                                ? 'ရှင်းနေသည်...'
-                                : 'Clearing...'
-                              : lang === 'my'
-                                ? 'ရှင်းမည်'
-                                : 'Clear All'}
+                            {clearingTableHistory ? 'Clearing...' : 'Clear All'}
                           </button>
                         </div>
                       </div>
@@ -1597,17 +1575,15 @@ export function CustomerMenuView({
                       <button
                         type="button"
                         onClick={() => setConfirmClearTableHistory(true)}
-                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-red-600 dark:text-red-400 bg-white dark:bg-zinc-900 hover:bg-red-50 dark:hover:bg-red-950/40 border border-zinc-200/80 dark:border-zinc-800 hover:border-red-200 dark:hover:border-red-900/60 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                        className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-white dark:bg-[#13161D] hover:bg-rose-500/10 border border-[#E5E3DC] dark:border-white/[0.08] hover:border-rose-500/30 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{lang === 'my' ? 'အားလုံးရှင်းမည်' : 'Clear All'}</span>
+                        <span>Clear All</span>
                       </button>
                     )
                   ) : (
-                    <p className="text-[11px] text-zinc-400 dark:text-zinc-500 text-center px-2 pt-0.5 leading-relaxed">
-                      {lang === 'my'
-                        ? 'အော်ဒါမှတ်တမ်းများကို ကြည့်ရှုရန်သာဖြစ်ပြီး ဆိုင်ရှင်မှသာ ဖျက်သိမ်းနိုင်ပါသည်။'
-                        : 'Order history is read-only. Only the restaurant owner can clear records.'}
+                    <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] text-center px-2 pt-0.5 leading-relaxed">
+                      Order history is read-only. Only the restaurant owner can clear records.
                     </p>
                   )}
                 </div>
@@ -1617,27 +1593,37 @@ export function CustomerMenuView({
         ) : (
           <>
             {/* Sticky Frosted Search & Swipeable Category Bar */}
-            <section className="sticky top-0 z-20 -mt-2.5 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 py-2.5 bg-[#F4F5F7]/92 dark:bg-zinc-950/92 backdrop-blur-md space-y-2.5">
+            <section className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-md space-y-2 border-b border-transparent">
               <div className="relative">
-                <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t.searchMenuPlaceholder}
-                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200/90 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 transition-colors"
+                  className="w-full min-h-[46px] pl-10 pr-10 py-1.5 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl focus:outline-none focus:border-amber-500 transition-colors"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label={t.close}
+                    onClick={() => setSearchQuery('')}
+                    className="w-7 h-7 rounded-full bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               {categories.length > 0 && (
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('ALL')}
-                    className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
+                    className={`min-h-[36px] px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
                       selectedCategory === 'ALL'
-                        ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs'
-                        : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                        : 'bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-[#4A4E59] dark:text-[#C8CCD6] hover:border-amber-500/40'
                     }`}
                   >
                     {t.allCategories}
@@ -1647,10 +1633,10 @@ export function CustomerMenuView({
                       key={cat}
                       type="button"
                       onClick={() => setSelectedCategory(cat)}
-                      className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
+                      className={`min-h-[36px] px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] ${
                         selectedCategory === cat
-                          ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs'
-                          : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                          ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                          : 'bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-[#4A4E59] dark:text-[#C8CCD6] hover:border-amber-500/40'
                       }`}
                     >
                       {cat}
@@ -1662,39 +1648,39 @@ export function CustomerMenuView({
 
             {/* Menu Sections Grouped by Category */}
             {groupedSections.length === 0 ? (
-              <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                {lang === 'my' ? 'ဟင်းပွဲစာရင်း မရှိသေးပါ။' : 'No menu items match your filter.'}
+              <div className="flex-1 flex items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
+                No menu items match your filter.
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-4 sm:space-y-5">
                 {groupedSections.map((section) => (
-                  <section key={section.category} className="space-y-2">
+                  <section key={section.category} className="space-y-2.5">
                     <div className="flex items-baseline justify-between px-1">
-                      <h2 className="text-sm font-bold text-zinc-950 dark:text-zinc-50 leading-[1.45]">
+                      <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45]">
                         {section.category}
                       </h2>
-                      <span className="font-mono text-xs font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
+                      <span className="font-mono text-xs font-semibold text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                         {section.items.length}
                       </span>
                     </div>
 
-                    {/* Mobile Left-Image Grouped List View (< 640px) */}
-                    <div className="sm:hidden bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-100 dark:divide-zinc-800 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none">
+                    {/* Mobile Editorial Dish Rows (< 640px) */}
+                    <div className="sm:hidden bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06] shadow-[0_1px_3px_rgba(20,23,32,0.04)] dark:shadow-none">
                       {section.items.map((item) => {
                         const qtyInCart = getItemCountInCart(item.id);
                         return (
                           <article
                             key={item.id}
-                            className={`p-3.5 flex flex-col gap-2.5 ${
+                            className={`p-3.5 flex flex-col gap-3 ${
                               item.isAvailable ? '' : 'opacity-55'
                             }`}
                           >
-                            {/* Top Row: Left Photo + Right Name, Description & Price */}
-                            <div className="flex items-start gap-3">
+                            {/* Top Row: Thumbnail + Editorial Copy */}
+                            <div className="flex items-start gap-3.5">
                               <button
                                 type="button"
                                 onClick={() => openDishSheet(item)}
-                                className="w-[82px] h-[82px] rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/60 dark:border-zinc-700/60 shrink-0 block cursor-pointer"
+                                className="w-[86px] h-[86px] rounded-2xl overflow-hidden bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC]/70 dark:border-white/[0.06] shrink-0 block cursor-pointer"
                               >
                                 <FoodImage
                                   src={item.imageUrl}
@@ -1707,57 +1693,71 @@ export function CustomerMenuView({
                               <button
                                 type="button"
                                 onClick={() => openDishSheet(item)}
-                                className="flex-1 min-w-0 min-h-[82px] text-left flex flex-col justify-between cursor-pointer"
+                                className="flex-1 min-w-0 min-h-[86px] text-left flex flex-col justify-between cursor-pointer"
                               >
                                 <div>
-                                  <h3 className="text-[14.5px] font-bold text-zinc-950 dark:text-zinc-50 leading-[1.45] line-clamp-2 break-words">
+                                  {(item.isPopular || !item.isAvailable) && (
+                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold mb-0.5">
+                                      {item.isPopular && (
+                                        <span className="text-amber-700 dark:text-amber-400 leading-[1.4]">
+                                          {t.popularTag}
+                                        </span>
+                                      )}
+                                      {item.isPopular && !item.isAvailable && (
+                                        <span aria-hidden="true" className="text-[#D8D4CA] dark:text-white/25">
+                                          ·
+                                        </span>
+                                      )}
+                                      {!item.isAvailable && (
+                                        <span className="text-rose-600 dark:text-rose-400 leading-[1.4]">
+                                          {t.soldOutTag}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  <h3 className="text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45] line-clamp-2 break-words">
                                     {item.name}
                                   </h3>
+                                  {item.nameEn && (
+                                    <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] leading-[1.45] truncate mt-0.5">
+                                      {item.nameEn}
+                                    </p>
+                                  )}
                                   {item.description && (
-                                    <p className="text-[12px] text-zinc-500 dark:text-zinc-400 leading-[1.48] line-clamp-2 break-words mt-0.5">
+                                    <p className="text-[12px] text-[#646873] dark:text-[#9499A6] leading-[1.48] line-clamp-2 break-words mt-1">
                                       {item.description}
                                     </p>
                                   )}
                                 </div>
-
-                                <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
-                                  <span className="font-mono text-[14px] font-bold tabular-nums text-zinc-950 dark:text-zinc-50 whitespace-nowrap leading-none">
-                                    {formatCurrency(item.price, restaurant.currency)}
-                                  </span>
-                                  {!item.isAvailable ? (
-                                    <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 truncate leading-none">
-                                      · {t.soldOutTag}
-                                    </span>
-                                  ) : item.isPopular ? (
-                                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate leading-none">
-                                      · {t.popularTag}
-                                    </span>
-                                  ) : null}
-                                </div>
                               </button>
                             </div>
 
-                            {/* Dedicated Bottom Row: Add Button / Quantity Stepper */}
-                            {item.isAvailable && (
-                              <div className="pt-0.5">
-                                {qtyInCart > 0 ? (
-                                  <div className="w-full h-10 p-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl flex items-center justify-between">
+                            {/* Sleek Bottom Action Row: Monospace Price + Tactile Stepper / Add Button */}
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="font-mono text-[15px] font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap leading-none">
+                                {formatCurrency(item.price, restaurant.currency)}
+                              </span>
+
+                              {item.isAvailable ? (
+                                qtyInCart > 0 ? (
+                                  <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-0.5 shrink-0">
                                     <button
                                       type="button"
                                       aria-label="Decrease"
                                       onClick={() => decrementItemFromMenu(item.id)}
-                                      className="w-11 h-8 rounded-lg bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
+                                      className="w-9 h-8 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
                                     >
                                       <Minus className="w-3.5 h-3.5" />
                                     </button>
-                                    <span className="font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                                    <span className="w-8 text-center font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                                       {qtyInCart}
                                     </span>
                                     <button
                                       type="button"
                                       aria-label="Increase"
                                       onClick={() => addToCart(item, 1, '')}
-                                      className="w-11 h-8 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                                      className="w-9 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0B0D11] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                                     >
                                       <Plus className="w-3.5 h-3.5" />
                                     </button>
@@ -1766,14 +1766,18 @@ export function CustomerMenuView({
                                   <button
                                     type="button"
                                     onClick={() => addToCart(item, 1, '')}
-                                    className="w-full h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-950 dark:hover:bg-zinc-100 hover:text-white dark:hover:text-zinc-950 hover:border-zinc-950 dark:hover:border-zinc-100 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap cursor-pointer"
+                                    className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] hover:bg-amber-500 hover:text-[#0B0D11] hover:border-amber-500 active:scale-[0.97] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
                                   >
                                     <Plus className="w-3.5 h-3.5" />
                                     <span>{t.addToOrder}</span>
                                   </button>
-                                )}
-                              </div>
-                            )}
+                                )
+                              ) : (
+                                <span className="text-xs font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                                  {t.soldOutTag}
+                                </span>
+                              )}
+                            </div>
                           </article>
                         );
                       })}
@@ -1786,14 +1790,14 @@ export function CustomerMenuView({
                         return (
                           <article
                             key={item.id}
-                            className={`bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden flex flex-col transition-all duration-150 shadow-[0_1px_2px_rgba(9,9,11,0.04)] dark:shadow-none ${
-                              item.isAvailable ? 'hover:border-zinc-300 dark:hover:border-zinc-700' : 'opacity-65'
+                            className={`bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden flex flex-col transition-all duration-150 shadow-[0_1px_3px_rgba(20,23,32,0.04)] dark:shadow-none ${
+                              item.isAvailable ? 'hover:border-amber-500/40' : 'opacity-60'
                             }`}
                           >
                             <button
                               type="button"
                               onClick={() => openDishSheet(item)}
-                              className="aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden text-left block shrink-0 cursor-pointer"
+                              className="aspect-[4/3] w-full bg-[#ECEAE3] dark:bg-[#1B1F29] overflow-hidden text-left block shrink-0 cursor-pointer"
                             >
                               <FoodImage
                                 src={item.imageUrl}
@@ -1817,57 +1821,57 @@ export function CustomerMenuView({
                                       </span>
                                     )}
                                     {item.isPopular && !item.isAvailable && (
-                                      <span aria-hidden="true" className="text-zinc-300 dark:text-zinc-600">
+                                      <span aria-hidden="true" className="text-[#D8D4CA] dark:text-white/25">
                                         ·
                                       </span>
                                     )}
                                     {!item.isAvailable && (
-                                      <span className="text-red-600 dark:text-red-400 font-semibold leading-[1.5]">
+                                      <span className="text-rose-600 dark:text-rose-400 font-semibold leading-[1.5]">
                                         {t.soldOutTag}
                                       </span>
                                     )}
                                   </div>
                                 )}
 
-                                <h3 className="text-[15px] font-bold text-zinc-950 dark:text-zinc-50 leading-[1.45] break-words">
+                                <h3 className="text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45] break-words">
                                   {item.name}
                                 </h3>
                                 {item.nameEn && (
-                                  <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-[1.5] break-words mt-0.5">
+                                  <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[1.5] break-words mt-0.5">
                                     {item.nameEn}
                                   </p>
                                 )}
                                 {item.description && (
-                                  <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-[1.6] mt-1.5 line-clamp-2 break-words">
+                                  <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[1.6] mt-1.5 line-clamp-2 break-words">
                                     {item.description}
                                   </p>
                                 )}
                               </button>
 
-                              <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-                                <span className="font-mono text-sm font-bold tabular-nums text-zinc-950 dark:text-zinc-50 whitespace-nowrap">
+                              <div className="mt-4 pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                                <span className="font-mono text-sm font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
                                   {formatCurrency(item.price, restaurant.currency)}
                                 </span>
 
                                 {item.isAvailable ? (
                                   qtyInCart > 0 ? (
-                                    <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl p-0.5 shrink-0">
+                                    <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-0.5 shrink-0">
                                       <button
                                         type="button"
                                         aria-label="Decrease"
                                         onClick={() => decrementItemFromMenu(item.id)}
-                                        className="w-8 h-8 rounded-lg bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs cursor-pointer"
+                                        className="w-8 h-8 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs cursor-pointer"
                                       >
                                         <Minus className="w-3.5 h-3.5" />
                                       </button>
-                                      <span className="w-7 text-center font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                                      <span className="w-7 text-center font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                                         {qtyInCart}
                                       </span>
                                       <button
                                         type="button"
                                         aria-label="Increase"
                                         onClick={() => addToCart(item, 1, '')}
-                                        className="w-8 h-8 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center cursor-pointer"
+                                        className="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0B0D11] flex items-center justify-center cursor-pointer"
                                       >
                                         <Plus className="w-3.5 h-3.5" />
                                       </button>
@@ -1876,14 +1880,14 @@ export function CustomerMenuView({
                                     <button
                                       type="button"
                                       onClick={() => addToCart(item, 1, '')}
-                                      className="min-h-[38px] inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-zinc-200/80 dark:border-zinc-700 hover:bg-zinc-950 dark:hover:bg-zinc-100 hover:text-white dark:hover:text-zinc-950 hover:border-zinc-950 dark:hover:border-zinc-100 active:scale-[0.97] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                                      className="min-h-[38px] inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] hover:bg-amber-500 hover:text-[#0B0D11] hover:border-amber-500 active:scale-[0.97] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
                                     >
                                       <Plus className="w-3.5 h-3.5" />
                                       <span>{t.addToOrder}</span>
                                     </button>
                                   )
                                 ) : (
-                                  <span className="text-xs font-medium text-zinc-400 dark:text-zinc-500 whitespace-nowrap shrink-0">
+                                  <span className="text-xs font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap shrink-0">
                                     {t.soldOutTag}
                                   </span>
                                 )}
@@ -1901,31 +1905,25 @@ export function CustomerMenuView({
         )}
       </div>
 
-      {/* Floating Ink-Black Thumb-Zone Cart Bar (Positioned Cleanly Above Bottom Nav) */}
+      {/* Floating Burnished Gold Thumb-Zone Cart Bar (Stacked Cleanly Above Bottom Nav) */}
       {restaurant.isActive && totalItemsInCart > 0 && (
-        <div
-          className={`fixed inset-x-0 z-30 px-3.5 sm:px-4 pointer-events-none ${
-            restaurant.isActive
-              ? 'bottom-[calc(4.85rem+env(safe-area-inset-bottom))]'
-              : 'bottom-4 pb-safe'
-          }`}
-        >
+        <div className="fixed inset-x-0 z-30 px-3.5 sm:px-4 pointer-events-none bottom-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:bottom-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))]">
           <div className="max-w-lg mx-auto pointer-events-auto">
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="w-full min-h-[54px] px-4 py-3 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] text-white dark:text-zinc-950 rounded-2xl shadow-[0_8px_28px_rgba(9,9,11,0.28)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] flex items-center justify-between gap-4 transition-all cursor-pointer"
+              className="w-full min-h-[54px] px-4 py-3 bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-[#0B0D11] rounded-2xl shadow-[0_10px_30px_rgba(245,158,11,0.3)] flex items-center justify-between gap-4 transition-all cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-lg bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white font-mono text-xs font-bold tabular-nums flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-lg bg-[#141720] text-[#F5F3EE] font-mono text-xs font-bold tabular-nums flex items-center justify-center shrink-0">
                   {totalItemsInCart}
                 </span>
-                <span className="text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
-                  <ShoppingBag className="w-4 h-4 shrink-0 text-white/80 dark:text-zinc-950/80" />
+                <span className="text-sm font-extrabold whitespace-nowrap inline-flex items-center gap-1.5">
+                  <ShoppingBag className="w-4 h-4 shrink-0 text-[#0B0D11]/80" />
                   <span>{t.viewCart}</span>
                 </span>
               </div>
-              <span className="font-mono text-sm font-bold tabular-nums whitespace-nowrap">
+              <span className="font-mono text-sm font-extrabold tabular-nums whitespace-nowrap">
                 {formatCurrency(cartSubtotal, restaurant.currency)}
               </span>
             </button>
@@ -1933,14 +1931,14 @@ export function CustomerMenuView({
         </div>
       )}
 
-      {/* Crisp Frosted-Glass Bottom Navigation Bar (Menu vs Orders & History) */}
+      {/* Compact Bottom Navigation Bar (Matched Height with Owner Dashboard) */}
       {restaurant.isActive && (
         <nav
           role="tablist"
-          aria-label={lang === 'my' ? 'မီနူးနှင့် အော်ဒါမှတ်တမ်း' : 'Menu and orders'}
-          className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800 shadow-[0_-4px_20px_rgba(9,9,11,0.04)] dark:shadow-none pb-safe"
+          aria-label="Menu and orders"
+          className="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-xl border-t border-[#E5E3DC] dark:border-white/[0.08] pb-safe"
         >
-          <div className="max-w-4xl mx-auto min-h-[64px] pt-1.5 pb-1 grid grid-cols-2">
+          <div className="max-w-4xl mx-auto min-h-[52px] grid grid-cols-2">
             <button
               type="button"
               role="tab"
@@ -1949,24 +1947,23 @@ export function CustomerMenuView({
                 setCustomerTab('menu');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 px-2 text-[11px] transition-colors cursor-pointer ${
-                customerTab === 'menu' ? 'text-zinc-950 dark:text-zinc-50 font-semibold' : 'text-zinc-400 dark:text-zinc-500 font-medium'
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 text-[11px] transition-colors cursor-pointer ${
+                customerTab === 'menu'
+                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                  : 'text-[#7C808B] dark:text-[#9499A6] font-medium hover:text-[#141720] dark:hover:text-[#F5F3EE]'
               }`}
             >
-              <div
-                className={`px-5 py-1 rounded-full transition-all ${
-                  customerTab === 'menu'
-                    ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                    : 'bg-transparent text-zinc-500 dark:text-zinc-400'
-                }`}
-              >
+              {customerTab === 'menu' && (
+                <span className="absolute top-0 inset-x-10 sm:inset-x-20 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+              )}
+              <div className="relative flex items-center justify-center w-7 h-6">
                 <UtensilsCrossed
                   className="w-[18px] h-[18px]"
-                  strokeWidth={customerTab === 'menu' ? 2.25 : 1.9}
+                  strokeWidth={customerTab === 'menu' ? 2.25 : 1.85}
                 />
               </div>
-              <span className="truncate max-w-full leading-[1.85]">
-                {lang === 'my' ? 'မီနူး' : 'Menu'}
+              <span className="truncate max-w-full leading-tight">
+                Menu
               </span>
             </button>
 
@@ -1978,37 +1975,34 @@ export function CustomerMenuView({
                 setCustomerTab('orders');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 px-2 text-[11px] transition-colors cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 text-[11px] transition-colors cursor-pointer ${
                 customerTab === 'orders'
-                  ? 'text-zinc-950 dark:text-zinc-50 font-semibold'
-                  : 'text-zinc-400 dark:text-zinc-500 font-medium'
+                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                  : 'text-[#7C808B] dark:text-[#9499A6] font-medium hover:text-[#141720] dark:hover:text-[#F5F3EE]'
               }`}
             >
-              <div
-                className={`relative px-5 py-1 rounded-full transition-all ${
-                  customerTab === 'orders'
-                    ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                    : 'bg-transparent text-zinc-500 dark:text-zinc-400'
-                }`}
-              >
+              {customerTab === 'orders' && (
+                <span className="absolute top-0 inset-x-10 sm:inset-x-20 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+              )}
+              <div className="relative flex items-center justify-center w-7 h-6">
                 <ReceiptText
                   className="w-[18px] h-[18px]"
-                  strokeWidth={customerTab === 'orders' ? 2.25 : 1.9}
+                  strokeWidth={customerTab === 'orders' ? 2.25 : 1.85}
                 />
                 {trackedOrders.length > 0 && (
                   <span
-                    className={`absolute -top-1.5 -right-0.5 font-mono text-[10px] font-bold ring-2 ring-white dark:ring-zinc-900 rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center tabular-nums ${
+                    className={`absolute -top-1 -right-2 font-mono text-[9px] font-bold ring-2 ring-white dark:ring-[#13161D] rounded-full min-w-[16px] h-[16px] px-1 flex items-center justify-center tabular-nums ${
                       activeGuestOrders.length > 0
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200'
+                        : 'bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE]'
                     }`}
                   >
                     {trackedOrders.length}
                   </span>
                 )}
               </div>
-              <span className="truncate max-w-full leading-[1.85]">
-                {lang === 'my' ? 'အော်ဒါနှင့် မှတ်တမ်း' : 'Orders & History'}
+              <span className="truncate max-w-full leading-tight">
+                Orders & History
               </span>
             </button>
           </div>
@@ -2027,7 +2021,7 @@ export function CustomerMenuView({
           <>
             <div
               data-sheet-drag-handle="true"
-              className="relative aspect-[16/10] bg-zinc-100 dark:bg-zinc-800 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="relative aspect-[16/10] bg-[#ECEAE3] dark:bg-[#1B1F29] shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
               <FoodImage
                 src={activeDish.imageUrl}
@@ -2038,25 +2032,33 @@ export function CustomerMenuView({
                 type="button"
                 aria-label={t.close}
                 onClick={() => setActiveDish(null)}
-                className="absolute top-3.5 right-3.5 z-30 w-10 h-10 rounded-full bg-white/95 dark:bg-zinc-900/90 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-sm hover:bg-white dark:hover:bg-zinc-900 cursor-pointer"
+                className="absolute top-3.5 right-3.5 z-30 w-10 h-10 rounded-full bg-white/95 dark:bg-[#13161D]/90 text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] flex items-center justify-center shadow-sm hover:opacity-90 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-5 pb-safe overflow-y-auto overscroll-contain space-y-4">
               <div>
-                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-0.5">{activeDish.category}</p>
-                <h3 className="text-lg font-bold text-zinc-950 dark:text-zinc-50">{activeDish.name}</h3>
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-0.5">
+                  {activeDish.category}
+                </p>
+                <h3 className="text-lg font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.4]">
+                  {activeDish.name}
+                </h3>
                 {activeDish.nameEn && (
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{activeDish.nameEn}</p>
+                  <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
+                    {activeDish.nameEn}
+                  </p>
                 )}
                 {activeDish.description && (
-                  <p className="text-sm text-zinc-600 dark:text-zinc-300 mt-2">{activeDish.description}</p>
+                  <p className="text-sm text-[#4A4E59] dark:text-[#C8CCD6] mt-2 leading-relaxed">
+                    {activeDish.description}
+                  </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1.5">
                   {t.dishNoteLabel}
                 </label>
                 <input
@@ -2065,28 +2067,28 @@ export function CustomerMenuView({
                   value={dishNote}
                   onChange={(e) => setDishNote(e.target.value)}
                   placeholder={t.dishNotePlaceholder}
-                  className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 transition-colors"
+                  className="w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
                 />
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-2">
-                <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl p-1">
+                <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-1">
                   <button
                     type="button"
                     aria-label="Decrease quantity"
                     onClick={() => setDishQty((q) => Math.max(1, q - 1))}
-                    className="w-10 h-10 rounded-lg bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs cursor-pointer"
+                    className="w-10 h-10 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs cursor-pointer"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
-                  <span className="w-10 text-center font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                  <span className="w-10 text-center font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                     {dishQty}
                   </span>
                   <button
                     type="button"
                     aria-label="Increase quantity"
                     onClick={() => setDishQty((q) => Math.min(20, q + 1))}
-                    className="w-10 h-10 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center cursor-pointer"
+                    className="w-10 h-10 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0B0D11] flex items-center justify-center cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -2098,7 +2100,7 @@ export function CustomerMenuView({
                     addToCart(activeDish, dishQty, dishNote);
                     setActiveDish(null);
                   }}
-                  className="flex-1 min-h-[48px] py-3 px-4 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                  className="flex-1 min-h-[48px] py-3 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
                 >
                   {t.addToCartConfirm} ·{' '}
                   <span className="font-mono tabular-nums">
@@ -2122,13 +2124,13 @@ export function CustomerMenuView({
       >
         <div
           data-sheet-drag-handle="true"
-          className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default"
         >
           <div>
-            <h2 className="text-base font-bold text-zinc-950 dark:text-zinc-50">{t.cartTitle}</h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+            <h2 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">{t.cartTitle}</h2>
+            <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
               {t.tableLabel}:{' '}
-              <span className="font-mono font-bold text-zinc-950 dark:text-zinc-50">
+              <span className="font-mono font-bold text-[#141720] dark:text-[#F5F3EE]">
                 {selectedTable || 'COUNTER'}
               </span>
             </p>
@@ -2137,7 +2139,7 @@ export function CustomerMenuView({
             type="button"
             aria-label={t.close}
             onClick={() => setCartOpen(false)}
-            className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-80 text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer transition-opacity"
           >
             <X className="w-4 h-4" />
           </button>
@@ -2146,42 +2148,48 @@ export function CustomerMenuView({
         <form onSubmit={handlePlaceOrder} className="flex-1 flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
             {cart.length === 0 ? (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 text-center py-12">{t.cartEmpty}</p>
+              <p className="text-sm text-[#646873] dark:text-[#9499A6] text-center py-12">
+                {t.cartEmpty}
+              </p>
             ) : (
               <>
-                <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                <ul className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
                   {cart.map((entry, idx) => (
                     <li key={`${entry.item.id}-${idx}`} className="py-3.5 first:pt-0">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">{entry.item.name}</p>
+                          <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE]">
+                            {entry.item.name}
+                          </p>
                           {entry.note && (
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{entry.note}</p>
+                            <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
+                              {entry.note}
+                            </p>
                           )}
-                          <p className="font-mono text-xs font-semibold text-zinc-600 dark:text-zinc-400 tabular-nums mt-1">
+                          <p className="font-mono text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums mt-1">
                             {formatCurrency(
                               entry.item.price * entry.quantity,
                               restaurant.currency
                             )}
                           </p>
                         </div>
-                        <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl p-0.5 shrink-0">
+                        <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-0.5 shrink-0">
                           <button
                             type="button"
                             aria-label="Decrease"
                             onClick={() => updateCartEntryQty(idx, -1)}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs cursor-pointer"
+                            className="w-8 h-8 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="w-7 text-center font-mono text-xs font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                          <span className="w-7 text-center font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                             {entry.quantity}
                           </span>
                           <button
                             type="button"
                             aria-label="Increase"
                             onClick={() => updateCartEntryQty(idx, 1)}
-                            className="w-8 h-8 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0B0D11] flex items-center justify-center cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -2191,10 +2199,10 @@ export function CustomerMenuView({
                   ))}
                 </ul>
 
-                <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3">
+                <div className="pt-4 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-3">
                   {fromOwnerApp && tables.length > 0 && (
                     <div>
-                      <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                      <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                         {t.selectTable}
                       </label>
                       <div className="relative flex items-center">
@@ -2202,25 +2210,25 @@ export function CustomerMenuView({
                           aria-label={t.selectTable}
                           value={selectedTable}
                           onChange={(e) => setSelectedTable(e.target.value)}
-                          className="w-full appearance-none min-h-[46px] pl-3.5 pr-9 py-2 text-base sm:text-sm font-mono font-bold text-zinc-950 dark:text-zinc-50 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 transition-colors cursor-pointer"
+                          className="w-full appearance-none min-h-[48px] pl-3.5 pr-9 py-1.5 leading-[2] text-base sm:text-sm font-mono font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors cursor-pointer"
                         >
                           {selectedTable && !tables.some((tbl) => tbl.code === selectedTable) && (
-                            <option value={selectedTable} className="bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50">
+                            <option value={selectedTable} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
                               {selectedTable}
                             </option>
                           )}
                           {tables.map((tbl) => (
-                            <option key={tbl.id} value={tbl.code} className="bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50">
+                            <option key={tbl.id} value={tbl.code} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
                               {tbl.code} — {tbl.label}
                             </option>
                           ))}
                         </select>
-                        <ChevronDown className="w-4 h-4 text-zinc-500 dark:text-zinc-400 pointer-events-none absolute right-3" />
+                        <ChevronDown className="w-4 h-4 text-[#646873] dark:text-[#9499A6] pointer-events-none absolute right-3" />
                       </div>
                     </div>
                   )}
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                       {t.guestNameLabel}
                     </label>
                     <input
@@ -2229,11 +2237,11 @@ export function CustomerMenuView({
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
                       placeholder={t.guestNamePlaceholder}
-                      className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 transition-colors"
+                      className="w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                       {t.orderNoteLabel}
                     </label>
                     <textarea
@@ -2242,13 +2250,13 @@ export function CustomerMenuView({
                       value={orderNote}
                       onChange={(e) => setOrderNote(e.target.value)}
                       placeholder={t.orderNotePlaceholder}
-                      className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 resize-none transition-colors"
+                      className="w-full px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-colors"
                     />
                   </div>
                 </div>
 
                 {submitError && (
-                  <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-xl p-3">
+                  <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
                     {submitError}
                   </p>
                 )}
@@ -2256,17 +2264,17 @@ export function CustomerMenuView({
             )}
           </div>
 
-          <div className="p-5 pb-safe border-t border-zinc-100 dark:border-zinc-800 bg-[#F4F5F7] dark:bg-zinc-950 space-y-3 shrink-0">
+          <div className="p-5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] space-y-3 shrink-0">
             <div className="flex items-center justify-between text-sm">
-              <span className="font-medium text-zinc-600 dark:text-zinc-400">{t.totalLabel}</span>
-              <span className="font-mono text-base font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
+              <span className="font-medium text-[#4A4E59] dark:text-[#C8CCD6]">{t.totalLabel}</span>
+              <span className="font-mono text-base font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
                 {formatCurrency(cartSubtotal, restaurant.currency)}
               </span>
             </div>
             <button
               type="submit"
               disabled={cart.length === 0 || submitting}
-              className="w-full min-h-[50px] py-3 px-4 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+              className="w-full min-h-[50px] py-3 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
             >
               {submitting ? t.placingOrder : t.placeOrderBtn}
             </button>
@@ -2286,15 +2294,17 @@ export function CustomerMenuView({
           <>
             <div
               data-sheet-drag-handle="true"
-              className="p-5 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="p-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-zinc-950 dark:text-zinc-50">{t.orderConfirmedTitle}</h2>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono">
+                  <h2 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    {t.orderConfirmedTitle}
+                  </h2>
+                  <p className="text-xs text-[#646873] dark:text-[#9499A6] font-mono">
                     {receiptOrder.orderNumber} · {t.tableLabel} {receiptOrder.tableCode}
                   </p>
                 </div>
@@ -2303,7 +2313,7 @@ export function CustomerMenuView({
                 type="button"
                 aria-label={t.close}
                 onClick={() => setReceiptOpen(false)}
-                className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
+                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-80 text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer transition-opacity"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2311,15 +2321,15 @@ export function CustomerMenuView({
 
             <div className="p-5 pb-safe overflow-y-auto overscroll-contain space-y-5">
               {receiptOrder.status === 'cancelled' ? (
-                <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-sm font-semibold text-red-700 dark:text-red-300">
-                  {getStatusLabel('cancelled', lang)}
+                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-sm font-semibold text-rose-700 dark:text-rose-300">
+                  {getStatusLabel('cancelled')}
                 </div>
               ) : (
                 (() => {
                   const accent = getStatusAccent(receiptOrder.status);
                   return (
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-300">
+                      <div className="flex items-center justify-between text-xs text-[#4A4E59] dark:text-[#C8CCD6]">
                         <span className={`inline-flex items-center gap-1.5 font-bold ${accent.text}`}>
                           {receiptOrder.status === 'preparing' ? (
                             <ChefHat className="w-4 h-4" />
@@ -2328,13 +2338,13 @@ export function CustomerMenuView({
                           ) : (
                             <Clock className="w-4 h-4" />
                           )}
-                          <span>{getStatusLabel(receiptOrder.status, lang)}</span>
+                          <span>{getStatusLabel(receiptOrder.status)}</span>
                         </span>
-                        <span className="font-mono text-zinc-400 dark:text-zinc-500">
+                        <span className="font-mono text-[#7C808B] dark:text-[#7A808E]">
                           {STATUS_STEPS.indexOf(receiptOrder.status) + 1} / {STATUS_STEPS.length}
                         </span>
                       </div>
-                      <div className="grid grid-cols-5 gap-1">
+                      <div className="grid grid-cols-5 gap-1.5">
                         {STATUS_STEPS.map((step, idx) => {
                           const activeIdx = STATUS_STEPS.indexOf(receiptOrder.status);
                           const completed = idx <= activeIdx;
@@ -2342,27 +2352,29 @@ export function CustomerMenuView({
                             <div key={step} className="space-y-1">
                               <div
                                 className={`h-1.5 rounded-full transition-colors ${
-                                  completed ? accent.bar : 'bg-zinc-200 dark:bg-zinc-800'
+                                  completed ? accent.bar : 'bg-[#ECEAE3] dark:bg-[#1B1F29]'
                                 }`}
                               />
                               <p
                                 className={`text-[10px] leading-[1.6] truncate text-center ${
-                                  completed ? 'text-zinc-950 dark:text-zinc-100 font-semibold' : 'text-zinc-400 dark:text-zinc-500'
+                                  completed
+                                    ? 'text-[#141720] dark:text-[#F5F3EE] font-semibold'
+                                    : 'text-[#7C808B] dark:text-[#7A808E]'
                                 }`}
                               >
-                                {getCompactStepLabel(step, lang)}
+                                {getCompactStepLabel(step)}
                               </p>
                             </div>
                           );
                         })}
                       </div>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">{t.orderLiveNote}</p>
+                      <p className="text-xs text-[#646873] dark:text-[#9499A6]">{t.orderLiveNote}</p>
                     </div>
                   );
                 })()
               )}
 
-              <div className="border-t border-zinc-100 dark:border-zinc-800 pt-4">
+              <div className="border-t border-[#EFECE6] dark:border-white/[0.06] pt-4">
                 <ul className="space-y-2 text-sm">
                   {receiptOrder.items.map((item, idx) => (
                     <li
@@ -2370,22 +2382,26 @@ export function CustomerMenuView({
                       className="flex items-start justify-between gap-3"
                     >
                       <div>
-                        <span className="font-mono text-xs font-semibold text-zinc-500 dark:text-zinc-400 mr-2">
+                        <span className="font-mono text-xs font-semibold text-[#646873] dark:text-[#9499A6] mr-2">
                           {item.quantity}×
                         </span>
-                        <span className="text-zinc-950 dark:text-zinc-50 font-medium">{item.name}</span>
+                        <span className="text-[#141720] dark:text-[#F5F3EE] font-medium">
+                          {item.name}
+                        </span>
                         {item.note && (
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400 ml-6">{item.note}</p>
+                          <p className="text-xs text-[#646873] dark:text-[#9499A6] ml-6">
+                            {item.note}
+                          </p>
                         )}
                       </div>
-                      <span className="font-mono text-xs tabular-nums text-zinc-700 dark:text-zinc-300 shrink-0">
+                      <span className="font-mono text-xs tabular-nums text-[#4A4E59] dark:text-[#C8CCD6] shrink-0">
                         {formatCurrency(item.price * item.quantity, receiptOrder.currency)}
                       </span>
                     </li>
                   ))}
                 </ul>
 
-                <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between font-bold text-sm text-zinc-950 dark:text-zinc-50">
+                <div className="mt-4 pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between font-bold text-sm text-[#141720] dark:text-[#F5F3EE]">
                   <span>{t.totalLabel}</span>
                   <span className="font-mono tabular-nums">
                     {formatCurrency(receiptOrder.totalAmount, receiptOrder.currency)}
@@ -2397,7 +2413,7 @@ export function CustomerMenuView({
                 <button
                   type="button"
                   onClick={() => setReceiptOpen(false)}
-                  className="w-full min-h-[46px] py-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                  className="w-full min-h-[46px] py-3 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-90 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
                 >
                   {t.close}
                 </button>
@@ -2408,9 +2424,9 @@ export function CustomerMenuView({
                       setReceiptOpen(false);
                       onReturnToDashboard?.('orders');
                     }}
-                    className="w-full min-h-[46px] py-3 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-[46px] py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
                   >
-                    {lang === 'my' ? 'အော်ဒါများကြည့်မည်' : 'View Orders'}
+                    View Orders
                   </button>
                 ) : (
                   <button
@@ -2419,9 +2435,9 @@ export function CustomerMenuView({
                       setReceiptOpen(false);
                       setCustomerTab('orders');
                     }}
-                    className="w-full min-h-[46px] py-3 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-[46px] py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer"
                   >
-                    {lang === 'my' ? 'အော်ဒါအခြေအနေကြည့်မည်' : 'Track Orders'}
+                    Track Orders
                   </button>
                 )}
               </div>
@@ -2440,15 +2456,15 @@ export function CustomerMenuView({
       >
         <div
           data-sheet-drag-handle="true"
-          className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
         >
           <div>
-            <h2 className="text-base font-bold text-zinc-950 dark:text-zinc-50">
+            <h2 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">
               {t.serviceSheetTitle}
             </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+            <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
               {t.tableLabel}:{' '}
-              <span className="font-mono font-bold text-zinc-950 dark:text-zinc-50">
+              <span className="font-mono font-bold text-[#141720] dark:text-[#F5F3EE]">
                 {selectedTable || 'COUNTER'}
               </span>
             </p>
@@ -2457,14 +2473,14 @@ export function CustomerMenuView({
             type="button"
             aria-label={t.close}
             onClick={() => setServiceSheetOpen(false)}
-            className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-80 text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer transition-opacity"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSendServiceCall} className="p-5 pb-safe overflow-y-auto overscroll-contain space-y-4">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+          <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
             {t.serviceSheetSubtitle}
           </p>
 
@@ -2486,13 +2502,17 @@ export function CustomerMenuView({
                   onClick={() => setSelectedServiceType(opt.type)}
                   className={`p-3 rounded-xl border text-left flex flex-col gap-2 transition-all active:scale-[0.98] cursor-pointer ${
                     active
-                      ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-950 dark:border-zinc-100 shadow-xs'
-                      : 'bg-zinc-50 dark:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200 border-zinc-200/80 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600'
+                      ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] border-[#141720] dark:border-amber-400 shadow-xs'
+                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? 'text-amber-400 dark:text-[#0B0D11]' : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  />
                   <span className="text-xs font-semibold leading-snug">
-                    {getServiceTypeLabel(opt.type, lang)}
+                    {getServiceTypeLabel(opt.type)}
                   </span>
                 </button>
               );
@@ -2504,18 +2524,24 @@ export function CustomerMenuView({
             onClick={() => setSelectedServiceType('custom')}
             className={`w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-2.5 transition-all active:scale-[0.99] cursor-pointer ${
               selectedServiceType === 'custom'
-                ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-950 dark:border-zinc-100 shadow-xs'
-                : 'bg-zinc-50 dark:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200 border-zinc-200/80 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600'
+                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] border-[#141720] dark:border-amber-400 shadow-xs'
+                : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40'
             }`}
           >
-            <MessageSquare className="w-4 h-4 shrink-0" />
+            <MessageSquare
+              className={`w-4 h-4 shrink-0 ${
+                selectedServiceType === 'custom'
+                  ? 'text-amber-400 dark:text-[#0B0D11]'
+                  : 'text-amber-600 dark:text-amber-400'
+              }`}
+            />
             <span className="text-xs font-semibold">
-              {getServiceTypeLabel('custom', lang)}
+              {getServiceTypeLabel('custom')}
             </span>
           </button>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">
+            <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1.5">
               {t.serviceNoteLabel}
             </label>
             <input
@@ -2524,20 +2550,18 @@ export function CustomerMenuView({
               value={serviceNote}
               onChange={(e) => setServiceNote(e.target.value)}
               placeholder={t.serviceNotePlaceholder}
-              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-400 transition-colors"
+              className="w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
             />
           </div>
 
           {serviceCooldownSeconds > 0 && (
-            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-              {lang === 'my'
-                ? `ဝန်ထမ်းထံ ပေးပို့ထားပြီးပါပြီ။ ထပ်မံခေါ်ဆိုလိုပါက ${serviceCooldownSeconds} စက္ကန့် စောင့်ဆိုင်းပေးပါ။`
-                : `Your request is already active. Please wait ${serviceCooldownSeconds}s before sending another call.`}
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+              {`Your request is already active. Please wait ${serviceCooldownSeconds}s before sending another call.`}
             </div>
           )}
 
           {serviceError && (
-            <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-xl p-3">
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
               {serviceError}
             </p>
           )}
@@ -2545,7 +2569,7 @@ export function CustomerMenuView({
           <button
             type="submit"
             disabled={sendingService || serviceCooldownSeconds > 0}
-            className="w-full min-h-[48px] py-3 px-4 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer inline-flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] py-3 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer inline-flex items-center justify-center gap-2"
           >
             <Bell className="w-4 h-4 shrink-0" />
             <span>{sendingService ? t.sendingService : t.sendServiceBtn}</span>

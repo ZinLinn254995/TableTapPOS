@@ -1,41 +1,37 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import type { Lang, ThemeMode } from '../types';
+import type { ThemeMode } from '../types';
 
 interface ThemeSelectorProps {
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
-  lang: Lang;
   variant?: 'segmented' | 'compact' | 'overlay';
 }
 
 const OPTIONS: Array<{
   mode: ThemeMode;
   icon: typeof Sun;
-  labelMy: string;
-  labelEn: string;
+  label: string;
 }> = [
-  { mode: 'light', icon: Sun, labelMy: 'အလင်း', labelEn: 'Light' },
-  { mode: 'dark', icon: Moon, labelMy: 'အမှောင်', labelEn: 'Dark' },
-  { mode: 'system', icon: Monitor, labelMy: 'စနစ်', labelEn: 'System' },
+  { mode: 'light', icon: Sun, label: 'Light' },
+  { mode: 'dark', icon: Moon, label: 'Dark' },
+  { mode: 'system', icon: Monitor, label: 'System' },
 ];
 
 export function ThemeSelector({
   themeMode,
   onChangeTheme,
-  lang,
   variant = 'segmented',
 }: ThemeSelectorProps) {
   if (variant === 'segmented') {
     return (
       <div
         role="radiogroup"
-        aria-label={lang === 'my' ? 'အပြင်အဆင်' : 'Theme'}
-        className="inline-flex items-center p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl shrink-0 self-end sm:self-auto"
+        aria-label="Theme"
+        className="inline-flex items-center p-1 bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl shrink-0 self-end sm:self-auto"
       >
         {OPTIONS.map((opt) => {
           const Icon = opt.icon;
           const active = themeMode === opt.mode;
-          const label = lang === 'my' ? opt.labelMy : opt.labelEn;
           return (
             <button
               key={opt.mode}
@@ -45,12 +41,12 @@ export function ThemeSelector({
               onClick={() => onChangeTheme(opt.mode)}
               className={`min-h-[34px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                  ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-[0_1px_2px_rgba(20,23,32,0.08)]'
+                  : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5 shrink-0" />
-              <span>{label}</span>
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-amber-600 dark:text-amber-400' : ''}`} />
+              <span>{opt.label}</span>
             </button>
           );
         })}
@@ -63,37 +59,36 @@ export function ThemeSelector({
   return (
     <div
       role="radiogroup"
-      aria-label={lang === 'my' ? 'အပြင်အဆင်' : 'Theme'}
+      aria-label="Theme"
       className={
         isOverlay
-          ? 'inline-flex items-center p-0.5 rounded-full bg-white/92 dark:bg-zinc-900/90 backdrop-blur-md border border-black/5 dark:border-white/10 shadow-[0_2px_8px_rgba(9,9,11,0.16)] shrink-0'
-          : 'inline-flex items-center p-0.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80 shrink-0'
+          ? 'inline-flex items-center p-0.5 rounded-full bg-white/90 dark:bg-[#13161D]/90 backdrop-blur-md border border-[#E5E3DC] dark:border-white/[0.12] shadow-[0_4px_14px_rgba(11,13,17,0.16)] shrink-0'
+          : 'inline-flex items-center p-0.5 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] shrink-0'
       }
     >
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = themeMode === opt.mode;
-        const label = lang === 'my' ? opt.labelMy : opt.labelEn;
         return (
           <button
             key={opt.mode}
             type="button"
             role="radio"
             aria-checked={active}
-            aria-label={label}
-            title={label}
+            aria-label={opt.label}
+            title={opt.label}
             onClick={() => onChangeTheme(opt.mode)}
             className={
               isOverlay
                 ? `w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     active
-                      ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-xs'
-                      : 'text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white'
+                      ? 'bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] shadow-xs'
+                      : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                   }`
                 : `w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
                     active
-                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                      ? 'bg-white dark:bg-[#13161D] text-amber-600 dark:text-amber-400 shadow-xs'
+                      : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                   }`
             }
           >

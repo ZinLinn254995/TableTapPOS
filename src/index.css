@@ -2,48 +2,44 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Noto Sans Myanmar", system-ui, -apple-system, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Myanmar Unicode stacked diacritics need taller vertical metrics to prevent top/bottom clipping */
-  --text-xs--line-height: 1.85;
-  --text-sm--line-height: 1.8;
-  --text-base--line-height: 1.8;
-  --text-lg--line-height: 1.75;
-  --text-xl--line-height: 1.7;
-  --text-2xl--line-height: 1.6;
-  --text-3xl--line-height: 1.55;
-  --leading-tight: 1.55;
-  --leading-snug: 1.7;
-  --leading-normal: 1.8;
-  --leading-relaxed: 1.9;
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    line-height: 1.8;
+    line-height: 1.5;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
     color-scheme: light;
-    background-color: #f4f5f7;
-    color: #09090b;
+    background-color: #f5f4f0;
+    color: #141720;
   }
 
   html.dark {
     color-scheme: dark;
-    background-color: #09090b;
-    color: #fafafa;
+    background-color: #0b0d11;
+    color: #f5f3ee;
   }
 
   body,
-  button,
-  input,
+  button {
+    line-height: 1.8;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   select,
   textarea {
-    line-height: 1.8;
+    --tw-leading: 2;
+    line-height: 2;
   }
 
   button,

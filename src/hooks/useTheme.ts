@@ -37,7 +37,7 @@ export function applyThemeToDocument(resolved: 'light' | 'dark') {
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', isDark ? '#09090B' : '#F4F5F7');
+    metaTheme.setAttribute('content', isDark ? '#0B0D11' : '#F5F4F0');
   }
 }
 

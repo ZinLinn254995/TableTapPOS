@@ -16,11 +16,10 @@ import {
   BLUEPRINT_LIMITS,
   formatCurrency,
   type DiningTable,
-  type Lang,
   type Order,
   type Restaurant,
 } from '../types';
-import { copy } from '../i18n';
+import { t } from '../i18n';
 import {
   createDiningTable,
   deleteDiningTable,
@@ -28,13 +27,13 @@ import {
   updateDiningTable,
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
+import { CreatableSelectField } from './CreatableSelectField';
 
 interface OwnerTablesQrPanelProps {
   restaurant: Restaurant;
   ownerId: string;
   tables: DiningTable[];
   orders: Order[];
-  lang: Lang;
   onRefresh: () => Promise<void>;
   onTakeTableOrder: (tableCode: string) => void;
 }
@@ -60,10 +59,10 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function formatTableElapsed(oldestMs: number | null, nowMs: number, lang: Lang): string | null {
+function formatTableElapsed(oldestMs: number | null, nowMs: number): string | null {
   if (!oldestMs) return null;
   const diffMin = Math.max(0, Math.floor((nowMs - oldestMs) / 60000));
-  if (diffMin < 1) return lang === 'my' ? 'ယခု' : 'Now';
+  if (diffMin < 1) return 'Now';
   if (diffMin < 60) return `${diffMin}m`;
   const hrs = Math.floor(diffMin / 60);
   const mins = diffMin % 60;
@@ -75,25 +74,18 @@ export function OwnerTablesQrPanel({
   ownerId,
   tables,
   orders,
-  lang,
   onRefresh,
   onTakeTableOrder,
 }: OwnerTablesQrPanelProps) {
-  const t = copy[lang];
-
-  // Add Table Sheet state
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [code, setCode] = useState(`T-0${tables.length + 1}`);
-  const [label, setLabel] = useState(
-    lang === 'my' ? `စားပွဲ ${tables.length + 1}` : `Table ${tables.length + 1}`
-  );
+  const [label, setLabel] = useState(`Table ${tables.length + 1}`);
   const [seats, setSeats] = useState(4);
   const [zone, setZone] = useState('Main Hall');
   const [adding, setAdding] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Table Detail Dialog (QR + Edit/Delete CRUD) state
   const [qrTable, setQrTable] = useState<DiningTable | null>(null);
   const [tableDialogTab, setTableDialogTab] = useState<'qr' | 'edit'>('qr');
   const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null);
@@ -103,7 +95,6 @@ export function OwnerTablesQrPanel({
   const [confirmDeleteTable, setConfirmDeleteTable] = useState(false);
   const [deletingTable, setDeletingTable] = useState(false);
 
-  // Edit Table form state inside dialog
   const [editCode, setEditCode] = useState('');
   const [editLabel, setEditLabel] = useState('');
   const [editSeats, setEditSeats] = useState(4);
@@ -113,7 +104,6 @@ export function OwnerTablesQrPanel({
   const [editSavedNotice, setEditSavedNotice] = useState(false);
 
   const [tableSearch, setTableSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'occupied' | 'free'>('all');
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hiddenSvgWrapRef = useRef<HTMLDivElement | null>(null);
@@ -128,7 +118,6 @@ export function OwnerTablesQrPanel({
     return `${base}?shop=${encodeURIComponent(restaurant.id)}&table=${encodeURIComponent(tableCode)}`;
   }
 
-  // Real-time active/unpaid order summary per table (occupied until paid)
   const tableActivity = useMemo(() => {
     const map = new Map<
       string,
@@ -179,24 +168,9 @@ export function OwnerTablesQrPanel({
     return Array.from(set);
   }, [tables]);
 
-  const statusCounts = useMemo(() => {
-    let occupied = 0;
-    for (const tbl of tables) {
-      if (tableActivity.has(tbl.code.toUpperCase())) occupied += 1;
-    }
-    return {
-      all: tables.length,
-      occupied,
-      free: Math.max(0, tables.length - occupied),
-    };
-  }, [tables, tableActivity]);
-
   const filteredTables = useMemo(() => {
     const q = tableSearch.trim().toLowerCase();
     return tables.filter((tbl) => {
-      const isOccupied = tableActivity.has(tbl.code.toUpperCase());
-      if (statusFilter === 'occupied' && !isOccupied) return false;
-      if (statusFilter === 'free' && isOccupied) return false;
       if (zoneFilter !== 'ALL' && (tbl.zone || '').trim() !== zoneFilter) return false;
       if (!q) return true;
       return (
@@ -205,9 +179,9 @@ export function OwnerTablesQrPanel({
         (tbl.zone || '').toLowerCase().includes(q)
       );
     });
-  }, [tables, tableActivity, statusFilter, zoneFilter, tableSearch]);
+  }, [tables, zoneFilter, tableSearch]);
 
-  // Render crisp high-resolution QR Card PNG whenever qrTable opens
+  // Render high-resolution QR Card PNG in Modern Bistro Slate & Burnished Gold style
   useEffect(() => {
     if (!qrTable) {
       setQrPreviewUrl(null);
@@ -240,7 +214,7 @@ export function OwnerTablesQrPanel({
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        ctx.fillStyle = '#F4F5F7';
+        ctx.fillStyle = '#F5F4F0';
         ctx.fillRect(0, 0, W, H);
 
         ctx.save();
@@ -248,49 +222,52 @@ export function OwnerTablesQrPanel({
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = '#E4E4E7';
+        ctx.strokeStyle = '#E5E3DC';
         ctx.stroke();
         ctx.clip();
 
-        ctx.fillStyle = '#09090B';
-        ctx.fillRect(40, 40, W - 80, 200);
+        // Deep Bistro Slate Header + Burnished Gold Band
+        ctx.fillStyle = '#141720';
+        ctx.fillRect(40, 40, W - 80, 196);
+        ctx.fillStyle = '#F59E0B';
+        ctx.fillRect(40, 236, W - 80, 8);
 
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#F5F3EE';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const shopTitle = restaurant.name || 'Table Tap';
         const titleSize = shopTitle.length > 22 ? 38 : 46;
-        ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", "Noto Sans Myanmar", sans-serif`;
-        ctx.fillText(shopTitle, W / 2, 122, W - 160);
+        ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(shopTitle, W / 2, 120, W - 160);
 
         if (restaurant.cuisine) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-          ctx.font = '500 24px "Plus Jakarta Sans", "Noto Sans Myanmar", sans-serif';
-          ctx.fillText(restaurant.cuisine, W / 2, 184, W - 160);
+          ctx.fillStyle = 'rgba(245, 243, 238, 0.72)';
+          ctx.font = '500 24px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(restaurant.cuisine, W / 2, 182, W - 160);
         }
 
-        ctx.fillStyle = '#09090B';
-        ctx.font = '700 54px "JetBrains Mono", "Plus Jakarta Sans", monospace';
-        ctx.fillText(qrTable.code, W / 2, 316, W - 160);
+        ctx.fillStyle = '#141720';
+        ctx.font = '700 56px "JetBrains Mono", "Plus Jakarta Sans", monospace';
+        ctx.fillText(qrTable.code, W / 2, 322, W - 160);
 
-        ctx.fillStyle = '#71717A';
-        ctx.font = '500 28px "Plus Jakarta Sans", "Noto Sans Myanmar", sans-serif';
+        ctx.fillStyle = '#646873';
+        ctx.font = '500 28px "Plus Jakarta Sans", sans-serif';
         const subLabel =
           qrTable.label && qrTable.label !== qrTable.code
             ? `${qrTable.label}${qrTable.zone ? ` · ${qrTable.zone}` : ''}`
             : qrTable.zone || '';
         if (subLabel) {
-          ctx.fillText(subLabel, W / 2, 372, W - 160);
+          ctx.fillText(subLabel, W / 2, 378, W - 160);
         }
 
         const qrBoxSize = 510;
         const qrBoxX = (W - qrBoxSize) / 2;
-        const qrBoxY = 424;
+        const qrBoxY = 428;
         drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 28);
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = '#E4E4E7';
+        ctx.strokeStyle = '#E5E3DC';
         ctx.stroke();
 
         const qrDrawSize = 446;
@@ -302,13 +279,13 @@ export function OwnerTablesQrPanel({
           qrDrawSize
         );
 
-        ctx.fillStyle = '#09090B';
-        ctx.font = '600 30px "Plus Jakarta Sans", "Noto Sans Myanmar", sans-serif';
-        ctx.fillText(t.scanToOrder, W / 2, 996, W - 160);
+        ctx.fillStyle = '#141720';
+        ctx.font = '600 30px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(t.scanToOrder, W / 2, 998, W - 160);
 
-        ctx.fillStyle = '#71717A';
-        ctx.font = '500 22px "Plus Jakarta Sans", "Noto Sans Myanmar", sans-serif';
-        ctx.fillText(`${t.brand} · ${t.noLoginNeededShort}`, W / 2, 1044, W - 160);
+        ctx.fillStyle = '#646873';
+        ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(`${t.brand} · ${t.noLoginNeededShort}`, W / 2, 1046, W - 160);
 
         ctx.restore();
 
@@ -382,9 +359,9 @@ export function OwnerTablesQrPanel({
   function openAddSheet() {
     const nextNum = tables.length + 1;
     setCode(nextNum < 10 ? `T-0${nextNum}` : `T-${nextNum}`);
-    setLabel(lang === 'my' ? `စားပွဲ ${nextNum}` : `Table ${nextNum}`);
+    setLabel(`Table ${nextNum}`);
     setSeats(4);
-    setZone('Main Hall');
+    setZone(uniqueZones[0] || 'Main Hall');
     setError(null);
     setAddSheetOpen(true);
   }
@@ -490,162 +467,167 @@ export function OwnerTablesQrPanel({
     const active = tableActivity.get(table.code.toUpperCase());
     const isOccupied = Boolean(active);
     const hasPending = Boolean(active?.hasPending);
-    const elapsed = active ? formatTableElapsed(active.oldestMs, nowMs, lang) : null;
+    const elapsed = active ? formatTableElapsed(active.oldestMs, nowMs) : null;
     const zoneName = (table.zone || '').trim();
 
     const cardSurfaceClass = isOccupied
       ? hasPending
-        ? 'bg-amber-50/60 dark:bg-amber-950/25 border-amber-300/90 dark:border-amber-700/80 hover:border-amber-400 dark:hover:border-amber-600'
-        : 'bg-emerald-50/45 dark:bg-emerald-950/20 border-emerald-300/80 dark:border-emerald-800/70 hover:border-emerald-400/90 dark:hover:border-emerald-700'
-      : 'bg-white dark:bg-zinc-900 border-zinc-200/90 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700';
+        ? 'bg-white dark:bg-[#13161D] border-amber-500/50 dark:border-amber-400/40 hover:border-amber-500 shadow-[0_2px_12px_rgba(245,158,11,0.08)] dark:shadow-none'
+        : 'bg-white dark:bg-[#13161D] border-emerald-500/45 dark:border-emerald-400/35 hover:border-emerald-500 shadow-[0_2px_12px_rgba(16,185,129,0.06)] dark:shadow-none'
+      : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 dark:hover:border-amber-400/35';
 
-    const footerClass = isOccupied
+    const topAccentClass = isOccupied
       ? hasPending
-        ? 'border-t border-amber-200/70 dark:border-amber-800/60 bg-amber-100/50 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-950/60 text-amber-950 dark:text-amber-200'
-        : 'border-t border-emerald-200/70 dark:border-emerald-800/60 bg-emerald-100/45 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200'
-      : 'border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 text-zinc-800 dark:text-zinc-200';
+        ? 'bg-amber-500'
+        : 'bg-emerald-500'
+      : 'bg-[#ECEAE3] dark:bg-white/[0.06] group-hover:bg-amber-500/50';
 
     return (
       <div
         key={table.id}
-        className={`rounded-2xl border flex flex-col justify-between overflow-hidden transition-colors duration-150 ${cardSurfaceClass}`}
-      >
-        {/* Tap Card Body -> Opens QR & Edit/Delete Sheet */}
-        <button
-          type="button"
-          onClick={() => openTableDialog(table)}
-          aria-label={
-            lang === 'my'
-              ? `${table.code} QR နှင့် စားပွဲပြင်ဆင်ရန်`
-              : `Manage ${table.code} and QR code`
+        role="button"
+        tabIndex={0}
+        onClick={() => onTakeTableOrder(table.code)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onTakeTableOrder(table.code);
           }
-          className="group w-full flex-1 p-4 flex flex-col justify-between gap-3.5 text-left cursor-pointer active:opacity-80 transition-opacity"
-        >
-          {/* Top Row: Table Code + Subtle QR/Manage Affordance */}
-          <div className="flex items-center justify-between gap-2 w-full">
-            <span className="font-mono text-xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 tabular-nums leading-none">
+        }}
+        aria-label={`Open menu order for ${table.code}`}
+        className={`group relative overflow-hidden rounded-2xl border flex flex-col justify-between text-left cursor-pointer active:scale-[0.985] transition-all ${cardSurfaceClass}`}
+      >
+        {/* Top Status Hairline */}
+        <div className={`h-[3px] w-full transition-colors ${topAccentClass}`} />
+
+        <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+          {/* Code Badge + QR Trigger */}
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-lg font-mono text-xs sm:text-[13px] font-bold tracking-tight tabular-nums ${
+                isOccupied
+                  ? hasPending
+                    ? 'bg-amber-500 text-[#0B0D11]'
+                    : 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-[#0B0D11]'
+                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08]'
+              }`}
+            >
               {table.code}
             </span>
 
-            <span
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                isOccupied
-                  ? hasPending
-                    ? 'bg-amber-200/55 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200'
-                    : 'bg-emerald-200/50 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-100'
-              }`}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openTableDialog(table);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.stopPropagation();
+                }
+              }}
+              aria-label={`Manage ${table.code} and QR code`}
+              title="QR Code & Edit Table"
+              className="w-8 h-8 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] text-[#646873] dark:text-[#9499A6] hover:text-amber-600 dark:hover:text-amber-400 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
             >
-              <QrCode className="w-4 h-4" />
-            </span>
+              <QrCode className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          {/* Middle Info: Running Total + Status (Occupied) OR Label + Zone/Seats (Free) */}
+          {/* Primary Info */}
           {active ? (
-            <div className="w-full min-w-0 space-y-1">
-              <p className="font-mono text-lg font-bold tracking-tight text-zinc-950 dark:text-zinc-50 tabular-nums leading-tight truncate">
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-mono text-base sm:text-lg font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] tabular-nums leading-snug truncate">
                 {formatCurrency(active.total, restaurant.currency)}
               </p>
-              <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate">
+              <p className="text-xs font-medium text-[#646873] dark:text-[#9499A6] truncate">
                 {table.label}
-              </p>
-              <p className="text-[11px] font-medium truncate flex items-center gap-1.5">
-                <span
-                  className={
-                    hasPending
-                      ? 'font-semibold text-amber-700 dark:text-amber-300'
-                      : 'font-semibold text-emerald-700 dark:text-emerald-300'
-                  }
-                >
-                  {hasPending
-                    ? lang === 'my'
-                      ? 'စောင့်ဆိုင်း'
-                      : 'Pending'
-                    : lang === 'my'
-                      ? 'အသုံးပြုနေ'
-                      : 'Occupied'}
-                </span>
-                <span className="text-zinc-400 dark:text-zinc-500" aria-hidden="true">
-                  ·
-                </span>
-                <span className="font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {lang === 'my' ? `${active.count} ခု` : `${active.count} order${active.count > 1 ? 's' : ''}`}
-                  {elapsed ? ` · ${elapsed}` : ''}
-                </span>
               </p>
             </div>
           ) : (
-            <div className="w-full min-w-0 space-y-1">
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[13.5px] sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
                 {table.label}
               </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                {zoneName ? `${zoneName} · ` : ''}
-                <span className="font-mono tabular-nums">{table.seats}</span>{' '}
-                {lang === 'my' ? 'ခုံ' : 'seats'}
+              <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] truncate">
+                {zoneName || 'Main Dining'}
               </p>
             </div>
           )}
-        </button>
 
-        {/* Clean Hairline Footer Action Strip */}
-        <button
-          type="button"
-          onClick={() => onTakeTableOrder(table.code)}
-          className={`w-full min-h-[42px] px-4 flex items-center justify-between gap-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${footerClass}`}
-        >
-          <span>
-            {isOccupied
-              ? lang === 'my'
-                ? 'ထပ်မှာမည်'
-                : 'Add Order'
-              : lang === 'my'
-                ? 'အော်ဒါမှာမည်'
-                : 'Take Order'}
-          </span>
-          {isOccupied ? (
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <UtensilsCrossed className="w-3.5 h-3.5 shrink-0" />
-          )}
-        </button>
+          {/* Footer Status / Seat Strip */}
+          <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
+            {active ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      hasPending ? 'bg-amber-500' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span
+                    className={`font-semibold truncate ${
+                      hasPending
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {hasPending ? 'Pending' : 'Active'} · {active.count}
+                  </span>
+                </span>
+                {elapsed && (
+                  <span className="font-mono font-semibold text-[#7C808B] dark:text-[#9499A6] tabular-nums shrink-0">
+                    {elapsed}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="font-mono font-medium text-[#646873] dark:text-[#9499A6] tabular-nums truncate">
+                  {table.seats} seats
+                </span>
+                <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-400 shrink-0">
+                  <Plus className="w-3 h-3 stroke-[2.5]" />
+                  <span>Order</span>
+                </span>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     );
   }
 
-  const hasActiveFilters =
-    Boolean(tableSearch.trim()) || statusFilter !== 'all' || zoneFilter !== 'ALL';
+  const hasActiveFilters = Boolean(tableSearch.trim()) || zoneFilter !== 'ALL';
 
   function clearAllFilters() {
     setTableSearch('');
-    setStatusFilter('all');
     setZoneFilter('ALL');
   }
 
+  const inputClass =
+    'w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors';
+
   return (
-    <div className="space-y-4">
-      {/* Unified Search + Add Bar */}
-      <div className="flex items-center gap-2.5">
+    <div className="flex-1 flex flex-col space-y-3">
+      {/* Search + Compact Add Bar */}
+      <div className="flex items-center gap-2">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={tableSearch}
             onChange={(e) => setTableSearch(e.target.value)}
-            placeholder={
-              lang === 'my'
-                ? 'စားပွဲနံပါတ် သို့မဟုတ် ဇုန် ရှာရန်...'
-                : 'Search table, label, or zone...'
-            }
-            aria-label={lang === 'my' ? 'စားပွဲ ရှာရန်' : 'Search tables'}
-            className="w-full min-h-[44px] pl-10 pr-9 py-2 text-base sm:text-sm bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200/90 dark:border-zinc-800 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+            placeholder="Search tables..."
+            aria-label="Search tables"
+            className="w-full min-h-[42px] pl-9 pr-8 py-1 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
           />
           {tableSearch && (
             <button
               type="button"
-              aria-label={lang === 'my' ? 'ရှာဖွေမှု ရှင်းရန်' : 'Clear search'}
+              aria-label="Clear search"
               onClick={() => setTableSearch('')}
-              className="w-7 h-7 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
+              className="w-7 h-7 rounded-lg text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -655,112 +637,61 @@ export function OwnerTablesQrPanel({
         <button
           type="button"
           onClick={openAddSheet}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl shadow-xs transition-all whitespace-nowrap cursor-pointer shrink-0"
+          className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
         >
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>{t.addTableBtn}</span>
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span>Add</span>
         </button>
       </div>
 
-      {/* Interactive Filter Toolbar: Occupancy Status + Zone Tabs */}
-      {tables.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="inline-flex items-center p-1 bg-zinc-200/70 dark:bg-zinc-800/80 rounded-xl self-start">
-            {(
-              [
-                {
-                  id: 'all' as const,
-                  label: lang === 'my' ? 'အားလုံး' : 'All',
-                  count: statusCounts.all,
-                },
-                {
-                  id: 'occupied' as const,
-                  label: lang === 'my' ? 'အသုံးပြုနေ' : 'Occupied',
-                  count: statusCounts.occupied,
-                },
-                {
-                  id: 'free' as const,
-                  label: lang === 'my' ? 'အားလပ်' : 'Free',
-                  count: statusCounts.free,
-                },
-              ] as const
-            ).map((opt) => {
-              const active = statusFilter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.id)}
-                  className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      active ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-400 dark:text-zinc-500'
-                    }`}
-                  >
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {uniqueZones.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      {/* Compact Zone Tabs */}
+      {tables.length > 0 && uniqueZones.length > 1 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            type="button"
+            onClick={() => setZoneFilter('ALL')}
+            className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              zoneFilter === 'ALL'
+                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+            }`}
+          >
+            All Zones
+          </button>
+          {uniqueZones.map((zName) => {
+            const active = zoneFilter === zName;
+            return (
               <button
+                key={zName}
                 type="button"
-                onClick={() => setZoneFilter('ALL')}
-                className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  zoneFilter === 'ALL'
-                    ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                    : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                onClick={() => setZoneFilter(zName)}
+                className={`h-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
+                    : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
                 }`}
               >
-                {lang === 'my' ? 'ဇုန်အားလုံး' : 'All Zones'}
+                {zName}
               </button>
-              {uniqueZones.map((zName) => {
-                const active = zoneFilter === zName;
-                return (
-                  <button
-                    key={zName}
-                    type="button"
-                    onClick={() => setZoneFilter(zName)}
-                    className={`min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950'
-                        : 'bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
-                    }`}
-                  >
-                    {zName}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            );
+          })}
         </div>
       )}
 
       {/* Unified Spatial Floor Grid */}
       {tables.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 sm:p-12 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-3">
+        <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3">
             <UtensilsCrossed className="w-5 h-5" />
           </div>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto mb-6">
-            {lang === 'my'
-              ? 'စားပွဲများ မထည့်သွင်းရသေးပါ။ စားပွဲအသစ်ထည့်ပါ သို့မဟုတ် နမူနာစားပွဲ ၄ လုံးကို တစ်ချက်နှိပ်၍ စတင်ပါ။'
-              : 'No dining tables added yet. Add a table or generate 4 starter tables to begin.'}
+          <p className="text-sm text-[#646873] dark:text-[#9499A6] max-w-md mx-auto mb-5">
+            No dining tables added yet. Add a table or generate 4 starter tables to begin.
           </p>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={openAddSheet}
-              className="min-h-[46px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] rounded-xl transition-all cursor-pointer"
+              className="h-10 inline-flex items-center justify-center gap-1.5 px-4 text-xs sm:text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{t.addTableBtn}</span>
@@ -769,39 +700,36 @@ export function OwnerTablesQrPanel({
               type="button"
               disabled={seeding}
               onClick={handleSeedTables}
-              className="min-h-[46px] px-5 py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 active:scale-[0.98] rounded-xl transition-all cursor-pointer disabled:opacity-50"
+              className="h-10 px-4 text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
               {seeding ? t.loadingSample : t.loadSampleTablesBtn}
             </button>
           </div>
         </div>
       ) : filteredTables.length === 0 ? (
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-8 text-center">
-          <div className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 flex items-center justify-center mx-auto mb-2.5">
+        <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
+          <div className="w-10 h-10 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#7C808B] dark:text-[#7A808E] flex items-center justify-center mx-auto mb-2.5">
             <Search className="w-4 h-4" />
           </div>
-          <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-3">
-            {lang === 'my'
-              ? 'ကိုက်ညီသော စားပွဲ မတွေ့ပါ။'
-              : 'No tables match the current filter.'}
+          <p className="text-sm font-medium text-[#141720] dark:text-[#F5F3EE] mb-3">
+            No tables match the current filter.
           </p>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearAllFilters}
-              className="min-h-[38px] px-4 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 rounded-xl cursor-pointer transition-colors"
+              className="h-9 px-3.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] rounded-lg cursor-pointer transition-colors"
             >
-              {lang === 'my' ? 'စစ်ထုတ်မှု အားလုံးရှင်းမည်' : 'Clear filters'}
+              Clear filters
             </button>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {filteredTables.map((table) => renderTableTile(table))}
         </div>
       )}
 
-      {/* Hidden High-Res QR SVG Source for Crisp Canvas Export */}
       {qrTable && (
         <div
           ref={hiddenSvgWrapRef}
@@ -812,7 +740,7 @@ export function OwnerTablesQrPanel({
             value={buildTableUrl(qrTable.code)}
             size={520}
             level="H"
-            fgColor="#09090B"
+            fgColor="#141720"
             bgColor="#FFFFFF"
           />
         </div>
@@ -830,16 +758,18 @@ export function OwnerTablesQrPanel({
           <>
             <div
               data-sheet-drag-handle="true"
-              className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2.5 py-1 rounded-xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 font-mono text-sm font-bold tabular-nums shrink-0">
+                <span className="px-2.5 py-1 rounded-xl bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-mono text-sm font-bold tabular-nums shrink-0">
                   {qrTable.code}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-zinc-950 dark:text-zinc-50 truncate">{qrTable.label}</h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                    {qrTable.seats} {lang === 'my' ? 'ခုံ' : 'seats'}
+                  <h3 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                    {qrTable.label}
+                  </h3>
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                    {qrTable.seats} seats
                     {qrTable.zone ? ` · ${qrTable.zone}` : ''}
                   </p>
                 </div>
@@ -848,38 +778,37 @@ export function OwnerTablesQrPanel({
                 type="button"
                 aria-label={t.close}
                 onClick={() => setQrTable(null)}
-                className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* 2-Tab Switcher: QR Code | Edit Table */}
             <div className="px-5 pt-3.5 pb-2 shrink-0">
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-xl">
                 <button
                   type="button"
                   onClick={() => setTableDialogTab('qr')}
                   className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     tableDialogTab === 'qr'
-                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                      ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                      : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                   }`}
                 >
-                  <QrCode className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'my' ? 'QR ကုဒ်' : 'QR Code'}</span>
+                  <QrCode className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>QR Code</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTableDialogTab('edit')}
                   className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     tableDialogTab === 'edit'
-                      ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-zinc-50 shadow-xs'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                      ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                      : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                   }`}
                 >
-                  <Pencil className="w-3.5 h-3.5 shrink-0" />
-                  <span>{lang === 'my' ? 'ပြင်ဆင်ရန်' : 'Edit Table'}</span>
+                  <Pencil className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>Edit Table</span>
                 </button>
               </div>
             </div>
@@ -891,47 +820,41 @@ export function OwnerTablesQrPanel({
                     <img
                       src={qrPreviewUrl}
                       alt={`${restaurant.name} ${qrTable.code} QR Code`}
-                      className="w-full max-w-[250px] rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-xs"
+                      className="w-full max-w-[250px] rounded-2xl border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs"
                     />
                   ) : (
-                    <div className="w-full max-w-[250px] aspect-[900/1140] rounded-2xl bg-[#F4F5F7] border border-zinc-200 dark:border-zinc-700 flex flex-col items-center justify-center p-6">
+                    <div className="w-full max-w-[250px] aspect-[900/1140] rounded-2xl bg-[#F5F4F0] border border-[#E5E3DC] flex flex-col items-center justify-center p-6">
                       <QRCodeSVG
                         value={buildTableUrl(qrTable.code)}
                         size={172}
                         level="H"
-                        fgColor="#09090B"
+                        fgColor="#141720"
                         bgColor="#FFFFFF"
                       />
                     </div>
                   )}
 
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 text-center mt-3 leading-relaxed">
-                    {lang === 'my'
-                      ? 'Gallery ထဲတွင် ပုံအဖြစ်သိမ်းဆည်းပြီး Print ထုတ်ခြင်း သို့မဟုတ် မျှဝေခြင်း ပြုလုပ်နိုင်ပါသည်'
-                      : 'Save this QR card image to your phone gallery to share or print anytime'}
+                  <p className="text-xs text-[#646873] dark:text-[#9499A6] text-center mt-3 leading-relaxed">
+                    Save this QR card image to your phone gallery to share or print anytime
                   </p>
                 </div>
 
-                <div className="px-5 py-4 pb-safe border-t border-zinc-100 dark:border-zinc-800 bg-[#F4F5F7] dark:bg-zinc-950 shrink-0">
+                <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] shrink-0">
                   <button
                     type="button"
                     disabled={!qrBlob || savingQr}
                     onClick={handleSaveQrToGallery}
-                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                    className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
                   >
                     {qrSavedNotice ? (
                       <>
                         <Check className="w-4 h-4 shrink-0" />
-                        <span>
-                          {lang === 'my' ? 'Gallery ထဲသိမ်းပြီးပါပြီ' : 'Saved to Gallery'}
-                        </span>
+                        <span>Saved to Gallery</span>
                       </>
                     ) : (
                       <>
                         <Download className="w-4 h-4 shrink-0" />
-                        <span>
-                          {lang === 'my' ? 'Gallery ထဲ ပုံအဖြစ်သိမ်းမည်' : 'Save QR to Gallery'}
-                        </span>
+                        <span>Save QR to Gallery</span>
                       </>
                     )}
                   </button>
@@ -944,8 +867,8 @@ export function OwnerTablesQrPanel({
               >
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      {lang === 'my' ? 'စားပွဲကုဒ် (T-01) *' : 'Code (T-01) *'}
+                    <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                      Code (T-01) *
                     </label>
                     <input
                       type="text"
@@ -954,31 +877,31 @@ export function OwnerTablesQrPanel({
                       value={editCode}
                       onChange={(e) => setEditCode(e.target.value)}
                       placeholder="T-01"
-                      className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                      className={`${inputClass} font-mono`}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                      {lang === 'my' ? 'ထိုင်ခုံအရေအတွက်' : 'Seats'}
+                    <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                      Seats
                     </label>
-                    <div className="min-h-[46px] p-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl flex items-center justify-between">
+                    <div className="min-h-[46px] p-1 bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl flex items-center justify-between">
                       <button
                         type="button"
                         aria-label="Decrease seats"
                         onClick={() => setEditSeats((s) => Math.max(1, s - 1))}
-                        className="w-9 h-9 rounded-lg bg-white dark:bg-zinc-700 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
+                        className="w-9 h-9 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                      <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                         {editSeats}
                       </span>
                       <button
                         type="button"
                         aria-label="Increase seats"
                         onClick={() => setEditSeats((s) => Math.min(30, s + 1))}
-                        className="w-9 h-9 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                        className="w-9 h-9 rounded-lg bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -987,8 +910,8 @@ export function OwnerTablesQrPanel({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                    {lang === 'my' ? 'စားပွဲအမည် *' : 'Table Label *'}
+                  <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                    Table Label *
                   </label>
                   <input
                     type="text"
@@ -996,69 +919,55 @@ export function OwnerTablesQrPanel({
                     maxLength={BLUEPRINT_LIMITS.TABLE_LABEL_MAX}
                     value={editLabel}
                     onChange={(e) => setEditLabel(e.target.value)}
-                    className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                    className={inputClass}
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                    {lang === 'my' ? 'နေရာ / ဇုန်' : 'Zone / Area'}
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={BLUEPRINT_LIMITS.TABLE_ZONE_MAX}
-                    value={editZone}
-                    onChange={(e) => setEditZone(e.target.value)}
-                    placeholder="Main Hall"
-                    className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
-                  />
-                </div>
+                <CreatableSelectField
+                  key={qrTable.id}
+                  label="Zone / Area"
+                  allowEmpty
+                  value={editZone}
+                  onChange={setEditZone}
+                  options={uniqueZones.length > 0 ? uniqueZones : ['Main Hall', 'Window', 'VIP Room']}
+                  maxLength={BLUEPRINT_LIMITS.TABLE_ZONE_MAX}
+                  newPlaceholder="Enter new zone (e.g. Patio)..."
+                />
 
                 {editError && (
-                  <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl p-3">
+                  <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
                     {editError}
                   </p>
                 )}
 
                 {editSavedNotice && (
-                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3">
                     <Check className="w-4 h-4 shrink-0" />
-                    <span>
-                      {lang === 'my'
-                        ? 'စားပွဲအချက်အလက် သိမ်းဆည်းပြီးပါပြီ'
-                        : 'Table details updated'}
-                    </span>
+                    <span>Table details updated</span>
                   </div>
                 )}
 
                 <button
                   type="submit"
                   disabled={savingEdit || !editCode.trim()}
-                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
                 >
                   <Check className="w-4 h-4 shrink-0" />
-                  <span>
-                    {savingEdit
-                      ? t.saving
-                      : lang === 'my'
-                        ? 'ပြင်ဆင်မှု သိမ်းဆည်းမည်'
-                        : 'Save Changes'}
-                  </span>
+                  <span>{savingEdit ? t.saving : 'Save Changes'}</span>
                 </button>
 
-                {/* Safe 2-Step Delete Table Section */}
-                <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06]">
                   {confirmDeleteTable ? (
-                    <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-red-700 dark:text-red-300">
-                        {lang === 'my' ? 'ဤစားပွဲကို ဖျက်မလား?' : 'Delete this table?'}
+                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                        Delete this table?
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           disabled={deletingTable}
                           onClick={() => setConfirmDeleteTable(false)}
-                          className="min-h-[36px] px-3 py-1 text-xs font-semibold text-zinc-700 dark:text-zinc-200 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-lg cursor-pointer"
+                          className="min-h-[36px] px-3 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg cursor-pointer"
                         >
                           {t.cancel}
                         </button>
@@ -1066,7 +975,7 @@ export function OwnerTablesQrPanel({
                           type="button"
                           disabled={deletingTable}
                           onClick={() => handleDeleteTable(qrTable)}
-                          className="min-h-[36px] px-3 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                          className="min-h-[36px] px-3 py-1 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 rounded-lg cursor-pointer"
                         >
                           {t.deleteItem}
                         </button>
@@ -1076,10 +985,10 @@ export function OwnerTablesQrPanel({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteTable(true)}
-                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-colors cursor-pointer"
+                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>{lang === 'my' ? 'ဤစားပွဲကို ဖျက်မည်' : 'Delete this table'}</span>
+                      <span>Delete this table</span>
                     </button>
                   )}
                 </div>
@@ -1099,14 +1008,14 @@ export function OwnerTablesQrPanel({
       >
         <div
           data-sheet-drag-handle="true"
-          className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
         >
-          <h3 className="text-base font-bold text-zinc-950 dark:text-zinc-50">{t.addTableBtn}</h3>
+          <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">{t.addTableBtn}</h3>
           <button
             type="button"
             aria-label={t.close}
             onClick={() => setAddSheetOpen(false)}
-            className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1118,8 +1027,8 @@ export function OwnerTablesQrPanel({
         >
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                {lang === 'my' ? 'စားပွဲကုဒ် (T-01) *' : 'Code (T-01) *'}
+              <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                Code (T-01) *
               </label>
               <input
                 type="text"
@@ -1128,31 +1037,31 @@ export function OwnerTablesQrPanel({
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="T-01"
-                className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm font-mono bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+                className={`${inputClass} font-mono`}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                {lang === 'my' ? 'ထိုင်ခုံအရေအတွက်' : 'Seats'}
+              <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                Seats
               </label>
-              <div className="min-h-[46px] p-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 rounded-xl flex items-center justify-between">
+              <div className="min-h-[46px] p-1 bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl flex items-center justify-between">
                 <button
                   type="button"
                   aria-label="Decrease seats"
                   onClick={() => setSeats((s) => Math.max(1, s - 1))}
-                  className="w-9 h-9 rounded-lg bg-white dark:bg-zinc-700 text-zinc-950 dark:text-zinc-50 flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs active:scale-95 transition-transform cursor-pointer"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="font-mono text-sm font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
+                <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                   {seats}
                 </span>
                 <button
                   type="button"
                   aria-label="Increase seats"
                   onClick={() => setSeats((s) => Math.min(30, s + 1))}
-                  className="w-9 h-9 rounded-lg bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -1161,8 +1070,8 @@ export function OwnerTablesQrPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-              {lang === 'my' ? 'စားပွဲအမည် *' : 'Table Label *'}
+            <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+              Table Label *
             </label>
             <input
               type="text"
@@ -1170,26 +1079,23 @@ export function OwnerTablesQrPanel({
               maxLength={BLUEPRINT_LIMITS.TABLE_LABEL_MAX}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
+              className={inputClass}
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-              {lang === 'my' ? 'နေရာ / ဇုန်' : 'Zone / Area'}
-            </label>
-            <input
-              type="text"
-              maxLength={BLUEPRINT_LIMITS.TABLE_ZONE_MAX}
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-              placeholder="Main Hall"
-              className="w-full min-h-[46px] px-3.5 py-2 text-base sm:text-sm bg-white dark:bg-zinc-950/60 text-zinc-950 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-xl focus:outline-none focus:border-zinc-950 dark:focus:border-zinc-300 transition-colors"
-            />
-          </div>
+          <CreatableSelectField
+            key={`add-zone-${addSheetOpen}`}
+            label="Zone / Area"
+            allowEmpty
+            value={zone}
+            onChange={setZone}
+            options={uniqueZones.length > 0 ? uniqueZones : ['Main Hall', 'Window', 'VIP Room']}
+            maxLength={BLUEPRINT_LIMITS.TABLE_ZONE_MAX}
+            newPlaceholder="Enter new zone (e.g. Patio)..."
+          />
 
           {error && (
-            <p className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl p-3">
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
               {error}
             </p>
           )}
@@ -1198,14 +1104,14 @@ export function OwnerTablesQrPanel({
             <button
               type="button"
               onClick={() => setAddSheetOpen(false)}
-              className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/80 dark:hover:bg-zinc-700 rounded-xl cursor-pointer transition-colors"
+              className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] rounded-xl cursor-pointer transition-colors"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={adding || !code.trim()}
-              className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white dark:text-zinc-950 bg-zinc-950 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+              className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{adding ? t.saving : t.addTableBtn}</span>

@@ -418,8 +418,8 @@ export function BottomSheet({
 
   const panelShapeClass =
     desktopVariant === 'drawer'
-      ? `w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-[26px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-zinc-200 dark:border-zinc-800 shadow-2xl`
-      : `w-full ${maxWidthClass} max-h-[92dvh] rounded-t-[26px] sm:rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-2xl`;
+      ? `w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-[#E5E3DC] dark:border-white/[0.08] shadow-2xl`
+      : `w-full ${maxWidthClass} max-h-[92dvh] rounded-t-[28px] sm:rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] shadow-2xl`;
 
   const sheetNode = (
     <div
@@ -436,19 +436,19 @@ export function BottomSheet({
         }
         pointerDownOnBackdropRef.current = false;
       }}
-      className={`fixed inset-0 z-50 bg-zinc-950/45 dark:bg-black/65 backdrop-blur-[3px] flex overscroll-none touch-none ${backdropLayoutClass}`}
+      className={`fixed inset-0 z-50 bg-[#0B0D11]/55 dark:bg-black/75 backdrop-blur-[4px] flex overscroll-none touch-none ${backdropLayoutClass}`}
     >
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className={`relative bg-white dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50 overflow-hidden flex flex-col animate-sheet-up overscroll-contain touch-pan-y will-change-transform ${panelShapeClass} ${panelClassName}`}
+        className={`relative bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] overflow-hidden flex flex-col animate-sheet-up overscroll-contain touch-pan-y will-change-transform ${panelShapeClass} ${panelClassName}`}
       >
         {handleStyle === 'bar' && (
           <div
             data-sheet-drag-handle="true"
             className="sm:hidden pt-3 pb-1.5 flex justify-center shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
           >
-            <div className="w-9 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+            <div className="w-10 h-1 rounded-full bg-[#D8D4CA] dark:bg-white/20" />
           </div>
         )}
 
