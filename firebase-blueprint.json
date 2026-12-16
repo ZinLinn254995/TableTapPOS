@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "OwnerProfile": {
+      "title": "OwnerProfile",
+      "description": "Private profile document for an authenticated restaurant owner. Strictly isolated to prevent PII leaks.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Owner display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Owner private email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when owner profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when owner profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Restaurant": {
+      "title": "Restaurant",
+      "description": "Public restaurant storefront metadata for Digital Menu and QR ordering. Contains no private owner PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the shop owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the restaurant or cafe.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short restaurant description or welcome line.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "cuisine": {
+          "type": "string",
+          "description": "Primary cuisine or shop type.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "city": {
+          "type": "string",
+          "description": "City or township label.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code used for menu pricing.",
+          "enum": ["MMK", "USD", "THB"]
+        },
+        "coverImage": {
+          "type": "string",
+          "description": "Relative asset path or HTTPS image URL for restaurant header.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the restaurant is currently open for public QR menu browsing and ordering."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the restaurant was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the restaurant was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "tagline",
+        "cuisine",
+        "city",
+        "currency",
+        "coverImage",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A dish, drink, or dessert item belonging to a restaurant's digital menu.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Primary dish title (Burmese or English).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "Optional secondary English or alternate dish title.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Short appetizing description of ingredients and flavor.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "description": "Menu category name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "price": {
+          "type": "number",
+          "description": "Menu price in the restaurant's currency (0 to 10,000,000)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Relative local asset path or image URL.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Whether the dish is currently in stock."
+        },
+        "isPopular": {
+          "type": "boolean",
+          "description": "Highlights chef recommended or popular items."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display ordering index (0 to 1000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "ownerId",
+        "name",
+        "nameEn",
+        "description",
+        "category",
+        "price",
+        "imageUrl",
+        "isAvailable",
+        "isPopular",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DiningTable": {
+      "title": "DiningTable",
+      "description": "A physical dining table or counter station mapped to a scannable QR menu link.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Short table code embedded in QR URLs (e.g. T-01, VIP-1).",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-friendly table display label.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "seats": {
+          "type": "number",
+          "description": "Number of seats at this table (1 to 30)."
+        },
+        "zone": {
+          "type": "string",
+          "description": "Dining area or floor zone (e.g. Main Hall, Garden).",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the table QR is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "ownerId",
+        "code",
+        "label",
+        "seats",
+        "zone",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A guest QR order placed without requiring a customer account, fulfilled by the restaurant owner.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Short display ticket number (e.g. ORD-4821).",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "tableCode": {
+          "type": "string",
+          "description": "Table code from QR scan or guest selection.",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestLabel": {
+          "type": "string",
+          "description": "Optional non-PII first name or nickname left by guest.",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional overall kitchen note.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1 to 30) of ordered dish objects with itemId, name, price, quantity, and note."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total order price in restaurant currency (0 to 50,000,000)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code matching the restaurant.",
+          "enum": ["MMK", "USD", "THB"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Order fulfillment and payment status.",
+          "enum": ["pending", "preparing", "ready", "served", "paid", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was placed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest status update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "orderNumber",
+        "tableCode",
+        "guestLabel",
+        "note",
+        "items",
+        "totalAmount",
+        "currency",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/owners/{ownerId}": {
+      "schema": { "$ref": "#/entities/OwnerProfile" },
+      "description": "Private profile records for authenticated shop owners."
+    },
+    "/restaurants/{restaurantId}": {
+      "schema": { "$ref": "#/entities/Restaurant" },
+      "description": "Public restaurant storefront profiles owned by shop owners."
+    },
+    "/restaurants/{restaurantId}/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Digital menu dishes belonging to a restaurant."
+    },
+    "/restaurants/{restaurantId}/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/DiningTable" },
+      "description": "Dining tables with scannable QR ordering links."
+    },
+    "/restaurants/{restaurantId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Owner live orders and Owner History ledger submitted via QR ordering and managed by the restaurant owner."
+    },
+    "/restaurants/{restaurantId}/customerHistory/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Separate guest-facing table order status and payment history (read-only for customers; owner can clear for new guests without affecting Owner History)."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sarpwe — Digital Menu & QR Ordering",
+  "description": "Digital Menu and QR table ordering platform where customers order instantly without an account and restaurant owners manage menus, QR codes, and live orders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
