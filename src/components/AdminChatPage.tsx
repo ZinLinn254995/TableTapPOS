@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowLeft,
@@ -9,22 +9,13 @@ import {
   Eraser,
   Flag,
   History,
-  Info,
-  Mail,
   MessageSquare,
-  PanelRightClose,
-  PanelRightOpen,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
-  Store,
-  Tag,
-  UserCheck,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
-  SUPPORT_CHAT_TAG_OPTIONS,
   type AdminUserSummary,
   type PlatformPlansConfig,
   type SupportChatHistoryEvent,
@@ -35,16 +26,13 @@ import {
   type SupportChatStatus,
   type ThemeMode,
 } from '../types';
-import { t } from '../i18n';
 import {
-  adminUpdateUserSubscription,
   createEmptySupportChatMeta,
   filterActiveSupportMessages,
   getSupportChatRoomId,
   sendSupportChatHistoryEvent,
   sendSupportChatMessage,
 } from '../services/firestoreService';
-import { BottomSheet } from './BottomSheet';
 import { CustomSelect } from './CustomSelect';
 import { SupportChatPanel } from './SupportChatPanel';
 
@@ -158,7 +146,7 @@ export function AdminChatPage({
   chatLastSeenByRoom,
   onMarkRoomSeen,
   onManageUser,
-  onRefreshUsers,
+  onRefreshUsers: _onRefreshUsers,
 }: AdminChatPageProps) {
   const [inboxSearch, setInboxSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
@@ -167,12 +155,12 @@ export function AdminChatPage({
   const [inChatSearchQuery, setInChatSearchQuery] = useState('');
   const [chatToolsOpen, setChatToolsOpen] = useState(false);
   const [showArchivedHistory, setShowArchivedHistory] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   const userByUid = useMemo(() => {
     const map = new Map<string, AdminUserSummary>();
@@ -308,6 +296,79 @@ export function AdminChatPage({
     }
   }, [safeSelectedCustomerUid, activeRoomId, chatMessagesByRoom, onMarkRoomSeen]);
 
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const vv = window.visualViewport;
+    let rafId = 0;
+    const timers: number[] = [];
+
+    const syncViewport = () => {
+      if (shell.offsetParent === null) return;
+      if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+        window.scrollTo(0, 0);
+      }
+      if (shell.scrollTop !== 0) {
+        shell.scrollTop = 0;
+      }
+      if (mainRef.current && mainRef.current.scrollTop !== 0) {
+        mainRef.current.scrollTop = 0;
+      }
+      if (!vv || Math.abs(vv.scale - 1) >= 0.05) {
+        document.documentElement.style.removeProperty('--vvh');
+        document.documentElement.style.removeProperty('--vv-offset');
+        shell.removeAttribute('data-vv-shifted');
+        return;
+      }
+      const isKeyboardResized = vv.height < window.innerHeight - 40;
+      const offsetTop = Math.max(0, Math.round(vv.offsetTop));
+      if (isKeyboardResized || offsetTop > 1) {
+        document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+        if (offsetTop > 1) {
+          document.documentElement.style.setProperty('--vv-offset', `${offsetTop}px`);
+          shell.setAttribute('data-vv-shifted', 'true');
+        } else {
+          document.documentElement.style.removeProperty('--vv-offset');
+          shell.removeAttribute('data-vv-shifted');
+        }
+      } else {
+        document.documentElement.style.removeProperty('--vvh');
+        document.documentElement.style.removeProperty('--vv-offset');
+        shell.removeAttribute('data-vv-shifted');
+      }
+    };
+
+    const scheduleSync = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(syncViewport);
+    };
+
+    const onFocusIn = () => {
+      scheduleSync();
+      timers.push(window.setTimeout(syncViewport, 120));
+      timers.push(window.setTimeout(syncViewport, 300));
+    };
+
+    syncViewport();
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('focusin', onFocusIn);
+    return () => {
+      cancelAnimationFrame(rafId);
+      timers.forEach((id) => window.clearTimeout(id));
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('scroll', scheduleSync);
+      window.removeEventListener('focusin', onFocusIn);
+      document.documentElement.style.removeProperty('--vvh');
+      document.documentElement.style.removeProperty('--vv-offset');
+      shell.removeAttribute('data-vv-shifted');
+    };
+  }, []);
+
   const activeThreadStats = useMemo(() => {
     const activeMsgs = filterActiveSupportMessages(selectedMessages, selectedMeta);
     const archivedCount = Math.max(0, selectedMessages.length - activeMsgs.length);
@@ -347,40 +408,6 @@ export function AdminChatPage({
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Action failed');
-    } finally {
-      setActionBusy(null);
-    }
-  }
-
-  async function handleQuickProUpgrade(days: number) {
-    if (!selectedUser || actionBusy) return;
-    setActionBusy(`upgrade-${days}`);
-    setActionError(null);
-    try {
-      const base =
-        selectedUser.expiresAtMs && selectedUser.expiresAtMs > Date.now()
-          ? selectedUser.expiresAtMs
-          : Date.now();
-      const nextExpiresMs = base + days * 24 * 60 * 60 * 1000;
-      await adminUpdateUserSubscription(
-        {
-          uid: selectedUser.uid,
-          email: selectedUser.email,
-          displayName: selectedUser.displayName,
-          plan: 'pro',
-          status: selectedUser.status,
-          expiresAtMs: nextExpiresMs,
-          adminNote:
-            selectedUser.adminNote || `Pro Plan activated via Support Chat (+${days}d)`,
-          createdAtMs: selectedUser.createdAtMs,
-        },
-        user
-      );
-      await onRefreshUsers();
-      setActionNotice(`Upgraded ${activeCustomerName} to ${savedPlans.pro.name} (+${days} days).`);
-      window.setTimeout(() => setActionNotice(null), 3500);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not update plan');
     } finally {
       setActionBusy(null);
     }
@@ -460,300 +487,11 @@ export function AdminChatPage({
     URL.revokeObjectURL(url);
   }
 
-  function renderInspectorContent() {
-    if (!safeSelectedCustomerUid) return null;
-    const isClaimedByMe = selectedMeta.assignedAdminUid === user.uid;
-
-    return (
-      <div className="p-4 space-y-5 overflow-y-auto overscroll-contain flex-1">
-        {/* Customer & Plan Summary */}
-        <section className="space-y-3">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-                Customer Profile
-              </p>
-              <h4 className="text-sm font-extrabold text-[#141720] dark:text-[#F5F3EE] truncate mt-0.5">
-                {activeCustomerName}
-              </h4>
-              <p className="text-xs text-[#646873] dark:text-[#9499A6] flex items-center gap-1.5 mt-0.5 truncate">
-                <Mail className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="truncate">{activeCustomerEmail || safeSelectedCustomerUid}</span>
-              </p>
-            </div>
-            {selectedUser && (
-              <span
-                className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase shrink-0 ${
-                  selectedUser.effectivePlan === 'pro'
-                    ? 'bg-amber-500 text-[#0B0D11]'
-                    : 'bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6]'
-                }`}
-              >
-                {selectedUser.effectivePlan === 'pro'
-                  ? savedPlans.pro.badgeText
-                  : savedPlans.free.badgeText}
-              </span>
-            )}
-          </div>
-
-          {selectedUser && (
-            <div className="p-3 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#646873] dark:text-[#9499A6] font-medium">Status</span>
-                <span
-                  className={`font-bold ${
-                    selectedUser.status === 'suspended'
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-emerald-700 dark:text-emerald-300'
-                  }`}
-                >
-                  {selectedUser.status === 'suspended' ? 'Suspended' : 'Active'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#646873] dark:text-[#9499A6] font-medium">Pro Validity</span>
-                <span className="font-mono font-semibold text-[#141720] dark:text-[#F5F3EE]">
-                  {selectedUser.plan === 'pro'
-                    ? selectedUser.expiresAtMs
-                      ? new Date(selectedUser.expiresAtMs).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })
-                      : 'Lifetime'
-                    : 'Free Tier'}
-                </span>
-              </div>
-
-              {/* Instant Pro Plan Quick Actions right inside Chat */}
-              <div className="pt-2 border-t border-[#E5E3DC] dark:border-white/[0.08] space-y-1.5">
-                <p className="text-[11px] font-bold text-[#4A4E59] dark:text-[#C8CCD6] flex items-center gap-1.5">
-                  <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>Quick Pro Activation</span>
-                </p>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[
-                    { days: 30, label: '+30d' },
-                    { days: 90, label: '+90d' },
-                    { days: 365, label: '+1yr' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.days}
-                      type="button"
-                      disabled={Boolean(actionBusy)}
-                      onClick={() => void handleQuickProUpgrade(opt.days)}
-                      className="h-8 text-[11px] font-bold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500 text-[#141720] dark:text-[#F5F3EE] rounded-lg cursor-pointer transition-colors disabled:opacity-50"
-                    >
-                      {actionBusy === `upgrade-${opt.days}` ? '...' : opt.label}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onManageUser(selectedUser)}
-                  className="w-full h-9 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl cursor-pointer transition-colors"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>Full Plan & Note Editor</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Owned Shops */}
-          {selectedUser && selectedUser.shops.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-                Owned Shops ({selectedUser.shops.length})
-              </p>
-              <div className="space-y-1.5">
-                {selectedUser.shops.map((shop) => (
-                  <div
-                    key={shop.id}
-                    className="px-3 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Store className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-                          {shop.name}
-                        </p>
-                        <p className="text-[10px] text-[#646873] dark:text-[#9499A6] truncate">
-                          {shop.cuisine}
-                          {shop.city ? ` · ${shop.city}` : ''}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold shrink-0 ${
-                        shop.isActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#7C808B]'
-                      }`}
-                    >
-                      {shop.isActive ? 'Live' : 'Paused'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Admin Assignment & Tags */}
-        <section className="pt-4 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-              Ticket Ownership & Tags
-            </p>
-            <button
-              type="button"
-              disabled={Boolean(actionBusy)}
-              onClick={() =>
-                void runHistoryEvent(
-                  'claim',
-                  {
-                    eventType: 'claim_ticket',
-                    assignedAdminUid: isClaimedByMe ? null : user.uid,
-                    assignedAdminName: isClaimedByMe
-                      ? null
-                      : user.displayName || user.email || 'Admin',
-                  },
-                  isClaimedByMe ? 'Ticket unassigned' : 'Ticket assigned to you'
-                )
-              }
-              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                isClaimedByMe
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500'
-              }`}
-            >
-              <UserCheck className="w-3 h-3" />
-              <span>{isClaimedByMe ? 'Claimed by You' : 'Claim Ticket'}</span>
-            </button>
-          </div>
-
-          {selectedMeta.assignedAdminName && !isClaimedByMe && (
-            <p className="text-xs text-[#646873] dark:text-[#9499A6]">
-              Currently handled by{' '}
-              <span className="font-bold text-[#141720] dark:text-[#F5F3EE]">
-                {selectedMeta.assignedAdminName}
-              </span>
-            </p>
-          )}
-
-          <div className="flex flex-wrap gap-1.5">
-            {SUPPORT_CHAT_TAG_OPTIONS.map((tagName) => {
-              const active = selectedMeta.tags.includes(tagName);
-              return (
-                <button
-                  key={tagName}
-                  type="button"
-                  disabled={Boolean(actionBusy)}
-                  onClick={() =>
-                    void runHistoryEvent(`tag-${tagName}`, {
-                      eventType: 'tag_toggle',
-                      tag: tagName,
-                    })
-                  }
-                  className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] border border-[#E5E3DC] dark:border-white/[0.08] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                  }`}
-                >
-                  <Tag className="w-3 h-3" />
-                  <span>{tagName}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Chat History Statistics & Audit Log */}
-        <section className="pt-4 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6] flex items-center gap-1.5">
-              <History className="w-3.5 h-3.5" />
-              <span>Chat History Manager</span>
-            </p>
-            <button
-              type="button"
-              onClick={handleExportTranscript}
-              className="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Download className="w-3 h-3" />
-              <span>Export .txt</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]">
-              <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6]">
-                Active Messages
-              </p>
-              <p className="font-mono text-base font-extrabold tabular-nums mt-0.5">
-                {activeThreadStats.activeCount}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]">
-              <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6]">
-                Archived / Removed
-              </p>
-              <p className="font-mono text-base font-extrabold tabular-nums mt-0.5">
-                {activeThreadStats.archivedCount}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]">
-              <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6]">
-                Customer Sent
-              </p>
-              <p className="font-mono text-base font-extrabold tabular-nums mt-0.5">
-                {activeThreadStats.customerCount}
-              </p>
-            </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]">
-              <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6]">
-                Admin Replies
-              </p>
-              <p className="font-mono text-base font-extrabold tabular-nums mt-0.5">
-                {activeThreadStats.adminCount}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
-              History Timeline ({selectedMeta.eventLog.length})
-            </p>
-            {selectedMeta.eventLog.length === 0 ? (
-              <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] py-1">
-                No status changes, clears, or moderation actions recorded yet.
-              </p>
-            ) : (
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {selectedMeta.eventLog.slice(0, 20).map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="text-[11px] leading-snug text-[#4A4E59] dark:text-[#C8CCD6] border-b border-[#EFECE6] dark:border-white/[0.05] pb-1.5 last:border-b-0"
-                  >
-                    <span className="font-bold text-[#141720] dark:text-[#F5F3EE]">
-                      {ev.actorName}
-                    </span>{' '}
-                    <span>{formatEventDescription(ev)}</span>
-                    <span className="block text-[10px] text-[#7C808B] dark:text-[#7A808E] mt-0.5">
-                      {formatRelativeChatTime(ev.createdAtMs)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-    );
-  }
-
   return (
-    <div className="h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col overflow-hidden">
+    <div
+      ref={shellRef}
+      className="app-shell-viewport overflow-clip bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col"
+    >
       {/* Dedicated Top Header (hidden on mobile when a conversation is open to maximize chat space) */}
       <header
         className={`shrink-0 bg-white dark:bg-[#13161D] border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-5 pt-safe ${
@@ -788,14 +526,8 @@ export function AdminChatPage({
         </div>
       </header>
 
-      {/* Main Dedicated 3-Pane Workspace */}
-      <div
-        className={`flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] ${
-          safeSelectedCustomerUid && inspectorOpen
-            ? 'xl:grid-cols-[330px_minmax(0,1fr)_330px]'
-            : 'xl:grid-cols-[330px_minmax(0,1fr)]'
-        }`}
-      >
+      {/* Main Dedicated 2-Pane Workspace */}
+      <div className="flex-1 min-h-0 overflow-clip grid grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[330px_minmax(0,1fr)]">
         {/* Left Pane: Shared Inbox + Queue Filters + New Chat */}
         <aside
           className={`bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] flex flex-col min-h-0 ${
@@ -965,7 +697,8 @@ export function AdminChatPage({
 
         {/* Center Pane: Full-Height Multi-Admin Conversation & History Toolbar */}
         <main
-          className={`flex flex-col min-h-0 bg-white dark:bg-[#13161D] ${
+          ref={mainRef}
+          className={`flex flex-col flex-1 min-h-0 overflow-clip bg-white dark:bg-[#13161D] ${
             safeSelectedCustomerUid ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -1045,30 +778,6 @@ export function AdminChatPage({
                     <SlidersHorizontal className="w-4 h-4" />
                     {(showArchivedHistory || selectedMeta.status !== 'open') && !chatToolsOpen && (
                       <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setMobileInspectorOpen(true)}
-                    aria-label="Customer info & history"
-                    title="Customer info & history"
-                    className="xl:hidden w-9 h-9 rounded-full text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer transition-colors"
-                  >
-                    <Info className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setInspectorOpen((v) => !v)}
-                    aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
-                    title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
-                    className="hidden xl:flex w-9 h-9 rounded-full text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] items-center justify-center cursor-pointer transition-colors"
-                  >
-                    {inspectorOpen ? (
-                      <PanelRightClose className="w-4 h-4" />
-                    ) : (
-                      <PanelRightOpen className="w-4 h-4" />
                     )}
                   </button>
                 </div>
@@ -1350,48 +1059,7 @@ export function AdminChatPage({
             </div>
           )}
         </main>
-
-        {/* Right Pane (xl Desktop): Customer Context, Quick Pro Upgrade & History Manager */}
-        {safeSelectedCustomerUid && inspectorOpen && (
-          <aside className="hidden xl:flex flex-col min-h-0 bg-white dark:bg-[#13161D] border-l border-[#E5E3DC] dark:border-white/[0.08]">
-            <div className="px-4 py-3 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Context &amp; History</span>
-              </span>
-            </div>
-            {renderInspectorContent()}
-          </aside>
-        )}
       </div>
-
-      {/* Mobile / Tablet Inspector Drawer Sheet */}
-      <BottomSheet
-        open={mobileInspectorOpen && Boolean(safeSelectedCustomerUid)}
-        onClose={() => setMobileInspectorOpen(false)}
-        desktopVariant="drawer"
-        maxWidthClass="sm:max-w-md"
-        handleStyle="bar"
-        ariaLabel="Customer Context & Chat History"
-      >
-        <div
-          data-sheet-drag-handle="true"
-          className="px-4 py-3 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
-        >
-          <span className="text-sm font-extrabold text-[#141720] dark:text-[#F5F3EE]">
-            Customer Context &amp; History
-          </span>
-          <button
-            type="button"
-            aria-label={t.close}
-            onClick={() => setMobileInspectorOpen(false)}
-            className="w-8 h-8 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        {renderInspectorContent()}
-      </BottomSheet>
     </div>
   );
 }

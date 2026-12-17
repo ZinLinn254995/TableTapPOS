@@ -107,7 +107,7 @@ export function SupportChatPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [mutatingMsgId, setMutatingMsgId] = useState<string | null>(null);
   const [activeActionMsgId, setActiveActionMsgId] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const feedRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messageElRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -150,10 +150,26 @@ export function SupportChatPanel({
   }, [messages, roomMeta, showArchivedHistory, normalizedSearch]);
 
   useEffect(() => {
-    if (!normalizedSearch) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }
+    const feed = feedRef.current;
+    if (!feed || normalizedSearch) return;
+    feed.scrollTo({ top: feed.scrollHeight, behavior: 'smooth' });
   }, [displayedMessages.length, normalizedSearch]);
+
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (!feed || typeof ResizeObserver === 'undefined') return;
+    let prevHeight = feed.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const nextHeight = feed.clientHeight;
+      const delta = prevHeight - nextHeight;
+      if (delta > 1) {
+        feed.scrollTop += delta;
+      }
+      prevHeight = nextHeight;
+    });
+    observer.observe(feed);
+    return () => observer.disconnect();
+  }, []);
 
   const pinnedMessage = useMemo(() => {
     if (!roomMeta?.pinnedMessageId) return null;
@@ -182,9 +198,11 @@ export function SupportChatPanel({
   }
 
   function scrollToMessage(msgId: string) {
+    const feed = feedRef.current;
     const el = messageElRefs.current[msgId];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (feed && el) {
+      const targetTop = el.offsetTop - feed.clientHeight / 2 + el.clientHeight / 2;
+      feed.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     }
   }
 
@@ -215,7 +233,7 @@ export function SupportChatPanel({
   const deletedMap = roomMeta?.deletedMessages || {};
 
   return (
-    <div className="relative flex flex-col flex-1 h-full min-h-0 bg-[#FAF9F6] dark:bg-[#0B0D11]/60">
+    <div className="relative flex flex-col flex-1 min-h-0 bg-[#FAF9F6] dark:bg-[#0B0D11]/60">
       {/* Compact Pinned Message Banner (only when a message is pinned) */}
       {pinnedMessage && (
         <div className="px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/20 flex items-center justify-between gap-2.5 shrink-0">
@@ -247,7 +265,8 @@ export function SupportChatPanel({
 
       {/* Clean Spacious Messages Feed */}
       <div
-        className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-4 sm:px-5 sm:pt-4 space-y-2"
+        ref={feedRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-4 sm:px-5 sm:pt-4 space-y-2"
         onClick={() => setActiveActionMsgId(null)}
       >
         {displayedMessages.length === 0 ? (
@@ -563,7 +582,6 @@ export function SupportChatPanel({
           })
         )}
         <div
-          ref={bottomRef}
           className={displayedMessages.length === 0 ? 'h-0' : 'h-24 shrink-0'}
         />
       </div>
