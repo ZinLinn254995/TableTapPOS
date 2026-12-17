@@ -168,13 +168,17 @@ export function OwnerDashboardView({
     setPlansModalOpen(true);
   }, []);
 
-  const openSupportChat = useCallback((prefillDraft?: string) => {
-    setPlansModalOpen(false);
-    setSupportChatInitialDraft(prefillDraft || null);
-    setSupportChatSearchOpen(false);
-    setSupportChatSearchQuery('');
-    setSupportChatOpen(true);
-  }, []);
+  const openSupportChat = useCallback(
+    (prefillDraft?: string) => {
+      if (isAdmin) return;
+      setPlansModalOpen(false);
+      setSupportChatInitialDraft(prefillDraft || null);
+      setSupportChatSearchOpen(false);
+      setSupportChatSearchQuery('');
+      setSupportChatOpen(true);
+    },
+    [isAdmin]
+  );
 
   const closeSupportChat = useCallback(() => {
     setSupportChatOpen(false);
@@ -183,7 +187,13 @@ export function OwnerDashboardView({
   }, []);
 
   useEffect(() => {
-    if (!supportChatOpen) return;
+    if (isAdmin && supportChatOpen) {
+      setSupportChatOpen(false);
+    }
+  }, [isAdmin, supportChatOpen]);
+
+  useEffect(() => {
+    if (!supportChatOpen || isAdmin) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -302,7 +312,7 @@ export function OwnerDashboardView({
   }, [authReady, user]);
 
   useEffect(() => {
-    if (!authReady || !uid) {
+    if (!authReady || !uid || isAdmin) {
       setSupportMessages([]);
       setSupportRoomMeta(createEmptySupportChatMeta());
       setOwnerChatLastSeenMs(0);
@@ -326,14 +336,14 @@ export function OwnerDashboardView({
     return () => {
       unsubChat();
     };
-  }, [authReady, uid]);
+  }, [authReady, uid, isAdmin]);
 
   const unreadSupportCount = useMemo(() => {
-    if (!uid || supportChatOpen) return 0;
+    if (!uid || isAdmin || supportChatOpen) return 0;
     return supportMessages.filter(
       (m) => m.senderRole === 'admin' && m.createdAtMs > ownerChatLastSeenMs
     ).length;
-  }, [uid, supportChatOpen, supportMessages, ownerChatLastSeenMs]);
+  }, [uid, isAdmin, supportChatOpen, supportMessages, ownerChatLastSeenMs]);
 
   useEffect(() => {
     if (!supportChatOpen || !uid) return;
@@ -713,8 +723,9 @@ export function OwnerDashboardView({
           ? 'Archived'
           : 'Open';
 
-  const supportChatSheet = supportChatOpen
-    ? createPortal(
+  const supportChatSheet =
+    !isAdmin && supportChatOpen
+      ? createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -845,19 +856,21 @@ export function OwnerDashboardView({
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => openSupportChat()}
-                className="relative h-8 inline-flex items-center gap-1.5 px-2.5 font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
-              >
-                <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>Admin Chat</span>
-                {unreadSupportCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums">
-                    {unreadSupportCount}
-                  </span>
-                )}
-              </button>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => openSupportChat()}
+                  className="relative h-8 inline-flex items-center gap-1.5 px-2.5 font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg cursor-pointer"
+                >
+                  <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>Admin Chat</span>
+                  {unreadSupportCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums">
+                      {unreadSupportCount}
+                    </span>
+                  )}
+                </button>
+              )}
               {isAdmin && (
                 <button
                   type="button"
@@ -1086,21 +1099,23 @@ export function OwnerDashboardView({
               {activePlan.badgeText}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => openSupportChat()}
-            className="w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/40 transition-colors cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2 truncate">
-              <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="truncate">Admin Support Chat</span>
-            </span>
-            {unreadSupportCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums shrink-0">
-                {unreadSupportCount}
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => openSupportChat()}
+              className="w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/40 transition-colors cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="truncate">Admin Support Chat</span>
               </span>
-            )}
-          </button>
+              {unreadSupportCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums shrink-0">
+                  {unreadSupportCount}
+                </span>
+              )}
+            </button>
+          )}
           <PWAInstallButton variant="sidebar" showFallbackGuide />
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EFECE6] dark:border-white/[0.06]">
             <div className="min-w-0">
@@ -1348,8 +1363,8 @@ export function OwnerDashboardView({
               isAdmin={isAdmin}
               onOpenAdminConsole={() => setAdminMode(true)}
               onOpenUpgrade={openUpgradeSheet}
-              onOpenSupportChat={openSupportChat}
-              unreadSupportCount={unreadSupportCount}
+              onOpenSupportChat={isAdmin ? undefined : openSupportChat}
+              unreadSupportCount={isAdmin ? 0 : unreadSupportCount}
             />
           )}
         </main>
@@ -1364,7 +1379,7 @@ export function OwnerDashboardView({
           effectivePlanKey={effectivePlanKey}
           subscription={userSubscription}
           limitReason={plansLimitReason}
-          onOpenSupportChat={openSupportChat}
+          onOpenSupportChat={isAdmin ? undefined : openSupportChat}
         />
 
         {supportChatSheet}

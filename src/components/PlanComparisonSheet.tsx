@@ -189,24 +189,24 @@ export function PlanComparisonSheet({
           {renderPlanCard(plans.pro)}
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
-              {effectivePlanKey === 'pro' ? 'Your Pro Plan is Active' : `Upgrade to ${plans.pro.name}`}
-            </p>
-            <p className="text-[11px] text-[#646873] dark:text-[#9499A6] leading-relaxed">
-              {effectivePlanKey === 'pro'
-                ? subscription?.expiresAtMs
-                  ? `Active until ${new Date(subscription.expiresAtMs).toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                    })}. Need help or plan extension? Message our Admins anytime.`
-                  : 'Your Pro Plan has no expiry date. Message our Admins anytime for help.'
-                : `Message our platform Admins directly in live chat to ask questions, arrange ${plans.pro.name} payment, and get upgraded right away (or reach ${adminContactEmail}).`}
-            </p>
-          </div>
-          {onOpenSupportChat && (
+        {onOpenSupportChat && (
+          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+                {effectivePlanKey === 'pro' ? 'Your Pro Plan is Active' : `Upgrade to ${plans.pro.name}`}
+              </p>
+              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                {effectivePlanKey === 'pro'
+                  ? subscription?.expiresAtMs
+                    ? `Active until ${new Date(subscription.expiresAtMs).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                      })}. Need help or plan extension? Message our Admins anytime.`
+                    : 'Your Pro Plan has no expiry date. Message our Admins anytime for help.'
+                  : `Message our platform Admins directly in live chat to ask questions, arrange ${plans.pro.name} payment, and get upgraded right away (or reach ${adminContactEmail}).`}
+              </p>
+            </div>
             <button
               type="button"
               onClick={() =>
@@ -225,8 +225,8 @@ export function PlanComparisonSheet({
                   : `Chat to Upgrade to ${plans.pro.name}`}
               </span>
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-between gap-3 shrink-0">

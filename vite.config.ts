@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'Table Tap',
           description:
             'Scan table QR codes to browse digital menus and place orders without an account. Built for modern restaurants and shop owners.',
-          theme_color: '#09090B',
-          background_color: '#F8F9FA',
+          theme_color: '#0B0D11',
+          background_color: '#0B0D11',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',

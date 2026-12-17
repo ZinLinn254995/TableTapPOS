@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -165,7 +165,7 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('sarpwe_theme') || 'system';
+          var mode = localStorage.getItem('sarpwe_theme') || 'dark';
           var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           var isDark = mode === 'dark' || (mode === 'system' && sysDark);
           document.documentElement.classList.toggle('dark', isDark);
