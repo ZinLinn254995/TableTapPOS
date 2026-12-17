@@ -3703,32 +3703,43 @@ export async function deleteSupportChatThreadPermanently(customerUid: string): P
   const roomId = getSupportChatRoomId(cleanUid);
 
   const wipeSubcollection = async (subcollectionName: 'orders' | 'customerHistory') => {
+    const colPath = `restaurants/${roomId}/${subcollectionName}`;
     const colRef = collection(db, 'restaurants', roomId, subcollectionName);
     while (true) {
-      const snap = await getDocs(
-        query(colRef, where('restaurantId', '==', roomId), limit(400))
-      );
-      if (snap.empty) break;
-      const batch = writeBatch(db);
-      for (const d of snap.docs) {
-        batch.delete(d.ref);
+      let snap;
+      try {
+        snap = await getDocs(
+          query(colRef, where('restaurantId', '==', roomId), limit(400))
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, colPath);
       }
-      await batch.commit();
+      if (snap.empty) break;
+      try {
+        const batch = writeBatch(db);
+        for (const d of snap.docs) {
+          batch.delete(d.ref);
+        }
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, colPath);
+      }
       if (snap.size < 400) break;
     }
   };
 
-  try {
-    await wipeSubcollection('orders');
-    await wipeSubcollection('customerHistory');
+  await wipeSubcollection('orders');
+  await wipeSubcollection('customerHistory');
 
+  const roomPath = `restaurants/${roomId}`;
+  try {
     const roomRef = doc(db, 'restaurants', roomId);
     const roomSnap = await getDoc(roomRef);
     if (roomSnap.exists()) {
       await deleteDoc(roomRef);
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `restaurants/${roomId}`);
+    handleFirestoreError(error, OperationType.DELETE, roomPath);
   }
 }
 
