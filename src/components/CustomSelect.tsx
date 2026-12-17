@@ -19,6 +19,7 @@ interface CustomSelectProps {
   wrapperClassName?: string;
   triggerClassName?: string;
   showSublabelInTrigger?: boolean;
+  size?: 'default' | 'compact';
 }
 
 interface MenuPosition {
@@ -40,6 +41,7 @@ export function CustomSelect({
   wrapperClassName = '',
   triggerClassName = '',
   showSublabelInTrigger = false,
+  size = 'default',
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<MenuPosition | null>(null);
@@ -143,7 +145,11 @@ export function CustomSelect({
           if (disabled) return;
           setOpen((prev) => !prev);
         }}
-        className={`inline-flex items-center justify-between gap-2 min-h-[38px] pl-3 pr-2.5 py-1 rounded-xl ${surfaceClass} border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums focus:outline-none ${
+        className={`inline-flex items-center justify-between border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-mono font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums focus:outline-none ${
+          size === 'compact'
+            ? 'gap-1.5 h-8 px-2.5 rounded-lg text-[11px]'
+            : 'gap-2 min-h-[38px] pl-3 pr-2.5 py-1 rounded-xl text-xs'
+        } ${surfaceClass} ${
           open
             ? 'border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
             : 'border-[#E5E3DC] dark:border-white/[0.08]'
@@ -151,7 +157,7 @@ export function CustomSelect({
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
           {leading}
-          <span className="truncate leading-[1.9]">
+          <span className={`truncate ${size === 'compact' ? 'leading-none' : 'leading-[1.9]'}`}>
             {selectedOption
               ? showSublabelInTrigger && selectedOption.sublabel
                 ? `${selectedOption.label} — ${selectedOption.sublabel}`

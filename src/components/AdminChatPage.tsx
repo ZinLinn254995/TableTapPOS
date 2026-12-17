@@ -9,9 +9,11 @@ import {
   Eraser,
   Flag,
   History,
+  Image as ImageIcon,
   MessageSquare,
   Search,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -28,6 +30,7 @@ import {
 } from '../types';
 import {
   createEmptySupportChatMeta,
+  deleteSupportChatThreadPermanently,
   filterActiveSupportMessages,
   getSupportChatRoomId,
   sendSupportChatHistoryEvent,
@@ -52,6 +55,7 @@ interface AdminChatPageProps {
   onSelectCustomerUid: (uid: string | null) => void;
   chatLastSeenByRoom: Record<string, number>;
   onMarkRoomSeen: (roomId: string, latestMs: number) => void;
+  onClearRoomSeen?: (roomId: string) => void;
   onManageUser: (targetUser: AdminUserSummary) => void;
   onRefreshUsers: () => Promise<void>;
 }
@@ -145,6 +149,7 @@ export function AdminChatPage({
   onSelectCustomerUid,
   chatLastSeenByRoom,
   onMarkRoomSeen,
+  onClearRoomSeen,
   onManageUser,
   onRefreshUsers: _onRefreshUsers,
 }: AdminChatPageProps) {
@@ -156,10 +161,14 @@ export function AdminChatPage({
   const [chatToolsOpen, setChatToolsOpen] = useState(false);
   const [showArchivedHistory, setShowArchivedHistory] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [confirmDeleteChatOpen, setConfirmDeleteChatOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [inboxNotice, setInboxNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const workspaceScrollRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
 
   const userByUid = useMemo(() => {
@@ -235,7 +244,11 @@ export function AdminChatPage({
         (u?.shops || []).some((s) => s.name.toLowerCase().includes(q)) ||
         room.meta.tags.some((tag) => tag.toLowerCase().includes(q));
       if (matchesMeta) return true;
-      return msgs.some((m) => m.text.toLowerCase().includes(q));
+      return msgs.some(
+        (m) =>
+          m.text.toLowerCase().includes(q) ||
+          (Boolean(m.imageDataUrl) && 'photo image screenshot receipt'.includes(q))
+      );
     });
 
     list.sort((a, b) => {
@@ -280,6 +293,7 @@ export function AdminChatPage({
 
   useEffect(() => {
     setConfirmClearOpen(false);
+    setConfirmDeleteChatOpen(false);
     setInChatSearchQuery('');
     setInChatSearchOpen(false);
     setChatToolsOpen(false);
@@ -369,6 +383,62 @@ export function AdminChatPage({
     };
   }, []);
 
+  useEffect(() => {
+    const scroller = workspaceScrollRef.current;
+    const header = headerRef.current;
+    if (!scroller) return;
+    if (scroller.scrollTop !== 0) {
+      scroller.scrollTop = 0;
+    }
+    if (header) {
+      header.style.transform = '';
+    }
+  }, [safeSelectedCustomerUid]);
+
+  useEffect(() => {
+    const scroller = workspaceScrollRef.current;
+    const header = headerRef.current;
+    if (!scroller || !header) return;
+
+    const updateHeaderPush = () => {
+      if (safeSelectedCustomerUid) {
+        header.style.transform = '';
+        return;
+      }
+      const filterBar = scroller.querySelector<HTMLElement>('[data-sticky-inbox-controls="true"]');
+      if (!filterBar) {
+        header.style.transform = '';
+        return;
+      }
+      const headerHeight = header.offsetHeight;
+      if (headerHeight <= 0) {
+        header.style.transform = '';
+        return;
+      }
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      const filterTop = filterBar.getBoundingClientRect().top;
+      const overlap = scrollerTop + headerHeight - filterTop;
+      const push = Math.min(headerHeight, Math.max(0, Math.round(overlap)));
+      header.style.transform = push > 0 ? `translate3d(0, -${push}px, 0)` : '';
+    };
+
+    updateHeaderPush();
+    scroller.addEventListener('scroll', updateHeaderPush, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHeaderPush) : null;
+    ro?.observe(scroller);
+    if (scroller.lastElementChild) {
+      ro?.observe(scroller.lastElementChild);
+    }
+    window.addEventListener('resize', updateHeaderPush);
+
+    return () => {
+      scroller.removeEventListener('scroll', updateHeaderPush);
+      ro?.disconnect();
+      window.removeEventListener('resize', updateHeaderPush);
+      header.style.transform = '';
+    };
+  }, [safeSelectedCustomerUid]);
+
   const activeThreadStats = useMemo(() => {
     const activeMsgs = filterActiveSupportMessages(selectedMessages, selectedMeta);
     const archivedCount = Math.max(0, selectedMessages.length - activeMsgs.length);
@@ -408,6 +478,31 @@ export function AdminChatPage({
       }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setActionBusy(null);
+    }
+  }
+
+  async function handlePermanentDeleteChat() {
+    if (!safeSelectedCustomerUid || actionBusy) return;
+    const targetName = activeCustomerName;
+    const targetRoomId = activeRoomId;
+    setActionBusy('delete_chat');
+    setActionError(null);
+    try {
+      await deleteSupportChatThreadPermanently(safeSelectedCustomerUid);
+      if (targetRoomId) {
+        onClearRoomSeen?.(targetRoomId);
+      }
+      setConfirmDeleteChatOpen(false);
+      setConfirmClearOpen(false);
+      setChatToolsOpen(false);
+      setShowArchivedHistory(false);
+      onSelectCustomerUid(null);
+      setInboxNotice(`Permanently deleted chat and all stored data for ${targetName}.`);
+      window.setTimeout(() => setInboxNotice(null), 3500);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to permanently delete chat.');
     } finally {
       setActionBusy(null);
     }
@@ -461,7 +556,12 @@ export function AdminChatPage({
         if (m.replyToSnippet) {
           lines.push(`  > Reply to ${m.replyToSender || 'message'}: "${m.replyToSnippet}"`);
         }
-        lines.push(`  ${m.text}`);
+        if (m.imageDataUrl) {
+          lines.push(`  [Image / Payment Screenshot Attached]`);
+        }
+        if (m.text) {
+          lines.push(`  ${m.text}`);
+        }
         lines.push('');
       }
     }
@@ -492,104 +592,126 @@ export function AdminChatPage({
       ref={shellRef}
       className="app-shell-viewport overflow-clip bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col"
     >
-      {/* Dedicated Top Header (hidden on mobile when a conversation is open to maximize chat space) */}
-      <header
-        className={`shrink-0 bg-white dark:bg-[#13161D] border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-5 pt-safe ${
-          safeSelectedCustomerUid ? 'hidden lg:block' : 'block'
+      {/* Scroll Container on mobile/tablet inbox; clipped 2-pane split on desktop or active chat */}
+      <div
+        ref={workspaceScrollRef}
+        className={`flex-1 min-h-0 flex flex-col ${
+          safeSelectedCustomerUid
+            ? 'overflow-clip'
+            : 'max-lg:overflow-y-auto max-lg:overscroll-contain lg:overflow-clip'
         }`}
       >
-        <div className="h-14 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={onBackToAdminDashboard}
-              className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span className="hidden sm:inline">Admin Console</span>
-              <span className="sm:hidden">Back</span>
-            </button>
-
-            <div className="min-w-0">
-              <h1 className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
-                Support Chat
-              </h1>
-              <p className="hidden md:flex items-center gap-2 text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
-                <span>{queueCounts.activeTotal} active threads</span>
-                <span aria-hidden="true">·</span>
-                <span>{queueCounts.unread} awaiting reply</span>
-                <span aria-hidden="true">·</span>
-                <span>{queueCounts.upgrades} Pro upgrades</span>
-              </p>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Dedicated 2-Pane Workspace */}
-      <div className="flex-1 min-h-0 overflow-clip grid grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[330px_minmax(0,1fr)]">
-        {/* Left Pane: Shared Inbox + Queue Filters + New Chat */}
-        <aside
-          className={`bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] flex flex-col min-h-0 ${
-            safeSelectedCustomerUid ? 'hidden lg:flex' : 'flex'
+        {/* Dedicated Top Header (hidden on mobile when a conversation is open to maximize chat space) */}
+        <header
+          ref={headerRef}
+          className={`sticky top-0 z-10 shrink-0 bg-white dark:bg-[#13161D] border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-5 pt-safe will-change-transform ${
+            safeSelectedCustomerUid ? 'hidden lg:block' : 'block'
           }`}
         >
-          <div className="p-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] space-y-2.5 shrink-0">
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={inboxSearch}
-                onChange={(e) => setInboxSearch(e.target.value)}
-                placeholder="Search customer, Gmail, or chat history..."
-                className="w-full h-10 pl-9 pr-3 text-xs bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            {/* Interactive Queue Filter Tabs */}
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
-              {(
-                [
-                  { id: 'all', label: `Active (${queueCounts.activeTotal})` },
-                  { id: 'unread', label: `Unread (${queueCounts.unread})` },
-                  { id: 'upgrades', label: `Upgrades (${queueCounts.upgrades})` },
-                  { id: 'resolved', label: `Resolved (${queueCounts.resolved})` },
-                  { id: 'archived', label: `Archived (${queueCounts.archived})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setInboxFilter(tab.id)}
-                  className={`h-8 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                    inboxFilter === tab.id
-                      ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <span className="font-semibold text-[#646873] dark:text-[#9499A6]">
-                Sort conversations
-              </span>
-              <select
-                value={inboxSort}
-                onChange={(e) => setInboxSort(e.target.value as InboxSort)}
-                aria-label="Sort conversations"
-                className="h-7 px-2 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] focus:outline-none focus:border-amber-500"
+          <div className="h-14 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={onBackToAdminDashboard}
+                className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer shrink-0"
               >
-                <option value="newest">Newest activity</option>
-                <option value="unread_first">Unread first</option>
-                <option value="priority">Highest priority</option>
-              </select>
+                <ArrowLeft className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <span className="hidden sm:inline">Admin Console</span>
+                <span className="sm:hidden">Back</span>
+              </button>
+
+              <div className="min-w-0">
+                <h1 className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
+                  Support Chat
+                </h1>
+                <p className="hidden md:flex items-center gap-2 text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                  <span>{queueCounts.activeTotal} active threads</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{queueCounts.unread} awaiting reply</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{queueCounts.upgrades} Pro upgrades</span>
+                </p>
+              </div>
             </div>
           </div>
+        </header>
 
-          <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+        {/* Main Dedicated 2-Pane Workspace */}
+        <div
+          className={`grid grid-cols-1 lg:flex-1 lg:min-h-0 lg:overflow-clip lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[330px_minmax(0,1fr)] ${
+            safeSelectedCustomerUid ? 'flex-1 min-h-0 overflow-clip grid-rows-[minmax(0,1fr)]' : ''
+          }`}
+        >
+          {/* Left Pane: Shared Inbox + Queue Filters + New Chat */}
+          <aside
+            className={`bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] flex flex-col lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
+              safeSelectedCustomerUid ? 'hidden lg:flex' : 'flex'
+            }`}
+          >
+            <div
+              data-sticky-inbox-controls="true"
+              className="sticky top-0 z-20 shrink-0 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-xl p-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] space-y-2.5"
+            >
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={inboxSearch}
+                  onChange={(e) => setInboxSearch(e.target.value)}
+                  placeholder="Search customer, Gmail, or chat history..."
+                  className="w-full h-10 pl-9 pr-3 text-xs bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              {/* Interactive Queue Filter Tabs */}
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                {(
+                  [
+                    { id: 'all', label: `Active (${queueCounts.activeTotal})` },
+                    { id: 'unread', label: `Unread (${queueCounts.unread})` },
+                    { id: 'upgrades', label: `Upgrades (${queueCounts.upgrades})` },
+                    { id: 'resolved', label: `Resolved (${queueCounts.resolved})` },
+                    { id: 'archived', label: `Archived (${queueCounts.archived})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setInboxFilter(tab.id)}
+                    className={`h-8 px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                      inboxFilter === tab.id
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                        : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[#646873] dark:text-[#9499A6]">
+                  Sort conversations
+                </span>
+                <select
+                  value={inboxSort}
+                  onChange={(e) => setInboxSort(e.target.value as InboxSort)}
+                  aria-label="Sort conversations"
+                  className="h-7 px-2 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] focus:outline-none focus:border-amber-500"
+                >
+                  <option value="newest">Newest activity</option>
+                  <option value="unread_first">Unread first</option>
+                  <option value="priority">Highest priority</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex-1 max-lg:min-h-[calc(var(--vvh,100dvh)-9rem)] divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+            {inboxNotice && (
+              <div className="px-3.5 py-2.5 bg-emerald-500/10 border-b border-emerald-500/20 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {inboxNotice}
+              </div>
+            )}
             {filteredRooms.length === 0 ? (
               <div className="p-6 text-center text-xs text-[#646873] dark:text-[#9499A6] space-y-1">
                 <p className="font-bold text-[#141720] dark:text-[#F5F3EE]">
@@ -668,6 +790,9 @@ export function AdminChatPage({
                           <span className="font-semibold text-emerald-700 dark:text-emerald-300 mr-1">
                             {room.lastSenderName}:
                           </span>
+                        )}
+                        {room.lastMessageHasImage && (
+                          <ImageIcon className="w-3 h-3 text-amber-600 dark:text-amber-400 inline-block mr-1 -mt-0.5 shrink-0" />
                         )}
                         {room.lastMessageText ||
                           (room.archivedMessageCount > 0
@@ -785,9 +910,10 @@ export function AdminChatPage({
 
               {/* On-Demand Ticket & History Controls Drawer (collapsed by default) */}
               {chatToolsOpen && (
-                <div className="px-3.5 sm:px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#FAF9F6] dark:bg-[#0B0D11]/40 space-y-2.5 shrink-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center p-0.5 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08]">
+                <div className="px-3 sm:px-5 py-1.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#FAF9F6] dark:bg-[#0B0D11]/40 space-y-1.5 shrink-0">
+                  {/* Row 1: Compact Ticket Status Bar + Priority + Manage Plan */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <div className="grid grid-cols-4 sm:inline-grid p-0.5 rounded-lg bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] gap-0.5">
                       {(
                         [
                           { id: 'open', label: 'Open', icon: Clock },
@@ -809,9 +935,9 @@ export function AdminChatPage({
                                 status: st.id,
                               })
                             }
-                            className={`h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                            className={`h-7 px-1.5 sm:px-2.5 rounded-md text-[11px] font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                               active
-                                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
                                 : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                             }`}
                           >
@@ -822,119 +948,175 @@ export function AdminChatPage({
                       })}
                     </div>
 
-                    <CustomSelect
-                      ariaLabel="Ticket priority"
-                      value={selectedMeta.priority}
-                      disabled={Boolean(actionBusy)}
-                      surface="card"
-                      triggerClassName="pl-2.5 pr-2"
-                      leading={
-                        <Flag
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            selectedMeta.priority === 'urgent'
-                              ? 'text-rose-500'
-                              : selectedMeta.priority === 'high'
-                                ? 'text-amber-500'
-                                : 'text-[#646873] dark:text-[#9499A6]'
-                          }`}
-                        />
-                      }
-                      onChange={(nextPriority) =>
-                        void runHistoryEvent('priority', {
-                          eventType: 'priority_change',
-                          priority: nextPriority as SupportChatPriority,
-                        })
-                      }
-                      options={[
-                        { value: 'normal', label: 'Normal', sublabel: 'Standard queue' },
-                        { value: 'high', label: 'High', sublabel: 'Follow up soon' },
-                        { value: 'urgent', label: 'Urgent', sublabel: 'Immediate action' },
-                      ]}
-                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <CustomSelect
+                        ariaLabel="Ticket priority"
+                        size="compact"
+                        value={selectedMeta.priority}
+                        disabled={Boolean(actionBusy)}
+                        surface="card"
+                        wrapperClassName="flex-1 sm:flex-initial"
+                        triggerClassName="w-full sm:w-auto"
+                        leading={
+                          <Flag
+                            className={`w-3 h-3 shrink-0 ${
+                              selectedMeta.priority === 'urgent'
+                                ? 'text-rose-500'
+                                : selectedMeta.priority === 'high'
+                                  ? 'text-amber-500'
+                                  : 'text-[#646873] dark:text-[#9499A6]'
+                            }`}
+                          />
+                        }
+                        onChange={(nextPriority) =>
+                          void runHistoryEvent('priority', {
+                            eventType: 'priority_change',
+                            priority: nextPriority as SupportChatPriority,
+                          })
+                        }
+                        options={[
+                          { value: 'normal', label: 'Normal', sublabel: 'Standard queue' },
+                          { value: 'high', label: 'High', sublabel: 'Follow up soon' },
+                          { value: 'urgent', label: 'Urgent', sublabel: 'Immediate action' },
+                        ]}
+                      />
 
-                    {selectedUser && (
-                      <button
-                        type="button"
-                        onClick={() => onManageUser(selectedUser)}
-                        className="h-9 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl cursor-pointer whitespace-nowrap"
-                      >
-                        Manage Plan
-                      </button>
-                    )}
+                      {selectedUser && (
+                        <button
+                          type="button"
+                          onClick={() => onManageUser(selectedUser)}
+                          className="h-8 px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                        >
+                          <Crown className="w-3.5 h-3.5 shrink-0" />
+                          <span>Manage Plan</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setShowArchivedHistory((v) => !v)}
-                        className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
-                          showArchivedHistory
-                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40'
-                            : 'bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
-                        }`}
-                      >
-                        <History className="w-3.5 h-3.5" />
-                        <span>
-                          {showArchivedHistory
-                            ? `Full History (${activeThreadStats.totalCount})`
-                            : `Archived (${activeThreadStats.archivedCount})`}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleExportTranscript}
-                        disabled={selectedMessages.length === 0}
-                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 disabled:opacity-45 cursor-pointer transition-colors"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Export</span>
-                      </button>
-                    </div>
-
+                  {/* Row 2: Single-line Utility Row (no awkward multi-line wrap on mobile) */}
+                  <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#E5E3DC]/60 dark:border-white/[0.06]">
                     {confirmClearOpen ? (
-                      <div className="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-1">
-                        <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                          Clear chat?
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span className="text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] truncate">
+                          Archive &amp; hide old messages?
                         </span>
-                        <button
-                          type="button"
-                          disabled={Boolean(actionBusy)}
-                          onClick={() => {
-                            setConfirmClearOpen(false);
-                            setChatToolsOpen(false);
-                            void runHistoryEvent(
-                              'clear',
-                              {
-                                eventType: 'clear_history',
-                                clearedBeforeMs: Date.now(),
-                              },
-                              'Active chat cleared. Past messages remain safely archived for Admins.'
-                            );
-                          }}
-                          className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          Confirm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmClearOpen(false)}
-                          className="px-1.5 py-0.5 text-[11px] font-semibold text-[#646873] cursor-pointer"
-                        >
-                          Cancel
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearOpen(false)}
+                            className="h-7 px-2 rounded-lg text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] cursor-pointer whitespace-nowrap"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => {
+                              setConfirmClearOpen(false);
+                              setChatToolsOpen(false);
+                              void runHistoryEvent(
+                                'clear',
+                                {
+                                  eventType: 'clear_history',
+                                  clearedBeforeMs: Date.now(),
+                                },
+                                'Active chat cleared. Past messages remain safely archived for Admins.'
+                              );
+                            }}
+                            className="h-7 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            Confirm Hide
+                          </button>
+                        </div>
+                      </div>
+                    ) : confirmDeleteChatOpen ? (
+                      <div className="flex items-center justify-between gap-2 w-full px-2 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30">
+                        <span className="text-[11px] font-semibold text-rose-800 dark:text-rose-200 truncate">
+                          Erase chat &amp; screenshots forever?
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={actionBusy === 'delete_chat'}
+                            onClick={() => setConfirmDeleteChatOpen(false)}
+                            className="h-7 px-2 rounded-md text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] cursor-pointer whitespace-nowrap"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => void handlePermanentDeleteChat()}
+                            className="h-7 px-2.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            {actionBusy === 'delete_chat' ? 'Deleting...' : 'Delete Forever'}
+                          </button>
+                        </div>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={activeThreadStats.activeCount === 0 || Boolean(actionBusy)}
-                        onClick={() => setConfirmClearOpen(true)}
-                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-[#13161D] text-rose-700 dark:text-rose-300 border border-[#E5E3DC] dark:border-white/[0.08] hover:border-rose-500/45 disabled:opacity-45 cursor-pointer transition-colors"
-                      >
-                        <Eraser className="w-3.5 h-3.5" />
-                        <span>Clear Chat</span>
-                      </button>
+                      <>
+                        <div className="flex items-center gap-1 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setShowArchivedHistory((v) => !v)}
+                            className={`h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border cursor-pointer transition-colors whitespace-nowrap ${
+                              showArchivedHistory
+                                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40'
+                                : 'bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
+                            }`}
+                          >
+                            <History className="w-3 h-3 shrink-0" />
+                            <span className="tabular-nums">
+                              {showArchivedHistory
+                                ? `Full (${activeThreadStats.totalCount})`
+                                : `Archived (${activeThreadStats.archivedCount})`}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleExportTranscript}
+                            disabled={selectedMessages.length === 0}
+                            className="h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 disabled:opacity-45 cursor-pointer transition-colors whitespace-nowrap"
+                          >
+                            <Download className="w-3 h-3 shrink-0" />
+                            <span>Export</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={activeThreadStats.activeCount === 0 || Boolean(actionBusy)}
+                            onClick={() => {
+                              setConfirmDeleteChatOpen(false);
+                              setConfirmClearOpen(true);
+                            }}
+                            title="Hide old messages into archive"
+                            className="h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 disabled:opacity-45 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <Eraser className="w-3 h-3 shrink-0" />
+                            <span className="hidden sm:inline">Hide Old</span>
+                            <span className="sm:hidden">Hide</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => {
+                              setConfirmClearOpen(false);
+                              setConfirmDeleteChatOpen(true);
+                            }}
+                            title="Permanently delete entire chat"
+                            className="h-7 px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 bg-white dark:bg-[#13161D] text-rose-700 dark:text-rose-300 border border-rose-500/35 hover:bg-rose-500/10 disabled:opacity-45 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                          >
+                            <Trash2 className="w-3 h-3 shrink-0" />
+                            <span className="hidden sm:inline">Delete Chat</span>
+                            <span className="sm:hidden">Delete</span>
+                          </button>
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>
@@ -1003,7 +1185,7 @@ export function AdminChatPage({
                 searchQuery={inChatSearchQuery}
                 proPlanName={savedPlans.pro.name}
                 proPlanMonthlyMmk={savedPlans.pro.monthlyPriceMmk}
-                onSendMessage={async (text, reply) => {
+                onSendMessage={async (text, reply, image) => {
                   if (!safeSelectedCustomerUid || safeSelectedCustomerUid === user.uid) {
                     throw new Error('You cannot send support messages to your own account.');
                   }
@@ -1015,6 +1197,7 @@ export function AdminChatPage({
                     senderRole: 'admin',
                     isPrimaryAdmin: isPrimaryViewer,
                     text,
+                    image,
                     ...(reply || {}),
                   });
                 }}
@@ -1059,6 +1242,7 @@ export function AdminChatPage({
             </div>
           )}
         </main>
+        </div>
       </div>
     </div>
   );

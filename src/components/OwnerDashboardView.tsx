@@ -944,7 +944,7 @@ export function OwnerDashboardView({
               initialDraft={supportChatInitialDraft}
               proPlanMonthlyMmk={platformPlans.pro.monthlyPriceMmk}
               proPlanName={platformPlans.pro.name}
-              onSendMessage={async (text, reply) => {
+              onSendMessage={async (text, reply, image) => {
                 await sendSupportChatMessage({
                   customerUid: user.uid,
                   customerName: user.displayName || activeShop?.name || 'Shop Owner',
@@ -953,6 +953,7 @@ export function OwnerDashboardView({
                   senderRole: 'owner',
                   isPrimaryAdmin: false,
                   text,
+                  image,
                   ...(reply || {}),
                 });
               }}

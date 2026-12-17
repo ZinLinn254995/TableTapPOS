@@ -3230,7 +3230,30 @@ function parseSupportChatMessage(
   }
 
   const text = typeof entry.text === 'string' ? entry.text.trim() : '';
-  if (!text) return null;
+  const rawImageUrl = typeof entry.imageDataUrl === 'string' ? entry.imageDataUrl.trim() : '';
+  const imageDataUrl =
+    rawImageUrl.startsWith('data:image/') &&
+    rawImageUrl.length >= 20 &&
+    rawImageUrl.length <= BLUEPRINT_LIMITS.GALLERY_DATA_URL_MAX
+      ? rawImageUrl
+      : undefined;
+
+  if (!text && !imageDataUrl) return null;
+
+  const imageMimeType =
+    entry.imageMimeType === 'image/webp' ||
+    entry.imageMimeType === 'image/jpeg' ||
+    entry.imageMimeType === 'image/png'
+      ? entry.imageMimeType
+      : undefined;
+  const imageWidth =
+    typeof entry.imageWidth === 'number' && Number.isFinite(entry.imageWidth) && entry.imageWidth > 0
+      ? entry.imageWidth
+      : undefined;
+  const imageHeight =
+    typeof entry.imageHeight === 'number' && Number.isFinite(entry.imageHeight) && entry.imageHeight > 0
+      ? entry.imageHeight
+      : undefined;
 
   const senderRole: SupportChatSenderRole =
     entry.senderRole === 'admin' || order.tableCode === 'ADMIN' ? 'admin' : 'owner';
@@ -3275,6 +3298,7 @@ function parseSupportChatMessage(
     isPrimaryAdmin: entry.isPrimaryAdmin === true,
     text,
     createdAtMs,
+    ...(imageDataUrl ? { imageDataUrl, imageMimeType, imageWidth, imageHeight } : {}),
     replyToId,
     replyToSnippet,
     replyToSender,
@@ -3440,6 +3464,13 @@ export function filterActiveSupportMessages(
   );
 }
 
+export interface SupportChatImagePayload {
+  dataUrl: string;
+  mimeType: 'image/webp' | 'image/jpeg' | 'image/png';
+  width: number;
+  height: number;
+}
+
 function buildSupportChatPayload(input: {
   id: string;
   roomId: string;
@@ -3451,6 +3482,7 @@ function buildSupportChatPayload(input: {
   isPrimaryAdmin: boolean;
   text: string;
   createdAtMs: number;
+  image?: SupportChatImagePayload;
   replyToId?: string;
   replyToSnippet?: string;
   replyToSender?: string;
@@ -3466,7 +3498,7 @@ function buildSupportChatPayload(input: {
     orderNumber: 'CHAT-MSG',
     tableCode: input.senderRole === 'admin' ? 'ADMIN' : 'OWNER',
     guestLabel: clampString(cleanName, BLUEPRINT_LIMITS.GUEST_LABEL_MAX) || 'User',
-    note: clampString(cleanText, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+    note: clampString(cleanText || (input.image ? '[Photo]' : ''), BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
     items: [
       {
         itemId: 'chat-msg',
@@ -3492,6 +3524,14 @@ function buildSupportChatPayload(input: {
         isPrimaryAdmin: input.isPrimaryAdmin,
         text: cleanText,
         createdAtMs: input.createdAtMs,
+        ...(input.image
+          ? {
+              imageDataUrl: input.image.dataUrl,
+              imageMimeType: input.image.mimeType,
+              imageWidth: Math.max(1, Math.min(BLUEPRINT_LIMITS.GALLERY_DIMENSION_MAX, Math.round(input.image.width))),
+              imageHeight: Math.max(1, Math.min(BLUEPRINT_LIMITS.GALLERY_DIMENSION_MAX, Math.round(input.image.height))),
+            }
+          : {}),
         ...(input.replyToId ? { replyToId: input.replyToId } : {}),
         ...(input.replyToSnippet
           ? { replyToSnippet: clampString(input.replyToSnippet, 140) }
@@ -3559,6 +3599,7 @@ export async function sendSupportChatMessage(input: {
   senderRole: SupportChatSenderRole;
   isPrimaryAdmin: boolean;
   text: string;
+  image?: SupportChatImagePayload;
   replyToId?: string;
   replyToSnippet?: string;
   replyToSender?: string;
@@ -3568,8 +3609,17 @@ export async function sendSupportChatMessage(input: {
   }
 
   const trimmedText = clampString(input.text, 1000);
-  if (!trimmedText) {
-    throw new Error('Please enter a message.');
+  if (input.image) {
+    if (
+      !input.image.dataUrl.startsWith('data:image/') ||
+      input.image.dataUrl.length < 20 ||
+      input.image.dataUrl.length > BLUEPRINT_LIMITS.GALLERY_DATA_URL_MAX
+    ) {
+      throw new Error('Selected photo is invalid or exceeds size limit.');
+    }
+  }
+  if (!trimmedText && !input.image) {
+    throw new Error('Please enter a message or attach a screenshot.');
   }
 
   const roomId = getSupportChatRoomId(input.customerUid);
@@ -3583,7 +3633,7 @@ export async function sendSupportChatMessage(input: {
       customerName: safeCustomerName,
       customerEmail: input.customerEmail,
       actorUser: input.senderUser,
-      taglinePreview: trimmedText,
+      taglinePreview: trimmedText || 'Sent a photo',
     });
 
     const msgId = generateSafeId('msg');
@@ -3606,6 +3656,7 @@ export async function sendSupportChatMessage(input: {
       isPrimaryAdmin: input.isPrimaryAdmin,
       text: trimmedText,
       createdAtMs: nowMs,
+      image: input.image,
       replyToId: input.replyToId,
       replyToSnippet: input.replyToSnippet,
       replyToSender: input.replyToSender,
@@ -3627,12 +3678,57 @@ export async function sendSupportChatMessage(input: {
       isPrimaryAdmin: input.isPrimaryAdmin,
       text: trimmedText,
       createdAtMs: nowMs,
+      ...(input.image
+        ? {
+            imageDataUrl: input.image.dataUrl,
+            imageMimeType: input.image.mimeType,
+            imageWidth: input.image.width,
+            imageHeight: input.image.height,
+          }
+        : {}),
       replyToId: input.replyToId,
       replyToSnippet: input.replyToSnippet,
       replyToSender: input.replyToSender,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `restaurants/${roomId}/customerHistory`);
+  }
+}
+
+export async function deleteSupportChatThreadPermanently(customerUid: string): Promise<void> {
+  const cleanUid = (customerUid || '').trim();
+  if (!cleanUid) {
+    throw new Error('Customer UID is required to delete a support chat.');
+  }
+  const roomId = getSupportChatRoomId(cleanUid);
+
+  const wipeSubcollection = async (subcollectionName: 'orders' | 'customerHistory') => {
+    const colRef = collection(db, 'restaurants', roomId, subcollectionName);
+    while (true) {
+      const snap = await getDocs(
+        query(colRef, where('restaurantId', '==', roomId), limit(400))
+      );
+      if (snap.empty) break;
+      const batch = writeBatch(db);
+      for (const d of snap.docs) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+      if (snap.size < 400) break;
+    }
+  };
+
+  try {
+    await wipeSubcollection('orders');
+    await wipeSubcollection('customerHistory');
+
+    const roomRef = doc(db, 'restaurants', roomId);
+    const roomSnap = await getDoc(roomRef);
+    if (roomSnap.exists()) {
+      await deleteDoc(roomRef);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `restaurants/${roomId}`);
   }
 }
 
@@ -3837,14 +3933,18 @@ export function subscribeToAllSupportChatRooms(
         }
       }
 
+      const lastActiveMsg = activeMsgs[activeMsgs.length - 1];
       rooms.push({
         roomId,
         customerUid: metaDoc.customerUid,
         customerName: metaDoc.customerName,
         customerEmail: metaDoc.customerEmail,
-        lastMessageText: activeMsgs.length > 0 ? activeMsgs[activeMsgs.length - 1].text : '',
-        lastSenderRole: activeMsgs.length > 0 ? activeMsgs[activeMsgs.length - 1].senderRole : null,
-        lastSenderName: activeMsgs.length > 0 ? activeMsgs[activeMsgs.length - 1].senderName : '',
+        lastMessageText: lastActiveMsg
+          ? lastActiveMsg.text || (lastActiveMsg.imageDataUrl ? 'Sent a photo' : '')
+          : '',
+        lastMessageHasImage: Boolean(lastActiveMsg?.imageDataUrl),
+        lastSenderRole: lastActiveMsg ? lastActiveMsg.senderRole : null,
+        lastSenderName: lastActiveMsg ? lastActiveMsg.senderName : '',
         lastMessageAtMs: lastMsg?.createdAtMs || metaDoc.updatedAtMs,
         totalMessageCount: allMsgs.length,
         activeMessageCount: activeMsgs.length,

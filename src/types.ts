@@ -437,6 +437,10 @@ export interface SupportChatMessage {
   isPrimaryAdmin: boolean;
   text: string;
   createdAtMs: number;
+  imageDataUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageMimeType?: 'image/webp' | 'image/jpeg' | 'image/png';
   replyToId?: string;
   replyToSnippet?: string;
   replyToSender?: string;
@@ -485,6 +489,7 @@ export interface SupportChatRoomSummary {
   customerName: string;
   customerEmail: string;
   lastMessageText: string;
+  lastMessageHasImage?: boolean;
   lastSenderRole: SupportChatSenderRole | null;
   lastSenderName: string;
   lastMessageAtMs: number;

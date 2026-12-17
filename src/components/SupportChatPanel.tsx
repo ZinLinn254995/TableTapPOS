@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   Copy,
+  Download,
   History,
+  Image as ImageIcon,
+  ImagePlus,
+  Loader2,
   MessageSquare,
   Pin,
   PinOff,
@@ -19,6 +24,8 @@ import type {
   SupportChatRoomMeta,
   SupportChatSenderRole,
 } from '../types';
+import type { SupportChatImagePayload } from '../services/firestoreService';
+import { compressChatImageFile, type CompressedImageResult } from '../utils/imageUpload';
 
 export interface SupportChatReplyRef {
   replyToId: string;
@@ -33,7 +40,11 @@ interface SupportChatPanelProps {
   customerName: string;
   customerEmail: string;
   messages: SupportChatMessage[];
-  onSendMessage: (text: string, reply?: SupportChatReplyRef) => Promise<void>;
+  onSendMessage: (
+    text: string,
+    reply?: SupportChatReplyRef,
+    image?: SupportChatImagePayload
+  ) => Promise<void>;
   initialDraft?: string | null;
   proPlanMonthlyMmk?: number;
   proPlanName?: string;
@@ -103,12 +114,21 @@ export function SupportChatPanel({
   const [draft, setDraft] = useState(initialDraft || '');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [pendingImage, setPendingImage] = useState<CompressedImageResult | null>(null);
+  const [compressingImage, setCompressingImage] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{
+    src: string;
+    senderName: string;
+    createdAtMs: number;
+    text: string;
+  } | null>(null);
   const [replyTarget, setReplyTarget] = useState<SupportChatReplyRef | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [mutatingMsgId, setMutatingMsgId] = useState<string | null>(null);
   const [activeActionMsgId, setActiveActionMsgId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messageElRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
@@ -116,6 +136,17 @@ export function SupportChatPanel({
       setDraft(initialDraft);
     }
   }, [initialDraft]);
+
+  useEffect(() => {
+    if (!previewImage) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewImage(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewImage]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -142,7 +173,9 @@ export function SupportChatPanel({
         return false;
       }
       if (normalizedSearch) {
-        const hay = `${m.text} ${m.senderName} ${m.senderEmail}`.toLowerCase();
+        const hay = `${m.text} ${m.senderName} ${m.senderEmail} ${
+          m.imageDataUrl ? 'photo image screenshot receipt' : ''
+        }`.toLowerCase();
         return hay.includes(normalizedSearch);
       }
       return true;
@@ -176,14 +209,61 @@ export function SupportChatPanel({
     return messages.find((m) => m.id === roomMeta.pinnedMessageId) || null;
   }, [messages, roomMeta?.pinnedMessageId]);
 
-  async function submitText(rawText: string) {
+  async function handleSelectImageFile(file: File | null | undefined) {
+    if (!file || compressingImage) return;
+    setCompressingImage(true);
+    setSendError(null);
+    try {
+      const compressed = await compressChatImageFile(file);
+      setPendingImage(compressed);
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'Could not prepare image.');
+    } finally {
+      setCompressingImage(false);
+    }
+  }
+
+  function handleFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) {
+      void handleSelectImageFile(file);
+    }
+  }
+
+  function handleTextareaPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void handleSelectImageFile(file);
+          return;
+        }
+      }
+    }
+  }
+
+  async function submitMessage(rawText: string) {
     const clean = rawText.trim();
-    if (!clean || sending) return;
+    if ((!clean && !pendingImage) || sending || compressingImage) return;
     setSending(true);
     setSendError(null);
     try {
-      await onSendMessage(clean, replyTarget || undefined);
+      const imagePayload: SupportChatImagePayload | undefined = pendingImage
+        ? {
+            dataUrl: pendingImage.dataUrl,
+            mimeType: pendingImage.mimeType,
+            width: pendingImage.width,
+            height: pendingImage.height,
+          }
+        : undefined;
+      await onSendMessage(clean, replyTarget || undefined, imagePayload);
       setDraft('');
+      setPendingImage(null);
       setReplyTarget(null);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : 'Could not send message');
@@ -194,7 +274,7 @@ export function SupportChatPanel({
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    void submitText(draft);
+    void submitMessage(draft);
   }
 
   function scrollToMessage(msgId: string) {
@@ -207,6 +287,7 @@ export function SupportChatPanel({
   }
 
   async function handleCopyMessage(m: SupportChatMessage) {
+    if (!m.text.trim()) return;
     try {
       await navigator.clipboard.writeText(m.text);
       setCopiedId(m.id);
@@ -231,6 +312,14 @@ export function SupportChatPanel({
 
   const clearedBeforeMs = roomMeta?.clearedBeforeMs || 0;
   const deletedMap = roomMeta?.deletedMessages || {};
+  const hasComposerPreview = Boolean(pendingImage) || Boolean(replyTarget);
+  const hasDualComposerPreviews = Boolean(pendingImage) && Boolean(replyTarget);
+
+  const feedMaskClass = hasDualComposerPreviews
+    ? '[mask-image:linear-gradient(to_bottom,black_calc(100%-12.5rem),rgba(0,0,0,0.16)_calc(100%-6.25rem),transparent_calc(100%-0.75rem))] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-12.5rem),rgba(0,0,0,0.16)_calc(100%-6.25rem),transparent_calc(100%-0.75rem))]'
+    : hasComposerPreview
+      ? '[mask-image:linear-gradient(to_bottom,black_calc(100%-8.5rem),rgba(0,0,0,0.16)_calc(100%-4.5rem),transparent_calc(100%-0.75rem))] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-8.5rem),rgba(0,0,0,0.16)_calc(100%-4.5rem),transparent_calc(100%-0.75rem))]'
+      : '[mask-image:linear-gradient(to_bottom,black_calc(100%-4.5rem),rgba(0,0,0,0.16)_calc(100%-2rem),transparent_calc(100%-0.75rem))] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-4.5rem),rgba(0,0,0,0.16)_calc(100%-2rem),transparent_calc(100%-0.75rem))]';
 
   return (
     <div className="relative flex flex-col flex-1 min-h-0 bg-[#FAF9F6] dark:bg-[#0B0D11]/60">
@@ -247,7 +336,7 @@ export function SupportChatPanel({
               <span className="font-bold text-amber-800 dark:text-amber-200 mr-1.5">
                 {pinnedMessage.senderName}:
               </span>
-              {pinnedMessage.text}
+              {pinnedMessage.text || 'Photo attachment'}
             </p>
           </button>
           {viewerRole === 'admin' && onUnpinMessage && (
@@ -266,7 +355,7 @@ export function SupportChatPanel({
       {/* Clean Spacious Messages Feed */}
       <div
         ref={feedRef}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-4 sm:px-5 sm:pt-4 space-y-2"
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-4 sm:px-5 sm:pt-4 space-y-2 ${feedMaskClass}`}
         onClick={() => setActiveActionMsgId(null)}
       >
         {displayedMessages.length === 0 ? (
@@ -413,7 +502,11 @@ export function SupportChatPanel({
                         e.stopPropagation();
                         setActiveActionMsgId((prevId) => (prevId === m.id ? null : m.id));
                       }}
-                      className={`px-3.5 py-2 rounded-2xl text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap break-words cursor-pointer transition-shadow ${
+                      className={`rounded-2xl text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap break-words cursor-pointer transition-shadow ${
+                        m.imageDataUrl && !m.text
+                          ? 'p-1.5'
+                          : 'px-3.5 py-2'
+                      } ${
                         deletedInfo
                           ? 'bg-rose-500/5 border border-rose-500/25 text-[#646873] dark:text-[#9499A6] line-through'
                           : alignRight
@@ -442,7 +535,36 @@ export function SupportChatPanel({
                           <span className="block truncate opacity-85">{m.replyToSnippet}</span>
                         </button>
                       )}
-                      {m.text}
+                      {m.imageDataUrl && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPreviewImage({
+                              src: m.imageDataUrl!,
+                              senderName: m.senderName,
+                              createdAtMs: m.createdAtMs,
+                              text: m.text,
+                            });
+                          }}
+                          aria-label="Open full-size image"
+                          className={`block overflow-hidden rounded-xl border border-black/10 dark:border-white/10 bg-black/5 dark:bg-white/5 cursor-zoom-in ${
+                            deletedInfo ? 'opacity-55' : ''
+                          }`}
+                        >
+                          <img
+                            src={m.imageDataUrl}
+                            alt={m.text ? `Photo: ${m.text.slice(0, 60)}` : 'Support chat photo'}
+                            loading="lazy"
+                            className="max-w-[220px] sm:max-w-[260px] max-h-[280px] w-auto h-auto object-cover block"
+                          />
+                        </button>
+                      )}
+                      {m.text && (
+                        <div className={m.imageDataUrl ? 'mt-1.5 px-1.5 pb-0.5' : ''}>
+                          {m.text}
+                        </div>
+                      )}
                     </div>
 
                     {/* Clean Timestamp & Archive/Delete Status */}
@@ -492,7 +614,7 @@ export function SupportChatPanel({
                         onClick={() => {
                           setReplyTarget({
                             replyToId: m.id,
-                            replyToSnippet: m.text.slice(0, 120),
+                            replyToSnippet: m.text ? m.text.slice(0, 120) : 'Photo attachment',
                             replyToSender: m.senderName,
                           });
                           setActiveActionMsgId(null);
@@ -505,19 +627,21 @@ export function SupportChatPanel({
                         <span>Reply</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyMessage(m)}
-                        aria-label="Copy message"
-                        title="Copy"
-                        className="w-7 h-7 rounded-lg text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer"
-                      >
-                        {copiedId === m.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
+                      {m.text.trim().length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyMessage(m)}
+                          aria-label="Copy message"
+                          title="Copy"
+                          className="w-7 h-7 rounded-lg text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer"
+                        >
+                          {copiedId === m.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      )}
 
                       {viewerRole === 'admin' && !deletedInfo && onPinMessage && onUnpinMessage && (
                         <button
@@ -582,12 +706,49 @@ export function SupportChatPanel({
           })
         )}
         <div
-          className={displayedMessages.length === 0 ? 'h-0' : 'h-24 shrink-0'}
+          className={
+            displayedMessages.length === 0
+              ? 'h-0'
+              : hasDualComposerPreviews
+                ? 'h-52 shrink-0'
+                : hasComposerPreview
+                  ? 'h-40 shrink-0'
+                  : 'h-24 shrink-0'
+          }
         />
       </div>
 
-      {/* Sticky Floating Composer (no background bar) */}
-      <div className="absolute inset-x-0 bottom-0 z-10 pointer-events-none px-3 sm:px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
+      {/* Sticky Floating Composer with soft bottom fade */}
+      <div className="absolute inset-x-0 bottom-0 z-10 pointer-events-none px-3 sm:px-4 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-[#FAF9F6]/90 via-[#FAF9F6]/45 to-transparent dark:from-[#0B0D11]/90 dark:via-[#0B0D11]/45 space-y-2">
+        {pendingImage && (
+          <div className="pointer-events-auto px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md border border-[#E5E3DC] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={pendingImage.dataUrl}
+                alt="Selected screenshot preview"
+                className="w-11 h-11 rounded-xl object-cover border border-[#E5E3DC] dark:border-white/[0.1] shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="truncate">{pendingImage.label || 'Screenshot ready'}</span>
+                </p>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                  {pendingImage.width}×{pendingImage.height} · Ready to send
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPendingImage(null)}
+              aria-label="Remove attached photo"
+              className="w-7 h-7 rounded-full hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {replyTarget && (
           <div className="pointer-events-auto px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md border border-[#E5E3DC] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -616,6 +777,29 @@ export function SupportChatPanel({
         )}
 
         <form onSubmit={handleFormSubmit} className="pointer-events-auto flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileInputChange}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            disabled={sending || compressingImage}
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Attach photo or payment screenshot"
+            title="Attach photo or payment screenshot"
+            className="h-[44px] w-[44px] inline-flex items-center justify-center bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.12] hover:border-amber-500/55 rounded-full shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] disabled:opacity-45 transition-colors cursor-pointer shrink-0"
+          >
+            {compressingImage ? (
+              <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
+            ) : (
+              <ImagePlus className="w-4 h-4" />
+            )}
+          </button>
+
           <textarea
             ref={textareaRef}
             rows={1}
@@ -623,13 +807,20 @@ export function SupportChatPanel({
             enterKeyHint="enter"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={viewerRole === 'owner' ? 'Write a message...' : 'Write a reply...'}
+            onPaste={handleTextareaPaste}
+            placeholder={
+              pendingImage
+                ? 'Add a note (optional)...'
+                : viewerRole === 'owner'
+                  ? 'Write a message or send screenshot...'
+                  : 'Write a reply or send photo...'
+            }
             className="flex-1 min-h-[44px] max-h-[148px] px-4 py-2 text-sm bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.12] rounded-[22px] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
           />
 
           <button
             type="submit"
-            disabled={sending || !draft.trim()}
+            disabled={sending || compressingImage || (!draft.trim() && !pendingImage)}
             aria-label="Send message"
             className="h-[44px] w-[44px] sm:w-auto sm:px-4 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.97] disabled:opacity-45 rounded-full shadow-[0_8px_20px_rgba(245,158,11,0.3)] transition-all cursor-pointer shrink-0"
           >
@@ -638,6 +829,64 @@ export function SupportChatPanel({
           </button>
         </form>
       </div>
+
+      {previewImage &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Image preview"
+            onClick={() => setPreviewImage(null)}
+            className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex flex-col p-3 sm:p-6 pt-safe pb-safe"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center justify-between gap-3 text-white pb-3 shrink-0"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-bold truncate">{previewImage.senderName}</p>
+                <p className="text-xs text-white/70">{formatMessageTime(previewImage.createdAtMs)}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewImage.src}
+                  download={`chat-photo-${previewImage.createdAtMs || Date.now()}.webp`}
+                  aria-label="Download photo"
+                  className="h-9 px-3 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span className="hidden sm:inline">Save</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewImage(null)}
+                  aria-label="Close preview"
+                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3">
+              <img
+                src={previewImage.src}
+                alt="Full size chat attachment"
+                onClick={(e) => e.stopPropagation()}
+                className="max-w-full max-h-[80dvh] object-contain rounded-xl shadow-2xl"
+              />
+              {previewImage.text && (
+                <p
+                  onClick={(e) => e.stopPropagation()}
+                  className="max-w-lg text-center text-xs sm:text-sm text-white/90 bg-black/50 px-3.5 py-2 rounded-xl"
+                >
+                  {previewImage.text}
+                </p>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

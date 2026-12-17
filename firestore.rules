@@ -30,6 +30,30 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isPrimaryAdmin() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'zla264995@gmail.com';
+    }
+
+    function isDelegatedAdmin() {
+      return isVerified()
+        && exists(/databases/$(database)/documents/restaurants/sys-sarpwe-platform)
+        && exists(/databases/$(database)/documents/restaurants/$( 'sys-adm-' + request.auth.uid ))
+        && get(/databases/$(database)/documents/restaurants/$( 'sys-adm-' + request.auth.uid )).data.isActive == true
+        && get(/databases/$(database)/documents/restaurants/$( 'sys-adm-' + request.auth.uid )).data.cuisine == 'PlatformAdminGrant'
+        && get(/databases/$(database)/documents/restaurants/$( 'sys-adm-' + request.auth.uid )).data.tagline == request.auth.uid
+        && get(/databases/$(database)/documents/restaurants/$( 'sys-adm-' + request.auth.uid )).data.ownerId == get(/databases/$(database)/documents/restaurants/sys-sarpwe-platform).data.ownerId;
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || isDelegatedAdmin();
+    }
+
+    function isSupportChatRoomId(id) {
+      return id is string && id.size() > 9 && id[0:9] == 'sys-chat-';
+    }
+
     function getRestaurant(restaurantId) {
       return get(/databases/$(database)/documents/restaurants/$(restaurantId));
     }
@@ -243,6 +267,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (!isSupportChatRoomId(restaurantId) || incoming().isActive == true || isAdmin())
         && (
           incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
           || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'tagline', 'cuisine', 'city', 'currency', 'coverImage', 'updatedAt'])
@@ -250,7 +275,11 @@ service cloud.firestore {
         );
       allow delete: if isVerified()
         && isValidId(restaurantId)
-        && existing().ownerId == request.auth.uid;
+        && (
+          isSupportChatRoomId(restaurantId)
+            ? isAdmin()
+            : existing().ownerId == request.auth.uid
+        );
 
       // 3. Menu Items Subcollection (Master Gate checks parent restaurant)
       match /menuItems/{itemId} {
@@ -343,12 +372,16 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             isRestaurantOwner(restaurantId)
+            || (isSupportChatRoomId(restaurantId) && isAdmin())
             || (getRestaurant(restaurantId).data.isActive == true && (resource == null || existing().restaurantId == restaurantId))
           );
         allow list: if isVerified()
           && isValidId(restaurantId)
           && resource.data.restaurantId == restaurantId
-          && isRestaurantOwner(restaurantId);
+          && (
+            isRestaurantOwner(restaurantId)
+            || (isSupportChatRoomId(restaurantId) && isAdmin())
+          );
         allow create: if isValidId(restaurantId)
           && isValidId(orderId)
           && isValidOrder(incoming())
@@ -357,7 +390,15 @@ service cloud.firestore {
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
-          && getRestaurant(restaurantId).data.isActive == true;
+          && getRestaurant(restaurantId).data.isActive == true
+          && (
+            !isSupportChatRoomId(restaurantId)
+            || (
+              isVerified()
+              && (incoming().orderNumber != 'CHAT-EVENT' || isAdmin())
+              && (incoming().tableCode != 'ADMIN' || isAdmin())
+            )
+          );
         allow update: if isValidOrder(incoming())
           && isVerified()
           && isValidId(restaurantId)
@@ -374,7 +415,11 @@ service cloud.firestore {
           && incoming().currency == existing().currency
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && isRestaurantOwner(restaurantId)
+          && (
+            isSupportChatRoomId(restaurantId)
+              ? isAdmin()
+              : isRestaurantOwner(restaurantId)
+          )
           && (
             (existing().status == 'pending' && incoming().status in ['preparing', 'cancelled'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
             || (existing().status == 'preparing' && incoming().status in ['ready', 'cancelled'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
@@ -384,24 +429,28 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(orderId)
-          && existing().status in ['paid', 'cancelled']
-          && isRestaurantOwner(restaurantId);
+          && (
+            isSupportChatRoomId(restaurantId)
+              ? isAdmin()
+              : (existing().status in ['paid', 'cancelled'] && isRestaurantOwner(restaurantId))
+          );
       }
 
-      // 6. Customer History Subcollection (Read-only for guests; Owner can clear for new guests without affecting Owner History)
+      // 6. Customer History Subcollection (Read-only for guests; Owner can clear for new guests without affecting Owner History; Support Chat delete is Admin-only)
       match /customerHistory/{orderId} {
         allow get: if isValidId(restaurantId)
           && isValidId(orderId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             isRestaurantOwner(restaurantId)
+            || (isSupportChatRoomId(restaurantId) && isAdmin())
             || (getRestaurant(restaurantId).data.isActive == true && (resource == null || existing().restaurantId == restaurantId))
           );
         allow list: if isValidId(restaurantId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             (resource.data.restaurantId == restaurantId && getRestaurant(restaurantId).data.isActive == true)
-            || (isVerified() && resource.data.restaurantId == restaurantId && isRestaurantOwner(restaurantId))
+            || (isVerified() && resource.data.restaurantId == restaurantId && (isRestaurantOwner(restaurantId) || (isSupportChatRoomId(restaurantId) && isAdmin())))
           );
         allow create: if isValidId(restaurantId)
           && isValidId(orderId)
@@ -412,6 +461,14 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && getRestaurant(restaurantId).data.isActive == true
+          && (
+            !isSupportChatRoomId(restaurantId)
+            || (
+              isVerified()
+              && (incoming().orderNumber != 'CHAT-EVENT' || isAdmin())
+              && (incoming().tableCode != 'ADMIN' || isAdmin())
+            )
+          )
           && existsAfter(/databases/$(database)/documents/restaurants/$(restaurantId)/orders/$(orderId));
         allow update: if isValidOrder(incoming())
           && isVerified()
@@ -429,7 +486,11 @@ service cloud.firestore {
           && incoming().currency == existing().currency
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && isRestaurantOwner(restaurantId)
+          && (
+            isSupportChatRoomId(restaurantId)
+              ? isAdmin()
+              : isRestaurantOwner(restaurantId)
+          )
           && (
             (existing().status == 'pending' && incoming().status in ['preparing', 'cancelled'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
             || (existing().status == 'preparing' && incoming().status in ['ready', 'cancelled'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
@@ -439,7 +500,11 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(orderId)
-          && isRestaurantOwner(restaurantId);
+          && (
+            isSupportChatRoomId(restaurantId)
+              ? isAdmin()
+              : isRestaurantOwner(restaurantId)
+          );
       }
 
       // 7. Table Service Requests Subcollection (Guest bell calls -> Owner live alert strip)

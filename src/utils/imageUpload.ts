@@ -52,7 +52,15 @@ function supportsWebpEncode(): boolean {
   }
 }
 
-export async function compressImageFile(file: File): Promise<CompressedImageResult> {
+async function compressImageWithOptions(
+  file: File,
+  options: {
+    maxDimensions: number[];
+    qualities: number[];
+    targetDataUrlLength: number;
+    defaultLabel: string;
+  }
+): Promise<CompressedImageResult> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (JPG, PNG, or WebP).');
   }
@@ -88,8 +96,6 @@ export async function compressImageFile(file: File): Promise<CompressedImageResu
 
   const preferWebp = supportsWebpEncode();
   const mimeType: 'image/webp' | 'image/jpeg' = preferWebp ? 'image/webp' : 'image/jpeg';
-  const maxDimensions = [760, 600, 480];
-  const qualities = [0.82, 0.72, 0.6, 0.5];
 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -101,9 +107,10 @@ export async function compressImageFile(file: File): Promise<CompressedImageResu
   let finalDataUrl = '';
   let finalWidth = srcWidth;
   let finalHeight = srcHeight;
+  const label = file.name ? deriveImageLabel(file.name) : options.defaultLabel;
 
   try {
-    for (const maxDim of maxDimensions) {
+    for (const maxDim of options.maxDimensions) {
       const scale = Math.min(1, maxDim / Math.max(srcWidth, srcHeight));
       finalWidth = Math.max(1, Math.min(BLUEPRINT_LIMITS.GALLERY_DIMENSION_MAX, Math.round(srcWidth * scale)));
       finalHeight = Math.max(1, Math.min(BLUEPRINT_LIMITS.GALLERY_DIMENSION_MAX, Math.round(srcHeight * scale)));
@@ -124,12 +131,12 @@ export async function compressImageFile(file: File): Promise<CompressedImageResu
         ctx.drawImage(htmlImg, 0, 0, finalWidth, finalHeight);
       }
 
-      for (const quality of qualities) {
+      for (const quality of options.qualities) {
         const candidate = encodeCanvas(canvas, mimeType, quality);
         finalDataUrl = candidate;
-        if (candidate.length <= TARGET_DATA_URL_LENGTH) {
+        if (candidate.length <= options.targetDataUrlLength) {
           return {
-            label: deriveImageLabel(file.name),
+            label,
             mimeType,
             dataUrl: candidate,
             width: finalWidth,
@@ -147,10 +154,28 @@ export async function compressImageFile(file: File): Promise<CompressedImageResu
   }
 
   return {
-    label: deriveImageLabel(file.name),
+    label,
     mimeType,
     dataUrl: finalDataUrl,
     width: finalWidth,
     height: finalHeight,
   };
+}
+
+export async function compressImageFile(file: File): Promise<CompressedImageResult> {
+  return compressImageWithOptions(file, {
+    maxDimensions: [760, 600, 480],
+    qualities: [0.82, 0.72, 0.6, 0.5],
+    targetDataUrlLength: TARGET_DATA_URL_LENGTH,
+    defaultLabel: 'Menu Photo',
+  });
+}
+
+export async function compressChatImageFile(file: File): Promise<CompressedImageResult> {
+  return compressImageWithOptions(file, {
+    maxDimensions: [1080, 840, 640, 480],
+    qualities: [0.82, 0.72, 0.6, 0.5],
+    targetDataUrlLength: 200_000,
+    defaultLabel: 'Screenshot',
+  });
 }

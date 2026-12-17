@@ -244,6 +244,23 @@ export function AdminDashboardView({
     [user.uid]
   );
 
+  const clearRoomSeen = useCallback(
+    (roomId: string) => {
+      setChatLastSeenByRoom((prev) => {
+        if (!(roomId in prev)) return prev;
+        const next = { ...prev };
+        delete next[roomId];
+        try {
+          localStorage.setItem(`sarpwe_admin_chat_seen_${user.uid}`, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota issues
+        }
+        return next;
+      });
+    },
+    [user.uid]
+  );
+
   useEffect(() => {
     if (!chatPageOpen || !selectedChatCustomerUid) return;
     const roomId = getSupportChatRoomId(selectedChatCustomerUid);
@@ -1105,6 +1122,7 @@ export function AdminDashboardView({
           }
           chatLastSeenByRoom={chatLastSeenByRoom}
           onMarkRoomSeen={markRoomSeen}
+          onClearRoomSeen={clearRoomSeen}
           onManageUser={openManageUser}
           onRefreshUsers={() => loadAll(true)}
         />
