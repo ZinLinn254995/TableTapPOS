@@ -546,7 +546,7 @@ export function PhotoGallerySheet({
         </button>
       </div>
 
-      <div className="p-5 overflow-y-auto overscroll-contain space-y-4 flex-1">
+      <div className="p-5 pb-safe overflow-y-auto overscroll-contain space-y-4 flex-1">
         {/* Upload Callout Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]">
           <div className="min-w-0">
@@ -745,15 +745,6 @@ export function PhotoGallerySheet({
         )}
       </div>
 
-      <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-end shrink-0">
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-[42px] px-5 py-2 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:bg-[#ECEAE3] rounded-xl cursor-pointer transition-colors"
-        >
-          {t.close}
-        </button>
-      </div>
     </BottomSheet>
   );
 }

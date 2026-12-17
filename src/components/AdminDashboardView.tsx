@@ -254,18 +254,24 @@ export function AdminDashboardView({
     }
   }, [chatPageOpen, selectedChatCustomerUid, chatMessagesByRoom, markRoomSeen]);
 
+  const visibleChatRooms = useMemo(
+    () => chatRooms.filter((room) => room.customerUid !== user.uid),
+    [chatRooms, user.uid]
+  );
+
   const waitingChatCount = useMemo(() => {
     let count = 0;
-    for (const room of chatRooms) {
+    for (const room of visibleChatRooms) {
       const seenMs = chatLastSeenByRoom[room.roomId] || 0;
       if (room.lastSenderRole === 'owner' && room.lastMessageAtMs > seenMs) {
         count += 1;
       }
     }
     return count;
-  }, [chatRooms, chatLastSeenByRoom]);
+  }, [visibleChatRooms, chatLastSeenByRoom]);
 
   function openChatWithCustomer(customerUid: string) {
+    if (customerUid === user.uid) return;
     setSelectedChatCustomerUid(customerUid);
     setChatPageOpen(true);
     const roomId = getSupportChatRoomId(customerUid);
@@ -1089,10 +1095,14 @@ export function AdminDashboardView({
           onSignOut={onSignOut}
           users={users}
           savedPlans={savedPlans}
-          chatRooms={chatRooms}
+          chatRooms={visibleChatRooms}
           chatMessagesByRoom={chatMessagesByRoom}
-          selectedCustomerUid={selectedChatCustomerUid}
-          onSelectCustomerUid={setSelectedChatCustomerUid}
+          selectedCustomerUid={
+            selectedChatCustomerUid === user.uid ? null : selectedChatCustomerUid
+          }
+          onSelectCustomerUid={(uid) =>
+            setSelectedChatCustomerUid(uid && uid !== user.uid ? uid : null)
+          }
           chatLastSeenByRoom={chatLastSeenByRoom}
           onMarkRoomSeen={markRoomSeen}
           onManageUser={openManageUser}
@@ -1134,7 +1144,7 @@ export function AdminDashboardView({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-6 pb-safe space-y-4">
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:pb-[max(3rem,env(safe-area-inset-bottom))] space-y-4">
         {/* Title + KPI Summary */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
@@ -1241,7 +1251,7 @@ export function AdminDashboardView({
             className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-92 rounded-2xl transition-opacity cursor-pointer shrink-0"
           >
             <MessageSquare className="w-4 h-4 text-amber-400 dark:text-[#0B0D11] shrink-0" />
-            <span>Open Support Chat Desk ({chatRooms.length})</span>
+            <span>Open Support Chat Desk ({visibleChatRooms.length})</span>
             {waitingChatCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold leading-none">
                 {waitingChatCount} new
@@ -1262,17 +1272,17 @@ export function AdminDashboardView({
             <span>Loading platform data...</span>
           </div>
         ) : activeTab === 'users' ? (
-          <section className="space-y-3">
+          <section className="space-y-2.5">
             {/* Search & Filters */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by User Name, Gmail, or Shop Name..."
-                  className="w-full min-h-[42px] pl-9 pr-3 py-1 text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+                  placeholder="Search name, Gmail, or shop..."
+                  className="w-full h-9 pl-8.5 pr-3 text-xs sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
                 />
               </div>
 
@@ -1290,7 +1300,7 @@ export function AdminDashboardView({
                     key={item.id}
                     type="button"
                     onClick={() => setUserFilter(item.id)}
-                    className={`h-9 px-3 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                       userFilter === item.id
                         ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
                         : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border border-[#E5E3DC] dark:border-white/[0.08] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
@@ -1308,7 +1318,7 @@ export function AdminDashboardView({
                       setAdminAccessNotice(null);
                       setAdminModalOpen(true);
                     }}
-                    className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-emerald-400 hover:opacity-90 rounded-xl whitespace-nowrap transition-opacity cursor-pointer shrink-0"
+                    className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-emerald-400 hover:opacity-90 rounded-lg whitespace-nowrap transition-opacity cursor-pointer shrink-0 tabular-nums"
                   >
                     <UserPlus className="w-3.5 h-3.5 shrink-0" />
                     <span>Admin Access ({stats.adminCount})</span>
@@ -1322,170 +1332,190 @@ export function AdminDashboardView({
                 No matching owner accounts found.
               </div>
             ) : (
-              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
-                {/* Desktop Column Guide */}
-                <div className="hidden md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.15fr)_minmax(0,0.85fr)_auto] gap-4 px-5 py-2.5 bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border-b border-[#EFECE6] dark:border-white/[0.06] text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-                  <span>User (Name & Gmail)</span>
-                  <span>Owned Shops</span>
-                  <span>Plan & Status</span>
-                  <span className="text-right">Action</span>
-                </div>
+              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden mb-6 sm:mb-8">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border-b border-[#EFECE6] dark:border-white/[0.06] text-[10px] lg:text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                        <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap">
+                          User (Name &amp; Gmail)
+                        </th>
+                        <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                          Owned Shops
+                        </th>
+                        <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                          Plan &amp; Status
+                        </th>
+                        <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap text-right">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
 
-                <div className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
-                  {filteredUsers.map((u) => {
-                    const hasRealName = Boolean(
-                      u.displayName &&
-                        u.displayName !== 'Pending Google Sign-In' &&
-                        u.displayName !== 'Shop Owner'
-                    );
-                    const initial = (hasRealName ? u.displayName : u.email || 'U')
-                      .trim()
-                      .charAt(0)
-                      .toUpperCase();
-                    const isPro = u.effectivePlan === 'pro';
-                    const isSuspended = u.status === 'suspended';
-                    const isUserAdmin = u.hasAdminAccess;
+                    <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+                      {filteredUsers.map((u) => {
+                        const hasRealName = Boolean(
+                          u.displayName &&
+                            u.displayName !== 'Pending Google Sign-In' &&
+                            u.displayName !== 'Shop Owner'
+                        );
+                        const initial = (hasRealName ? u.displayName : u.email || 'U')
+                          .trim()
+                          .charAt(0)
+                          .toUpperCase();
+                        const isPro = u.effectivePlan === 'pro';
+                        const isSuspended = u.status === 'suspended';
+                        const isUserAdmin = u.hasAdminAccess;
+                        const showChatButton = u.uid !== user.uid && !u.hasAdminAccess;
 
-                    return (
-                      <div
-                        key={u.uid}
-                        className="p-3.5 sm:px-5 sm:py-4 grid grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.15fr)_minmax(0,0.85fr)_auto] gap-3 md:gap-4 md:items-center"
-                      >
-                        {/* 1. User Identity: Name + Gmail ONLY */}
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div
-                            className={`w-10 h-10 rounded-full font-display text-sm font-extrabold flex items-center justify-center shrink-0 ${
-                              isSuspended
-                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                                : isUserAdmin
-                                  ? 'bg-emerald-600 text-white'
-                                  : isPro
-                                    ? 'bg-amber-500 text-[#0B0D11]'
-                                    : 'bg-[#141720] dark:bg-[#1B1F29] text-[#F5F3EE]'
-                            }`}
+                        return (
+                          <tr
+                            key={u.uid}
+                            className="hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors"
                           >
-                            {initial}
-                          </div>
-
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p
-                                className={`text-sm font-bold truncate ${
-                                  hasRealName
-                                    ? 'text-[#141720] dark:text-[#F5F3EE]'
-                                    : 'text-[#646873] dark:text-[#9499A6] italic'
-                                }`}
-                              >
-                                {hasRealName ? u.displayName : 'Pending Google Sign-In'}
-                              </p>
-                              {isUserAdmin && (
-                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-mono text-[10px] font-bold uppercase shrink-0">
-                                  {u.isPrimaryAdmin ? 'PRIMARY ADMIN' : 'ADMIN'}
-                                </span>
-                              )}
-                            </div>
-
-                            {u.email ? (
-                              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] max-w-full">
-                                <Mail className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                                <span className="truncate">{u.email}</span>
-                              </p>
-                            ) : (
-                              <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md max-w-full">
-                                <Mail className="w-3 h-3 shrink-0" />
-                                <span className="truncate">
-                                  Gmail not synced yet (awaits next login)
-                                </span>
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 2. Owned Shops (Strictly Separate from User Name) */}
-                        <div className="min-w-0 md:border-l md:border-[#EFECE6] md:dark:border-white/[0.06] md:pl-4 space-y-1">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#7C808B] dark:text-[#7A808E] flex items-center gap-1 md:hidden">
-                            <Store className="w-3 h-3" />
-                            <span>Owned Shops ({u.shops.length})</span>
-                          </p>
-                          {u.shops.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {u.shops.map((s) => (
-                                <span
-                                  key={s.id}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] max-w-full"
+                            {/* 1. User Identity (Single Line) */}
+                            <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap">
+                              <div className="flex items-center gap-2.5">
+                                <div
+                                  className={`w-7 h-7 rounded-full font-display text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
+                                    isSuspended
+                                      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                      : isUserAdmin
+                                        ? 'bg-emerald-600 text-white'
+                                        : isPro
+                                          ? 'bg-amber-500 text-[#0B0D11]'
+                                          : 'bg-[#141720] dark:bg-[#1B1F29] text-[#F5F3EE]'
+                                  }`}
                                 >
-                                  <Store className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
-                                  <span className="truncate max-w-[180px]">{s.name}</span>
+                                  {initial}
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-xs font-bold leading-snug ${
+                                      hasRealName
+                                        ? 'text-[#141720] dark:text-[#F5F3EE]'
+                                        : 'text-[#646873] dark:text-[#9499A6] italic'
+                                    }`}
+                                  >
+                                    {hasRealName ? u.displayName : 'Pending Sign-In'}
+                                  </span>
+
+                                  {isUserAdmin && (
+                                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-mono text-[9px] font-bold uppercase leading-none shrink-0">
+                                      {u.isPrimaryAdmin ? 'PRIMARY ADMIN' : 'ADMIN'}
+                                    </span>
+                                  )}
+
+                                  <span className="text-[#C8C4BA] dark:text-white/20 text-xs">
+                                    ·
+                                  </span>
+
+                                  {u.email ? (
+                                    <span className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] lg:max-w-[200px] lg:truncate">
+                                      {u.email}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                      Gmail not synced
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* 2. Owned Shops (Single Line) */}
+                            <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                              <div className="flex items-center gap-1.5">
+                                <Store className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+                                {u.shops.length > 0 ? (
+                                  <span className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-snug lg:max-w-[180px] lg:truncate">
+                                    {u.shops.map((s) => s.name).join(' · ')}
+                                    {u.shops.length > 1 && (
+                                      <span className="ml-1 font-mono text-[10px] font-medium text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                                        ({u.shops.length})
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-[#7C808B] dark:text-[#7A808E]">
+                                    No shops
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* 3. Plan, Expiry & Note (Single Line) */}
+                            <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase leading-none shrink-0 ${
+                                    isPro
+                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
+                                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08]'
+                                  }`}
+                                >
+                                  {isPro ? savedPlans.pro.badgeText : savedPlans.free.badgeText}
                                 </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="text-xs text-[#7C808B] dark:text-[#7A808E]">
-                              No shops created yet
-                            </p>
-                          )}
-                        </div>
 
-                        {/* 3. Plan, Expiry & Note */}
-                        <div className="min-w-0 md:border-l md:border-[#EFECE6] md:dark:border-white/[0.06] md:pl-4 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase ${
-                                isPro
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08]'
-                              }`}
-                            >
-                              {isPro ? savedPlans.pro.badgeText : savedPlans.free.badgeText}
-                            </span>
-                            {isSuspended && (
-                              <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
-                                SUSPENDED
-                              </span>
-                            )}
-                            {u.isExpired && (
-                              <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                                Expired → Free
-                              </span>
-                            )}
-                          </div>
+                                {isSuspended && (
+                                  <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase leading-none shrink-0 bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                                    SUSPENDED
+                                  </span>
+                                )}
 
-                          {u.plan === 'pro' && (
-                            <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
-                              {u.expiresAtMs
-                                ? `Valid until ${formatShortDate(u.expiresAtMs)}`
-                                : 'Lifetime Pro'}
-                            </p>
-                          )}
+                                {u.isExpired && (
+                                  <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold leading-none shrink-0 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                    Expired
+                                  </span>
+                                )}
 
-                          {u.adminNote && (
-                            <p className="text-[11px] text-amber-700 dark:text-amber-300 italic truncate">
-                              Note: {u.adminNote}
-                            </p>
-                          )}
-                        </div>
+                                {u.plan === 'pro' && (
+                                  <span className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] tabular-nums shrink-0">
+                                    {u.expiresAtMs
+                                      ? `· Until ${formatShortDate(u.expiresAtMs)}`
+                                      : '· Lifetime'}
+                                  </span>
+                                )}
 
-                        {/* 4. Action */}
-                        <div className="flex items-center justify-end gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => openChatWithCustomer(u.uid)}
-                            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                            <span>Chat</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openManageUser(u)}
-                            className="min-h-[38px] px-3.5 py-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
-                          >
-                            Manage Plan
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                                {u.adminNote && (
+                                  <span
+                                    title={u.adminNote}
+                                    className="inline-block max-w-[190px] truncate align-bottom text-[11px] text-amber-700 dark:text-amber-300/95 italic"
+                                  >
+                                    · {u.adminNote}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* 4. Compact Minimalist Action Buttons */}
+                            <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {showChatButton && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openChatWithCustomer(u.uid)}
+                                    className="h-7 px-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <MessageSquare className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                                    <span>Chat</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openManageUser(u)}
+                                  className="h-7 px-2.5 inline-flex items-center text-[11px] font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-lg transition-all cursor-pointer whitespace-nowrap"
+                                >
+                                  Manage Plan
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}

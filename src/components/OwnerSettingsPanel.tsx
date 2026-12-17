@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -110,6 +110,7 @@ export function OwnerSettingsPanel({
   const [cuisine, setCuisine] = useState(activeShop.cuisine);
   const [city, setCity] = useState(activeShop.city);
   const [tagline, setTagline] = useState(activeShop.tagline);
+  const taglineTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>(activeShop.currency);
   const [coverImage, setCoverImage] = useState(activeShop.coverImage);
   const [saving, setSaving] = useState(false);
@@ -122,6 +123,17 @@ export function OwnerSettingsPanel({
   useEffect(() => {
     setIsActive(activeShop.isActive);
   }, [activeShop.isActive]);
+
+  useEffect(() => {
+    const el = taglineTextareaRef.current;
+    if (!el) return;
+    const minHeight = 44;
+    const maxHeight = 148;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [tagline, editOpen]);
 
   function openEditSheet() {
     setName(activeShop.name);
@@ -218,225 +230,279 @@ export function OwnerSettingsPanel({
     'w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors';
 
   return (
-    <div className="w-full space-y-3 sm:space-y-4">
-      {/* Bistro Profile Hero Card */}
-      <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
-        <div className="relative h-32 sm:h-40 w-full bg-[#141720] overflow-hidden">
-          <FoodImage
-            src={activeShop.coverImage || GENERATED_ASSETS.hero}
-            alt={activeShop.name}
-            fallbackTitle={activeShop.name}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/85 via-[#0B0D11]/30 to-transparent" />
-          <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3 text-[#F5F3EE]">
-            <div className="min-w-0 flex flex-col gap-3.5">
-              <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight truncate leading-[1.45]">
-                {activeShop.name}
-              </h2>
-              <p className="text-xs text-[#E5E3DC] truncate leading-[1.45]">
-                {activeShop.cuisine}
-                {activeShop.city ? ` · ${activeShop.city}` : ''}
-                {` · ${activeShop.currency}`}
-              </p>
-            </div>
-          </div>
+    <div className="w-full max-w-3xl mx-auto space-y-5 pb-4">
+      {/* 1. Active Restaurant Profile & Quick Actions */}
+      <section className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+            Restaurant
+          </h2>
+          {savedNotice && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <Check className="w-3 h-3" />
+              <span>{t.saved}</span>
+            </span>
+          )}
         </div>
 
-        <div className="p-3.5 space-y-3">
-          {activeShop.tagline && (
-            <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">{activeShop.tagline}</p>
-          )}
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+          {/* Shop Identity Row */}
+          <div className="p-3.5 sm:px-4 sm:py-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-13 h-13 rounded-xl overflow-hidden bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] shrink-0">
+                <FoodImage
+                  src={activeShop.coverImage || GENERATED_ASSETS.hero}
+                  alt={activeShop.name}
+                  fallbackTitle={activeShop.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
 
-          <div className="flex items-center justify-between gap-2 text-xs text-[#646873] dark:text-[#9499A6]">
-            <span className="font-mono font-medium tabular-nums">
-              {menuCount} dishes · {tableCount} tables
-            </span>
-            {savedNotice && (
-              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                <Check className="w-3.5 h-3.5" />
-                <span>{t.saved}</span>
-              </span>
-            )}
-          </div>
+              <div className="min-w-0 space-y-0.5">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
+                  {activeShop.name}
+                </h3>
+                <p className="text-xs text-[#646873] dark:text-[#9499A6] truncate leading-snug">
+                  {activeShop.cuisine}
+                  {activeShop.city ? ` · ${activeShop.city}` : ''}
+                  {` · ${activeShop.currency}`}
+                </p>
+                <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                  {menuCount} dishes · {tableCount} tables
+                </p>
+              </div>
+            </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <button
               type="button"
               onClick={openEditSheet}
-              className="h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
+              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 shrink-0" />
-              <span>Edit Shop</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onPreviewMenu}
-              className="h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>Preview Menu</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setGallerySheetOpen(true)}
-              className="col-span-2 sm:col-span-1 h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-xl transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <Images className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>{t.galleryBtn}</span>
-              {galleryImages.length > 0 && (
-                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#C8CCD6] tabular-nums">
-                  {galleryImages.length}
-                </span>
-              )}
+              <Pencil className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Edit</span>
             </button>
           </div>
+
+          {/* QR Ordering Status Switch Row */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isActive}
+            aria-label={isActive ? t.shopOpenStatus : t.shopClosedStatus}
+            disabled={togglingStatus}
+            onClick={handleToggleActive}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                {isActive ? t.shopOpenStatus : t.shopClosedStatus}
+              </p>
+              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                {isActive
+                  ? 'Customers can scan QR & place orders'
+                  : 'QR ordering is currently paused'}
+              </p>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                isActive ? 'bg-emerald-600 justify-end' : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+              }`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+            </span>
+          </button>
+
+          {/* Preview Menu Row */}
+          <button
+            type="button"
+            onClick={onPreviewMenu}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
+              <ExternalLink className="w-4 h-4 text-[#7C808B] dark:text-[#9499A6] shrink-0" />
+              <span>Preview Customer Menu</span>
+            </span>
+            <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+          </button>
+
+          {/* Photo Gallery Row */}
+          <button
+            type="button"
+            onClick={() => setGallerySheetOpen(true)}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
+              <Images className="w-4 h-4 text-[#7C808B] dark:text-[#9499A6] shrink-0" />
+              <span>{t.galleryBtn}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[#7C808B] dark:text-[#9499A6] tabular-nums shrink-0">
+              {galleryImages.length > 0 && <span>{galleryImages.length}</span>}
+              <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E]" />
+            </span>
+          </button>
         </div>
       </section>
 
-      {/* Subscription Plan & Quota Card */}
+      {/* 2. Plan & Quotas */}
       {activePlan && (
-        <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+        <section className="space-y-1.5">
+          <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+            Plan &amp; Usage
+          </h2>
+
+          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+            {/* Plan Summary */}
+            <div className="p-3.5 sm:px-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    effectivePlanKey === 'pro'
+                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6]'
+                  }`}
+                >
+                  {effectivePlanKey === 'pro' ? (
+                    <Crown className="w-4 h-4" />
+                  ) : (
+                    <Store className="w-4 h-4" />
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                      {planName}
+                    </p>
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase leading-none ${
+                        effectivePlanKey === 'pro'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#646873] dark:text-[#C8CCD6]'
+                      }`}
+                    >
+                      {activePlan.badgeText}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                    {isPlanExpired
+                      ? 'Previous Pro period ended · Currently on Free Plan'
+                      : effectivePlanKey === 'pro' && userSubscription?.expiresAtMs
+                        ? `Valid until ${new Date(userSubscription.expiresAtMs).toLocaleDateString(
+                            'en-US',
+                            { year: 'numeric', month: 'short', day: 'numeric' }
+                          )}`
+                        : activePlan.tagline}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onOpenUpgrade?.()}
+                className={`h-8 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   effectivePlanKey === 'pro'
-                    ? 'bg-amber-500 text-[#0B0D11]'
-                    : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08]'
+                    ? 'text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40'
+                    : 'text-[#0B0D11] font-bold bg-amber-500 hover:bg-amber-400'
                 }`}
               >
-                {effectivePlanKey === 'pro' ? (
-                  <Crown className="w-4 h-4" />
-                ) : (
-                  <Store className="w-4 h-4" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-                    {planName}
-                  </p>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-bold uppercase ${
-                      effectivePlanKey === 'pro'
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#646873] dark:text-[#C8CCD6]'
-                    }`}
-                  >
-                    {activePlan.badgeText}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
-                  {isPlanExpired
-                    ? 'Previous Pro period ended · Currently on Free Plan'
-                    : effectivePlanKey === 'pro' && userSubscription?.expiresAtMs
-                      ? `Valid until ${new Date(userSubscription.expiresAtMs).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })}`
-                      : activePlan.tagline}
-                </p>
-              </div>
+                {effectivePlanKey === 'pro' ? 'Plan Details' : 'Upgrade'}
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onOpenUpgrade?.()}
-              className={`h-9 px-3 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                effectivePlanKey === 'pro'
-                  ? 'text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40'
-                  : 'text-[#0B0D11] bg-amber-500 hover:bg-amber-400'
-              }`}
-            >
-              {effectivePlanKey === 'pro' ? 'Plan Details' : 'Upgrade to Pro'}
-            </button>
-          </div>
+            {/* Clean Flat Quota Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4">
+              {[
+                { label: 'Shops', val: formatQuota(restaurants.length, activePlan.maxShops) },
+                { label: 'Tables', val: formatQuota(tableCount, activePlan.maxTablesPerShop) },
+                { label: 'Dishes', val: formatQuota(menuCount, activePlan.maxMenuItemsPerShop) },
+                { label: 'Uploads', val: formatQuota(uploadedPhotoCount, activePlan.maxGalleryPhotos) },
+              ].map((stat, idx) => (
+                <div
+                  key={stat.label}
+                  className={`px-3.5 py-2.5 sm:px-4 border-[#EFECE6] dark:border-white/[0.06] ${
+                    idx % 2 === 1 ? 'border-l' : ''
+                  } ${idx >= 2 ? 'border-t sm:border-t-0' : ''} ${
+                    idx > 0 ? 'sm:border-l' : ''
+                  }`}
+                >
+                  <p className="text-[10px] font-semibold text-[#7C808B] dark:text-[#7A808E] uppercase tracking-wider">
+                    {stat.label}
+                  </p>
+                  <p className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums mt-0.5 truncate">
+                    {stat.val}
+                  </p>
+                </div>
+              ))}
+            </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-            {[
-              { label: 'Shops', val: formatQuota(restaurants.length, activePlan.maxShops) },
-              { label: 'Tables', val: formatQuota(tableCount, activePlan.maxTablesPerShop) },
-              { label: 'Dishes', val: formatQuota(menuCount, activePlan.maxMenuItemsPerShop) },
-              { label: 'Uploads', val: formatQuota(uploadedPhotoCount, activePlan.maxGalleryPhotos) },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="px-2.5 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06]"
+            {/* Support Chat Row */}
+            {onOpenSupportChat && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenSupportChat(
+                    effectivePlanKey === 'pro'
+                      ? undefined
+                      : 'Hello Admin! I would like to upgrade my account to Pro Plan or ask a question.'
+                  )
+                }
+                className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
               >
-                <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6] uppercase tracking-wider">
-                  {stat.label}
-                </p>
-                <p className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums mt-0.5 truncate">
-                  {stat.val}
-                </p>
-              </div>
-            ))}
+                <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] truncate">
+                  <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="truncate">
+                    {effectivePlanKey === 'pro'
+                      ? 'Admin Support Chat'
+                      : 'Chat with Admin to Upgrade'}
+                  </span>
+                </span>
+                {unreadSupportCount > 0 ? (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums shrink-0">
+                    {unreadSupportCount} new
+                  </span>
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+                )}
+              </button>
+            )}
+
+            {/* Admin Console Row (Subtle, Clean Link Row) */}
+            {isAdmin && onOpenAdminConsole && (
+              <button
+                type="button"
+                onClick={onOpenAdminConsole}
+                className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] truncate">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="truncate">Admin Console (Users &amp; Plans)</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+              </button>
+            )}
           </div>
-
-          {onOpenSupportChat && (
-            <button
-              type="button"
-              onClick={() =>
-                onOpenSupportChat(
-                  effectivePlanKey === 'pro'
-                    ? undefined
-                    : 'Hello Admin! I would like to upgrade my account to Pro Plan or ask a question.'
-                )
-              }
-              className="w-full min-h-[42px] inline-flex items-center justify-between gap-2 px-3.5 py-2 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2 truncate">
-                <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="truncate">
-                  {effectivePlanKey === 'pro'
-                    ? 'Chat with Admin Support'
-                    : 'Chat with Admin to Upgrade to Pro'}
-                </span>
-              </span>
-              {unreadSupportCount > 0 ? (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums shrink-0">
-                  {unreadSupportCount} new
-                </span>
-              ) : (
-                <ChevronRight className="w-4 h-4 text-[#7C808B] shrink-0" />
-              )}
-            </button>
-          )}
-
-          {isAdmin && onOpenAdminConsole && (
-            <button
-              type="button"
-              onClick={onOpenAdminConsole}
-              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-90 rounded-xl transition-all cursor-pointer"
-            >
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>Open Admin Console (Manage Users & Free/Pro Plans)</span>
-            </button>
-          )}
         </section>
       )}
 
-      {/* Shops Switcher */}
-      <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
-        <div className="px-4 py-2.5 flex items-center justify-between gap-3 border-b border-[#EFECE6] dark:border-white/[0.06]">
-          <span className="text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+      {/* 3. My Restaurants */}
+      <section className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
             My Restaurants
-          </span>
+          </h2>
           <button
             type="button"
             onClick={onCreateNewShop}
-            className="h-8 inline-flex items-center gap-1 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>Add</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Add Shop</span>
           </button>
         </div>
 
-        <div className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
           {restaurants.map((shop) => {
             const selected = shop.id === activeShop.id;
             return (
@@ -444,27 +510,28 @@ export function OwnerSettingsPanel({
                 key={shop.id}
                 className={`flex items-center justify-between gap-2 transition-colors ${
                   selected
-                    ? 'bg-amber-500/[0.07] dark:bg-amber-400/[0.07]'
-                    : 'hover:bg-[#F5F4F0]/60 dark:hover:bg-[#1B1F29]/50'
+                    ? 'bg-amber-500/[0.05] dark:bg-amber-400/[0.05]'
+                    : 'hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02]'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => onSelectShop(shop.id)}
-                  className="flex-1 min-w-0 px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                  className="flex-1 min-w-0 px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                    <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
                       {shop.name}
                     </p>
-                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5 leading-snug">
                       {shop.cuisine}
                       {shop.city ? ` · ${shop.city}` : ''}
                     </p>
                   </div>
                   {selected ? (
-                    <span className="w-6 h-6 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Active</span>
                     </span>
                   ) : (
                     <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
@@ -479,9 +546,9 @@ export function OwnerSettingsPanel({
                   }}
                   aria-label={`Delete ${shop.name}`}
                   title={`Delete ${shop.name}`}
-                  className="mr-3 w-9 h-9 rounded-xl text-[#7C808B] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                  className="mr-2.5 w-8 h-8 rounded-lg text-[#7C808B] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             );
@@ -489,87 +556,53 @@ export function OwnerSettingsPanel({
         </div>
       </section>
 
-      {/* Unified Control & Account Panel */}
-      <section className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4 space-y-3.5">
-        {/* 1. Full-Row Interactive Store Status Toggle */}
-        <div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isActive}
-            aria-label={isActive ? t.shopOpenStatus : t.shopClosedStatus}
-            disabled={togglingStatus}
-            onClick={handleToggleActive}
-            className={`w-full min-h-[60px] px-3.5 py-3 rounded-xl border flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 ${
-              isActive
-                ? 'bg-emerald-500/[0.08] dark:bg-emerald-400/[0.08] border-emerald-500/30 dark:border-emerald-400/25'
-                : 'bg-[#F5F4F0] dark:bg-[#1B1F29] border-[#E5E3DC] dark:border-white/[0.08]'
-            }`}
-          >
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-                {isActive ? t.shopOpenStatus : t.shopClosedStatus}
-              </p>
-              <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
-                {isActive ? 'Customers can scan QR & place orders' : 'QR ordering is currently paused'}
-              </p>
-            </div>
+      {/* 4. Preferences & Account */}
+      <section className="space-y-1.5">
+        <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+          Preferences &amp; Account
+        </h2>
 
-            <span
-              aria-hidden="true"
-              className={`w-12 h-7 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                isActive ? 'bg-emerald-600 justify-end' : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
-              }`}
-            >
-              <span className="w-6 h-6 rounded-full bg-white shadow-sm block" />
-            </span>
-          </button>
-        </div>
-
-        {/* 2. Full-Width Theme Selector Grid */}
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2 px-0.5">
-            <span className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+          {/* Appearance Row with Clean Inline Segmented Control */}
+          <div className="px-3.5 py-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-2.5">
+            <span className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
               Appearance
             </span>
-            <span className="text-[11px] text-[#7C808B] dark:text-[#9499A6]">
-              {themeMode === 'light' ? 'Light theme' : themeMode === 'dark' ? 'Dark theme' : 'Match device'}
-            </span>
+            <ThemeSelector
+              themeMode={themeMode}
+              onChangeTheme={onChangeTheme}
+              variant="segmented"
+            />
           </div>
 
-          <ThemeSelector
-            themeMode={themeMode}
-            onChangeTheme={onChangeTheme}
-            variant="tiles"
-          />
-        </div>
+          {/* Account & Clean Sign Out Row */}
+          <div className="p-3.5 sm:px-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-full bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-display text-xs font-extrabold flex items-center justify-center shrink-0">
+                {ownerInitial}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                  {user.displayName || 'Shop Owner'}
+                </p>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                  {user.email}
+                </p>
+              </div>
+            </div>
 
-        {/* 3. Account Card & Touch-Friendly Sign Out */}
-        <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-full bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-display text-sm font-extrabold flex items-center justify-center shrink-0">
-              {ownerInitial}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-                {user.displayName || 'Shop Owner'}
-              </p>
-              <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] truncate">
-                {user.email}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-lg shrink-0 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.signOut}</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/[0.08] hover:bg-rose-500/[0.14] border border-rose-500/25 rounded-xl shrink-0 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5 shrink-0" />
-            <span>{t.signOut}</span>
-          </button>
         </div>
       </section>
+
 
       {/* Edit Shop Details BottomSheet */}
       <BottomSheet
@@ -644,12 +677,14 @@ export function OwnerSettingsPanel({
                 <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                   {t.taglineLabel}
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  ref={taglineTextareaRef}
+                  rows={1}
+                  enterKeyHint="enter"
                   maxLength={BLUEPRINT_LIMITS.TAGLINE_MAX}
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
-                  className={inputClass}
+                  className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
                 />
               </div>
 

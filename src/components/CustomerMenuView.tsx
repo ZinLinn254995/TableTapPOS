@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
   Bell,
   CheckCircle2,
   ChefHat,
-  ChevronDown,
   ChevronRight,
   Clock,
   Droplets,
@@ -178,7 +177,9 @@ export function CustomerMenuView({
 
   const [cartOpen, setCartOpen] = useState(false);
   const [guestName, setGuestName] = useState('');
+  const guestNameTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [orderNote, setOrderNote] = useState('');
+  const orderNoteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -199,6 +200,7 @@ export function CustomerMenuView({
   const [serviceSheetOpen, setServiceSheetOpen] = useState(false);
   const [selectedServiceType, setSelectedServiceType] = useState<ServiceType>('call_staff');
   const [serviceNote, setServiceNote] = useState('');
+  const serviceNoteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [sendingService, setSendingService] = useState(false);
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [lastServiceSentAt, setLastServiceSentAt] = useState(0);
@@ -226,6 +228,29 @@ export function CustomerMenuView({
     setConfirmClearTableHistory(false);
     setConfirmDeleteHistoryId(null);
   }, [selectedTable, customerTab]);
+
+  useEffect(() => {
+    const el = serviceNoteTextareaRef.current;
+    if (!el) return;
+    const minHeight = 44;
+    const maxHeight = 148;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [serviceNote, serviceSheetOpen]);
+
+  useEffect(() => {
+    const minHeight = 44;
+    const maxHeight = 148;
+    [guestNameTextareaRef.current, orderNoteTextareaRef.current].forEach((el) => {
+      if (!el) return;
+      el.style.height = 'auto';
+      const nextHeight = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight);
+      el.style.height = `${nextHeight}px`;
+      el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+    });
+  }, [guestName, orderNote, cartOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -992,15 +1017,15 @@ export function CustomerMenuView({
           </div>
 
           {restaurant.tagline && (
-            <div className="px-4 py-2.5 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0]/65 dark:bg-[#1B1F29]/45">
-              <p className="text-xs text-[#4A4E59] dark:text-[#C8CCD6] line-clamp-2 leading-relaxed">
+            <div className="px-4 py-3 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0]/65 dark:bg-[#1B1F29]/45">
+              <p className="text-xs text-[#4A4E59] dark:text-[#C8CCD6] line-clamp-2 leading-relaxed whitespace-pre-wrap break-words">
                 {restaurant.tagline}
               </p>
             </div>
           )}
 
           {/* Table Selector & Staff Call Bar */}
-          <div className="px-4 py-2.5 sm:px-5 flex items-center justify-between gap-3 bg-white dark:bg-[#13161D]">
+          <div className="px-4 py-3 sm:px-5 flex items-center justify-between gap-3 bg-white dark:bg-[#13161D]">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
                 {t.tableLabel}
@@ -1070,7 +1095,7 @@ export function CustomerMenuView({
         {/* Live Table Service Call Status Banner */}
         {restaurant.isActive && activeTableServiceCall && (
           <div
-            className={`rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+            className={`rounded-2xl border px-4 py-3 sm:px-5 flex items-center justify-between gap-3 transition-colors ${
               activeTableServiceCall.status === 'acknowledged'
                 ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-900 dark:text-emerald-100'
                 : 'bg-amber-500/10 border-amber-500/25 text-amber-950 dark:text-amber-100'
@@ -1113,7 +1138,7 @@ export function CustomerMenuView({
           <button
             type="button"
             onClick={() => setCustomerTab('orders')}
-            className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-2xl p-3.5 space-y-2.5 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
+            className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-2xl px-4 py-3 sm:px-5 space-y-2.5 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1162,7 +1187,7 @@ export function CustomerMenuView({
           <button
             type="button"
             onClick={() => setCustomerTab('orders')}
-            className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
+            className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-emerald-500/40 rounded-2xl px-4 py-3 sm:px-5 flex items-center justify-between gap-3 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center shrink-0">
@@ -1302,9 +1327,17 @@ export function CustomerMenuView({
                                     {t.tableLabel} {order.tableCode}
                                   </span>
                                 </div>
-                                {timeStr && (
-                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5">
-                                    {timeStr}
+                                {(timeStr || order.guestLabel?.trim()) && (
+                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                                    {timeStr && <span className="shrink-0">{timeStr}</span>}
+                                    {timeStr && order.guestLabel?.trim() && (
+                                      <span aria-hidden="true">·</span>
+                                    )}
+                                    {order.guestLabel?.trim() && (
+                                      <span className="font-sans font-normal whitespace-pre-wrap break-words">
+                                        {order.guestLabel.trim()}
+                                      </span>
+                                    )}
                                   </p>
                                 )}
                               </div>
@@ -1385,7 +1418,7 @@ export function CustomerMenuView({
                             </ul>
 
                             {order.note && (
-                              <p className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+                              <p className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 whitespace-pre-wrap break-words">
                                 <span className="font-semibold">{t.orderNoteLabel}:</span>{' '}
                                 {order.note}
                               </p>
@@ -1471,9 +1504,17 @@ export function CustomerMenuView({
                                     {t.tableLabel} {order.tableCode}
                                   </span>
                                 </div>
-                                {timeStr && (
-                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5">
-                                    {timeStr}
+                                {(timeStr || order.guestLabel?.trim()) && (
+                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                                    {timeStr && <span className="shrink-0">{timeStr}</span>}
+                                    {timeStr && order.guestLabel?.trim() && (
+                                      <span aria-hidden="true">·</span>
+                                    )}
+                                    {order.guestLabel?.trim() && (
+                                      <span className="font-sans font-normal whitespace-pre-wrap break-words">
+                                        {order.guestLabel.trim()}
+                                      </span>
+                                    )}
                                   </p>
                                 )}
                               </div>
@@ -1619,7 +1660,7 @@ export function CustomerMenuView({
         ) : (
           <>
             {/* Sticky Frosted Search & Swipeable Category Bar */}
-            <section className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-md space-y-2 border-b border-transparent">
+            <section className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 py-2 !mt-1 sm:!mt-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-md space-y-3 border-b border-transparent">
               <div className="relative">
                 <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -1674,11 +1715,11 @@ export function CustomerMenuView({
 
             {/* Menu Sections Grouped by Category */}
             {groupedSections.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
+              <div className="!mt-1 sm:!mt-2 flex-1 flex items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
                 No menu items match your filter.
               </div>
             ) : (
-              <div className="space-y-4 sm:space-y-5">
+              <div className="!mt-1 sm:!mt-2 space-y-4 sm:space-y-5">
                 {groupedSections.map((section) => (
                   <section key={section.category} className="space-y-2.5">
                     <div className="flex items-baseline justify-between px-1">
@@ -2077,7 +2118,7 @@ export function CustomerMenuView({
                   </p>
                 )}
                 {activeDish.description && (
-                  <p className="text-sm text-[#4A4E59] dark:text-[#C8CCD6] mt-2 leading-relaxed">
+                  <p className="text-sm text-[#4A4E59] dark:text-[#C8CCD6] mt-2 leading-relaxed whitespace-pre-wrap break-words">
                     {activeDish.description}
                   </p>
                 )}
@@ -2231,39 +2272,43 @@ export function CustomerMenuView({
                       <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                         {t.selectTable}
                       </label>
-                      <div className="relative flex items-center">
-                        <select
-                          aria-label={t.selectTable}
-                          value={selectedTable}
-                          onChange={(e) => setSelectedTable(e.target.value)}
-                          className="w-full appearance-none min-h-[48px] pl-3.5 pr-9 py-1.5 leading-[2] text-base sm:text-sm font-mono font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors cursor-pointer"
-                        >
-                          {selectedTable && !tables.some((tbl) => tbl.code === selectedTable) && (
-                            <option value={selectedTable} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
-                              {selectedTable}
-                            </option>
-                          )}
-                          {tables.map((tbl) => (
-                            <option key={tbl.id} value={tbl.code} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
-                              {tbl.code} — {tbl.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-[#646873] dark:text-[#9499A6] pointer-events-none absolute right-3" />
-                      </div>
+                      <CustomSelect
+                        ariaLabel={t.selectTable}
+                        value={selectedTable}
+                        onChange={setSelectedTable}
+                        wrapperClassName="w-full"
+                        triggerClassName="w-full min-h-[48px] px-3.5 py-1.5 bg-[#F5F4F0] dark:bg-[#1B1F29] text-base sm:text-sm"
+                        showSublabelInTrigger
+                        options={[
+                          ...(selectedTable && !tables.some((tbl) => tbl.code === selectedTable)
+                            ? [{ value: selectedTable, label: selectedTable }]
+                            : []),
+                          ...tables.map((tbl) => ({
+                            value: tbl.code,
+                            label: tbl.code,
+                            sublabel:
+                              tbl.label &&
+                              tbl.label.trim().toLowerCase() !== tbl.code.trim().toLowerCase()
+                                ? tbl.label
+                                : tbl.zone || undefined,
+                          })),
+                        ]}
+                      />
                     </div>
                   )}
                   <div>
                     <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                       {t.guestNameLabel}
                     </label>
-                    <input
-                      type="text"
+                    <textarea
+                      ref={guestNameTextareaRef}
+                      rows={1}
+                      enterKeyHint="enter"
                       maxLength={BLUEPRINT_LIMITS.GUEST_LABEL_MAX}
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
                       placeholder={t.guestNamePlaceholder}
-                      className="w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
+                      className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
                     />
                   </div>
                   <div>
@@ -2271,12 +2316,14 @@ export function CustomerMenuView({
                       {t.orderNoteLabel}
                     </label>
                     <textarea
-                      rows={2}
+                      ref={orderNoteTextareaRef}
+                      rows={1}
+                      enterKeyHint="enter"
                       maxLength={BLUEPRINT_LIMITS.ORDER_NOTE_MAX}
                       value={orderNote}
                       onChange={(e) => setOrderNote(e.target.value)}
                       placeholder={t.orderNotePlaceholder}
-                      className="w-full px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-colors"
+                      className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
                     />
                   </div>
                 </div>
@@ -2570,13 +2617,15 @@ export function CustomerMenuView({
             <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1.5">
               {t.serviceNoteLabel}
             </label>
-            <input
-              type="text"
+            <textarea
+              ref={serviceNoteTextareaRef}
+              rows={1}
+              enterKeyHint="enter"
               maxLength={BLUEPRINT_LIMITS.SERVICE_NOTE_MAX}
               value={serviceNote}
               onChange={(e) => setServiceNote(e.target.value)}
               placeholder={t.serviceNotePlaceholder}
-              className="w-full min-h-[48px] px-3.5 py-1.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
+              className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
             />
           </div>
 

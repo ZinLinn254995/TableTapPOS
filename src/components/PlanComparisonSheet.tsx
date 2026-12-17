@@ -177,7 +177,7 @@ export function PlanComparisonSheet({
         </button>
       </div>
 
-      <div className="p-5 overflow-y-auto overscroll-contain space-y-4 flex-1">
+      <div className="p-5 pb-safe overflow-y-auto overscroll-contain space-y-4 flex-1">
         {limitReason && (
           <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/35 text-xs font-semibold text-amber-800 dark:text-amber-200 leading-relaxed">
             {limitReason}
@@ -229,27 +229,6 @@ export function PlanComparisonSheet({
         )}
       </div>
 
-      <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-between gap-3 shrink-0">
-        {onOpenSupportChat ? (
-          <button
-            type="button"
-            onClick={() => onOpenSupportChat()}
-            className="min-h-[42px] px-4 py-2 inline-flex items-center gap-2 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl cursor-pointer transition-colors"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Ask Admin</span>
-          </button>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-[42px] px-5 py-2 text-xs font-bold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:bg-[#ECEAE3] rounded-xl cursor-pointer transition-colors"
-        >
-          {t.close}
-        </button>
-      </div>
     </BottomSheet>
   );
 }

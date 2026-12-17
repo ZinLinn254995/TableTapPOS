@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
@@ -60,6 +60,7 @@ export function OwnerMenuPanel({
   const [name, setName] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [description, setDescription] = useState('');
+  const descriptionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [category, setCategory] = useState<string>(DEFAULT_CATEGORIES[0]);
   const [price, setPrice] = useState('4500');
   const [imageUrl, setImageUrl] = useState<string>(GENERATED_ASSETS.mohinga);
@@ -71,6 +72,17 @@ export function OwnerMenuPanel({
   const maxDishes = activePlan?.maxMenuItemsPerShop ?? -1;
   const dishLimitReached = maxDishes >= 0 && items.length >= maxDishes;
   const planName = activePlan?.name || 'Free Plan';
+
+  useEffect(() => {
+    const el = descriptionTextareaRef.current;
+    if (!el) return;
+    const minHeight = 44;
+    const maxHeight = 148;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [description, modalOpen]);
 
   function openCreateModal() {
     if (dishLimitReached) {
@@ -308,41 +320,52 @@ export function OwnerMenuPanel({
             </button>
           </div>
         </div>
-      ) : groupedSections.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
           No menu items match your filter.
         </div>
       ) : (
-        <div className="space-y-3.5 sm:space-y-4">
-          {groupedSections.map((section) => (
-            <section key={section.category} className="space-y-1.5">
-              <div className="flex items-baseline justify-between px-1">
-                <h2 className="text-xs font-bold text-[#646873] dark:text-[#9499A6] uppercase tracking-wider leading-[1.5]">
-                  {section.category}
-                </h2>
-                <span className="font-mono text-xs font-medium text-[#7C808B] dark:text-[#7A808E] tabular-nums">
-                  {section.items.length}
-                </span>
-              </div>
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden mb-2">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border-b border-[#EFECE6] dark:border-white/[0.06] text-[10px] lg:text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                  <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap">
+                    Dish
+                  </th>
+                  <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                    Category
+                  </th>
+                  <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                    Price
+                  </th>
+                  <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                    Status
+                  </th>
+                  <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap text-right">
+                    Action
+                  </th>
+                </tr>
+              </thead>
 
-              {/* Unified Minimalist List View (Mobile, Tablet & Desktop) */}
-              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
-                {section.items.map((item) => {
+              <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+                {groupedSections.flatMap((section) => section.items).map((item) => {
                   const confirmingDelete = confirmDeleteId === item.id;
                   return (
-                    <article
+                    <tr
                       key={item.id}
-                      className={`px-3 py-2 sm:px-4 sm:py-2.5 transition-opacity ${
-                        item.isAvailable ? '' : 'opacity-60'
+                      className={`hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors ${
+                        item.isAvailable ? '' : 'opacity-65'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
+                      {/* 1. Dish Photo + Name + Subtitle/Popular (Single Line) */}
+                      <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer group"
+                          className="inline-flex items-center gap-2.5 text-left cursor-pointer group"
                         >
-                          <div className="w-11 h-11 rounded-xl overflow-hidden bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] shrink-0">
+                          <div className="w-8 h-8 rounded-lg overflow-hidden bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] shrink-0">
                             <FoodImage
                               src={item.imageUrl}
                               alt={item.name}
@@ -351,105 +374,116 @@ export function OwnerMenuPanel({
                             />
                           </div>
 
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <h3 className="text-[13.5px] sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
-                                {item.name}
-                              </h3>
-                              {item.isPopular && item.isAvailable && (
-                                <span className="hidden sm:inline text-[11px] font-semibold text-amber-700 dark:text-amber-400 shrink-0">
-                                  · {t.popularTag}
-                                </span>
-                              )}
-                            </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-snug group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors lg:max-w-[200px] lg:truncate">
+                              {item.name}
+                            </span>
 
-                            <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
-                              <span className="font-mono text-xs font-bold tabular-nums text-[#646873] dark:text-[#C8CCD6] whitespace-nowrap">
-                                {formatCurrency(item.price, restaurant.currency)}
+                            {item.nameEn && (
+                              <span className="text-[11px] font-normal text-[#7C808B] dark:text-[#7A808E] lg:max-w-[140px] lg:truncate">
+                                · {item.nameEn}
                               </span>
-                              {!item.isAvailable ? (
-                                <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 truncate">
-                                  · {t.unavailable}
-                                </span>
-                              ) : item.nameEn ? (
-                                <span className="hidden md:inline text-xs text-[#7C808B] dark:text-[#7A808E] truncate">
-                                  · {item.nameEn}
-                                </span>
-                              ) : null}
-                            </div>
+                            )}
+
+                            {item.isPopular && item.isAvailable && (
+                              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                                · {t.popularTag}
+                              </span>
+                            )}
                           </div>
                         </button>
+                      </td>
 
-                        {/* Compact Inline Controls: Stock Switch + Delete (Tap row to edit) */}
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={item.isAvailable}
-                            aria-label={`${item.name}: ${item.isAvailable ? t.available : t.unavailable}`}
-                            onClick={() => handleToggleStock(item)}
-                            className="h-8 inline-flex items-center gap-1.5 px-1 cursor-pointer"
+                      {/* 2. Category */}
+                      <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                        <span className="text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] py-0.5 leading-snug">
+                          {item.category}
+                        </span>
+                      </td>
+
+                      {/* 3. Price */}
+                      <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                        <span className="font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
+                          {formatCurrency(item.price, restaurant.currency)}
+                        </span>
+                      </td>
+
+                      {/* 4. Stock Status Toggle */}
+                      <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={item.isAvailable}
+                          aria-label={`${item.name}: ${item.isAvailable ? t.available : t.unavailable}`}
+                          onClick={() => handleToggleStock(item)}
+                          className="h-7 inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span
+                            className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                              item.isAvailable
+                                ? 'bg-emerald-600 justify-end'
+                                : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                            }`}
                           >
-                            <span
-                              className={`w-8 h-[18px] rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                                item.isAvailable
-                                  ? 'bg-emerald-600 justify-end'
-                                  : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
-                              }`}
-                            >
-                              <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs block" />
-                            </span>
-                            <span
-                              className={`hidden md:inline text-xs font-medium min-w-[64px] text-left ${
-                                item.isAvailable ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#7C808B] dark:text-[#7A808E]'
-                              }`}
-                            >
-                              {item.isAvailable ? t.available : t.unavailable}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            aria-label={t.deleteItem}
-                            onClick={() =>
-                              setConfirmDeleteId(confirmingDelete ? null : item.id)
-                            }
-                            className="w-7 h-7 rounded-lg text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 active:scale-95 flex items-center justify-center transition-all cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {confirmingDelete && (
-                        <div className="mt-2.5 pt-2.5 border-t border-rose-500/20 flex items-center justify-between gap-2">
-                          <span className="text-xs text-rose-700 dark:text-rose-300 font-semibold">
-                            Delete this dish?
+                            <span className="w-3 h-3 rounded-full bg-white shadow-xs block" />
                           </span>
-                          <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[11px] font-medium ${
+                              item.isAvailable
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-[#7C808B] dark:text-[#7A808E]'
+                            }`}
+                          >
+                            {item.isAvailable ? t.available : t.unavailable}
+                          </span>
+                        </button>
+                      </td>
+
+                      {/* 5. Compact Action Buttons */}
+                      <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap text-right">
+                        {confirmingDelete ? (
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="min-h-[34px] px-3 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
+                              className="h-7 px-2 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
                             >
                               {t.cancel}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDelete(item)}
-                              className="min-h-[34px] px-3 py-1 text-xs font-semibold text-white bg-rose-600 rounded-lg cursor-pointer"
+                              className="h-7 px-2.5 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-lg cursor-pointer"
                             >
                               {t.deleteItem}
                             </button>
                           </div>
-                        </div>
-                      )}
-                    </article>
+                        ) : (
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="h-7 px-2.5 inline-flex items-center text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg transition-colors cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={t.deleteItem}
+                              onClick={() => setConfirmDeleteId(item.id)}
+                              className="w-7 h-7 rounded-lg text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 active:scale-95 inline-flex items-center justify-center transition-all cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
-              </div>
-            </section>
-          ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -543,11 +577,13 @@ export function OwnerMenuPanel({
                   Description
                 </label>
                 <textarea
-                  rows={2}
+                  ref={descriptionTextareaRef}
+                  rows={1}
+                  enterKeyHint="enter"
                   maxLength={BLUEPRINT_LIMITS.ITEM_DESC_MAX}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-colors"
+                  className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
                 />
               </div>
             </div>

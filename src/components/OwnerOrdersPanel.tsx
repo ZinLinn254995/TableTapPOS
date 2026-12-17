@@ -362,7 +362,7 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
           </ul>
 
           {order.note && (
-            <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200">
+            <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200 whitespace-pre-wrap break-words">
               <span className="font-semibold">{t.orderNoteLabel}:</span> {order.note}
             </div>
           )}

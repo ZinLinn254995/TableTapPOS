@@ -189,6 +189,7 @@ export function AdminChatPage({
     let activeTotal = 0;
 
     for (const room of chatRooms) {
+      if (room.customerUid === user.uid) continue;
       const seenMs = chatLastSeenByRoom[room.roomId] || 0;
       const isUnread = room.lastSenderRole === 'owner' && room.lastMessageAtMs > seenMs;
       if (isUnread) unread += 1;
@@ -206,12 +207,13 @@ export function AdminChatPage({
       }
     }
     return { unread, upgrades, resolved, archived, activeTotal };
-  }, [chatRooms, chatLastSeenByRoom]);
+  }, [chatRooms, chatLastSeenByRoom, user.uid]);
 
   const filteredRooms = useMemo(() => {
     const q = inboxSearch.trim().toLowerCase();
 
     const list = chatRooms.filter((room) => {
+      if (room.customerUid === user.uid) return false;
       const seenMs = chatLastSeenByRoom[room.roomId] || 0;
       const isUnread = room.lastSenderRole === 'owner' && room.lastMessageAtMs > seenMs;
 
@@ -262,16 +264,19 @@ export function AdminChatPage({
     });
 
     return list;
-  }, [chatRooms, chatLastSeenByRoom, inboxFilter, inboxSearch, inboxSort, userByUid, chatMessagesByRoom]);
+  }, [chatRooms, chatLastSeenByRoom, inboxFilter, inboxSearch, inboxSort, userByUid, chatMessagesByRoom, user.uid]);
 
-  const activeRoomId = selectedCustomerUid
-    ? getSupportChatRoomId(selectedCustomerUid)
+  const safeSelectedCustomerUid =
+    selectedCustomerUid && selectedCustomerUid !== user.uid ? selectedCustomerUid : null;
+
+  const activeRoomId = safeSelectedCustomerUid
+    ? getSupportChatRoomId(safeSelectedCustomerUid)
     : null;
-  const selectedRoom = selectedCustomerUid
-    ? chatRooms.find((r) => r.customerUid === selectedCustomerUid) || null
+  const selectedRoom = safeSelectedCustomerUid
+    ? chatRooms.find((r) => r.customerUid === safeSelectedCustomerUid) || null
     : null;
-  const selectedUser = selectedCustomerUid
-    ? userByUid.get(selectedCustomerUid) || null
+  const selectedUser = safeSelectedCustomerUid
+    ? userByUid.get(safeSelectedCustomerUid) || null
     : null;
   const selectedMessages = activeRoomId ? chatMessagesByRoom[activeRoomId] || [] : [];
   const selectedMeta: SupportChatRoomMeta =
@@ -291,16 +296,16 @@ export function AdminChatPage({
     setChatToolsOpen(false);
     setActionError(null);
     setActionNotice(null);
-  }, [selectedCustomerUid]);
+  }, [safeSelectedCustomerUid]);
 
   useEffect(() => {
-    if (!selectedCustomerUid || !activeRoomId) return;
+    if (!safeSelectedCustomerUid || !activeRoomId) return;
     const msgs = chatMessagesByRoom[activeRoomId] || [];
     const latestMs = msgs[msgs.length - 1]?.createdAtMs || 0;
     if (latestMs) {
       onMarkRoomSeen(activeRoomId, latestMs);
     }
-  }, [selectedCustomerUid, activeRoomId, chatMessagesByRoom, onMarkRoomSeen]);
+  }, [safeSelectedCustomerUid, activeRoomId, chatMessagesByRoom, onMarkRoomSeen]);
 
   const activeThreadStats = useMemo(() => {
     const activeMsgs = filterActiveSupportMessages(selectedMessages, selectedMeta);
@@ -324,12 +329,12 @@ export function AdminChatPage({
     >,
     successMsg?: string
   ) {
-    if (!selectedCustomerUid || actionBusy) return;
+    if (!safeSelectedCustomerUid || actionBusy) return;
     setActionBusy(busyKey);
     setActionError(null);
     try {
       await sendSupportChatHistoryEvent({
-        customerUid: selectedCustomerUid,
+        customerUid: safeSelectedCustomerUid,
         customerName: activeCustomerName,
         customerEmail: activeCustomerEmail,
         actorUser: user,
@@ -381,13 +386,13 @@ export function AdminChatPage({
   }
 
   function handleExportTranscript() {
-    if (!selectedCustomerUid) return;
+    if (!safeSelectedCustomerUid) return;
     const lines: string[] = [
       `SARPWE ADMIN SUPPORT CHAT TRANSCRIPT`,
       `====================================`,
       `Customer Name : ${activeCustomerName}`,
       `Customer Email: ${activeCustomerEmail || 'N/A'}`,
-      `Customer UID  : ${selectedCustomerUid}`,
+      `Customer UID  : ${safeSelectedCustomerUid}`,
       `Current Plan  : ${selectedUser?.effectivePlan === 'pro' ? savedPlans.pro.name : savedPlans.free.name}`,
       `Ticket Status : ${STATUS_META[selectedMeta.status].label}`,
       `Priority      : ${selectedMeta.priority.toUpperCase()}`,
@@ -455,7 +460,7 @@ export function AdminChatPage({
   }
 
   function renderInspectorContent() {
-    if (!selectedCustomerUid) return null;
+    if (!safeSelectedCustomerUid) return null;
     const isClaimedByMe = selectedMeta.assignedAdminUid === user.uid;
 
     return (
@@ -472,7 +477,7 @@ export function AdminChatPage({
               </h4>
               <p className="text-xs text-[#646873] dark:text-[#9499A6] flex items-center gap-1.5 mt-0.5 truncate">
                 <Mail className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="truncate">{activeCustomerEmail || selectedCustomerUid}</span>
+                <span className="truncate">{activeCustomerEmail || safeSelectedCustomerUid}</span>
               </p>
             </div>
             {selectedUser && (
@@ -751,7 +756,7 @@ export function AdminChatPage({
       {/* Dedicated Top Header (hidden on mobile when a conversation is open to maximize chat space) */}
       <header
         className={`shrink-0 bg-white dark:bg-[#13161D] border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-5 pt-safe ${
-          selectedCustomerUid ? 'hidden lg:block' : 'block'
+          safeSelectedCustomerUid ? 'hidden lg:block' : 'block'
         }`}
       >
         <div className="h-14 flex items-center justify-between gap-2.5">
@@ -785,7 +790,7 @@ export function AdminChatPage({
       {/* Main Dedicated 3-Pane Workspace */}
       <div
         className={`flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] ${
-          selectedCustomerUid && inspectorOpen
+          safeSelectedCustomerUid && inspectorOpen
             ? 'xl:grid-cols-[330px_minmax(0,1fr)_330px]'
             : 'xl:grid-cols-[330px_minmax(0,1fr)]'
         }`}
@@ -793,7 +798,7 @@ export function AdminChatPage({
         {/* Left Pane: Shared Inbox + Queue Filters + New Chat */}
         <aside
           className={`bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] flex flex-col min-h-0 ${
-            selectedCustomerUid ? 'hidden lg:flex' : 'flex'
+            safeSelectedCustomerUid ? 'hidden lg:flex' : 'flex'
           }`}
         >
           <div className="p-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] space-y-2.5 shrink-0">
@@ -871,7 +876,7 @@ export function AdminChatPage({
                       ? linkedUser.displayName
                       : room.customerName;
                   const displayEmail = linkedUser?.email || room.customerEmail;
-                  const isSelected = selectedCustomerUid === room.customerUid;
+                  const isSelected = safeSelectedCustomerUid === room.customerUid;
                   const seenMs = chatLastSeenByRoom[room.roomId] || 0;
                   const hasUnread =
                     room.lastSenderRole === 'owner' && room.lastMessageAtMs > seenMs;
@@ -960,10 +965,10 @@ export function AdminChatPage({
         {/* Center Pane: Full-Height Multi-Admin Conversation & History Toolbar */}
         <main
           className={`flex flex-col min-h-0 bg-white dark:bg-[#13161D] ${
-            selectedCustomerUid ? 'flex' : 'hidden lg:flex'
+            safeSelectedCustomerUid ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          {selectedCustomerUid ? (
+          {safeSelectedCustomerUid ? (
             <>
               {/* Clean Single-Row Conversation Header */}
               <div className="h-14 px-3 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2.5 shrink-0 pt-safe">
@@ -1293,8 +1298,11 @@ export function AdminChatPage({
                 proPlanName={savedPlans.pro.name}
                 proPlanMonthlyMmk={savedPlans.pro.monthlyPriceMmk}
                 onSendMessage={async (text, reply) => {
+                  if (!safeSelectedCustomerUid || safeSelectedCustomerUid === user.uid) {
+                    throw new Error('You cannot send support messages to your own account.');
+                  }
                   await sendSupportChatMessage({
-                    customerUid: selectedCustomerUid,
+                    customerUid: safeSelectedCustomerUid,
                     customerName: activeCustomerName,
                     customerEmail: activeCustomerEmail,
                     senderUser: user,
@@ -1347,7 +1355,7 @@ export function AdminChatPage({
         </main>
 
         {/* Right Pane (xl Desktop): Customer Context, Quick Pro Upgrade & History Manager */}
-        {selectedCustomerUid && inspectorOpen && (
+        {safeSelectedCustomerUid && inspectorOpen && (
           <aside className="hidden xl:flex flex-col min-h-0 bg-white dark:bg-[#13161D] border-l border-[#E5E3DC] dark:border-white/[0.08]">
             <div className="px-4 py-3 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
@@ -1362,7 +1370,7 @@ export function AdminChatPage({
 
       {/* Mobile / Tablet Inspector Drawer Sheet */}
       <BottomSheet
-        open={mobileInspectorOpen && Boolean(selectedCustomerUid)}
+        open={mobileInspectorOpen && Boolean(safeSelectedCustomerUid)}
         onClose={() => setMobileInspectorOpen(false)}
         desktopVariant="drawer"
         maxWidthClass="sm:max-w-md"

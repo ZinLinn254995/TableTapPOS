@@ -13,7 +13,9 @@ interface CustomSelectProps {
   value: string;
   options: CustomSelectOption[];
   onChange: (value: string) => void;
+  wrapperClassName?: string;
   triggerClassName?: string;
+  showSublabelInTrigger?: boolean;
 }
 
 interface MenuPosition {
@@ -29,7 +31,9 @@ export function CustomSelect({
   value,
   options,
   onChange,
+  wrapperClassName = '',
   triggerClassName = '',
+  showSublabelInTrigger = false,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<MenuPosition | null>(null);
@@ -90,6 +94,8 @@ export function CustomSelect({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -100,20 +106,20 @@ export function CustomSelect({
     }
 
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('resize', handleViewportChange);
     window.addEventListener('scroll', handleViewportChange, true);
 
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('resize', handleViewportChange);
       window.removeEventListener('scroll', handleViewportChange, true);
     };
   }, [open, updatePosition]);
 
   return (
-    <div className="relative inline-flex items-center">
+    <div className={`relative inline-flex items-center ${wrapperClassName}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -128,7 +134,13 @@ export function CustomSelect({
             : 'border-[#E5E3DC] dark:border-white/[0.08]'
         } ${triggerClassName}`}
       >
-        <span className="truncate leading-[1.9]">{selectedOption?.label ?? value}</span>
+        <span className="truncate leading-[1.9]">
+          {selectedOption
+            ? showSublabelInTrigger && selectedOption.sublabel
+              ? `${selectedOption.label} — ${selectedOption.sublabel}`
+              : selectedOption.label
+            : value}
+        </span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-[#646873] dark:text-[#9499A6] shrink-0 transition-transform duration-150 ${
             open ? 'rotate-180 text-amber-600 dark:text-amber-400' : ''
@@ -151,7 +163,7 @@ export function CustomSelect({
               minWidth: position.minWidth,
               maxHeight: position.maxHeight,
             }}
-            className="fixed z-50 p-1.5 rounded-2xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.1] shadow-[0_14px_34px_rgba(20,23,32,0.16)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.6)] overflow-y-auto overscroll-contain animate-sheet-up"
+            className="fixed z-[60] p-1.5 rounded-2xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.1] shadow-[0_14px_34px_rgba(20,23,32,0.16)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.6)] overflow-y-auto overscroll-contain animate-sheet-up"
           >
             {options.map((opt) => {
               const selected = opt.value === value;

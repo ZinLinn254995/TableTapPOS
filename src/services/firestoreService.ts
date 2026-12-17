@@ -3563,6 +3563,10 @@ export async function sendSupportChatMessage(input: {
   replyToSnippet?: string;
   replyToSender?: string;
 }): Promise<SupportChatMessage> {
+  if (input.senderRole === 'admin' && input.customerUid === input.senderUser.uid) {
+    throw new Error('Admin accounts cannot send support messages to themselves.');
+  }
+
   const trimmedText = clampString(input.text, 1000);
   if (!trimmedText) {
     throw new Error('Please enter a message.');

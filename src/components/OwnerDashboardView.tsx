@@ -1262,7 +1262,7 @@ export function OwnerDashboardView({
                                 </span>
                               </div>
                               {req.note && (
-                                <p className="text-xs text-[#646873] dark:text-[#C8CCD6] mt-0.5 break-words">
+                                <p className="text-xs text-[#646873] dark:text-[#C8CCD6] mt-0.5 break-words whitespace-pre-wrap">
                                   {req.note}
                                 </p>
                               )}
