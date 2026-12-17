@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
@@ -13,6 +13,9 @@ interface CustomSelectProps {
   value: string;
   options: CustomSelectOption[];
   onChange: (value: string) => void;
+  disabled?: boolean;
+  leading?: ReactNode;
+  surface?: 'muted' | 'card';
   wrapperClassName?: string;
   triggerClassName?: string;
   showSublabelInTrigger?: boolean;
@@ -31,6 +34,9 @@ export function CustomSelect({
   value,
   options,
   onChange,
+  disabled = false,
+  leading,
+  surface = 'muted',
   wrapperClassName = '',
   triggerClassName = '',
   showSublabelInTrigger = false,
@@ -118,28 +124,40 @@ export function CustomSelect({
     };
   }, [open, updatePosition]);
 
+  const surfaceClass =
+    surface === 'card'
+      ? 'bg-white dark:bg-[#13161D] hover:bg-[#FAF9F6] dark:hover:bg-[#1B1F29]'
+      : 'bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E3E0D6] dark:hover:bg-[#232836]';
+
   return (
     <div className={`relative inline-flex items-center ${wrapperClassName}`}>
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex items-center justify-between gap-2 min-h-[38px] pl-3 pr-2.5 py-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E3E0D6] dark:hover:bg-[#232836] border transition-colors cursor-pointer font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums focus:outline-none ${
+        onClick={() => {
+          if (disabled) return;
+          setOpen((prev) => !prev);
+        }}
+        className={`inline-flex items-center justify-between gap-2 min-h-[38px] pl-3 pr-2.5 py-1 rounded-xl ${surfaceClass} border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums focus:outline-none ${
           open
             ? 'border-amber-500 dark:border-amber-400 ring-2 ring-amber-500/20'
             : 'border-[#E5E3DC] dark:border-white/[0.08]'
         } ${triggerClassName}`}
       >
-        <span className="truncate leading-[1.9]">
-          {selectedOption
-            ? showSublabelInTrigger && selectedOption.sublabel
-              ? `${selectedOption.label} — ${selectedOption.sublabel}`
-              : selectedOption.label
-            : value}
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          {leading}
+          <span className="truncate leading-[1.9]">
+            {selectedOption
+              ? showSublabelInTrigger && selectedOption.sublabel
+                ? `${selectedOption.label} — ${selectedOption.sublabel}`
+                : selectedOption.label
+              : value}
+          </span>
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-[#646873] dark:text-[#9499A6] shrink-0 transition-transform duration-150 ${

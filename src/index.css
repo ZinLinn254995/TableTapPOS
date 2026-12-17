@@ -88,6 +88,14 @@
   padding-top: env(safe-area-inset-top);
 }
 
+.app-shell-viewport {
+  height: var(--vvh, 100dvh);
+}
+
+.app-shell-viewport[data-vv-shifted="true"] {
+  transform: translate3d(0, var(--vv-offset, 0px), 0);
+}
+
 /* Hide scrollbars across the entire app while preserving scrolling */
 html,
 body,

@@ -1801,7 +1801,7 @@ export function CustomerMenuView({
                             </div>
 
                             {/* Sleek Bottom Action Row: Monospace Price + Tactile Stepper / Add Button */}
-                            <div className="flex items-center justify-between gap-3">
+                            <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3">
                               <span className="font-mono text-[15px] font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap leading-none">
                                 {formatCurrency(item.price, restaurant.currency)}
                               </span>

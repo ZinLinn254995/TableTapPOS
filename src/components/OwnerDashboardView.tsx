@@ -160,6 +160,7 @@ export function OwnerDashboardView({
   const [supportChatSearchOpen, setSupportChatSearchOpen] = useState(false);
   const [supportChatSearchQuery, setSupportChatSearchQuery] = useState('');
   const [ownerChatLastSeenMs, setOwnerChatLastSeenMs] = useState<number>(0);
+  const shellRef = useRef<HTMLDivElement | null>(null);
 
   const isAdmin = isAdminEmail(user?.email) || hasGrantedAdmin;
 
@@ -512,6 +513,73 @@ export function OwnerDashboardView({
     });
     return unsubscribe;
   }, [authReady, uid, activeShopId]);
+
+  const isWorkspaceRendered = Boolean(
+    user &&
+      authReady &&
+      !(isAdmin && adminMode) &&
+      (isAdmin || userSubscription?.status !== 'suspended') &&
+      restaurants.length > 0 &&
+      !creatingNewShop
+  );
+
+  useEffect(() => {
+    if (!isWorkspaceRendered) return;
+    const shell = shellRef.current;
+    if (!shell) return;
+    const vv = window.visualViewport;
+
+    const syncViewport = () => {
+      if (shell.offsetParent === null) return;
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      if (!vv || Math.abs(vv.scale - 1) >= 0.05) {
+        document.documentElement.style.removeProperty('--vvh');
+        document.documentElement.style.removeProperty('--vv-offset');
+        shell.removeAttribute('data-vv-shifted');
+        return;
+      }
+      const isKeyboardResized = vv.height < window.innerHeight - 40;
+      const offsetTop = Math.max(0, Math.round(vv.offsetTop));
+      if (isKeyboardResized || offsetTop > 1) {
+        document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+        if (offsetTop > 1) {
+          document.documentElement.style.setProperty('--vv-offset', `${offsetTop}px`);
+          shell.setAttribute('data-vv-shifted', 'true');
+        } else {
+          document.documentElement.style.removeProperty('--vv-offset');
+          shell.removeAttribute('data-vv-shifted');
+        }
+      } else {
+        document.documentElement.style.removeProperty('--vvh');
+        document.documentElement.style.removeProperty('--vv-offset');
+        shell.removeAttribute('data-vv-shifted');
+      }
+    };
+
+    const onFocusIn = () => {
+      requestAnimationFrame(() => {
+        if (shell.offsetParent !== null && window.scrollY !== 0) {
+          window.scrollTo(0, 0);
+        }
+        syncViewport();
+      });
+    };
+
+    syncViewport();
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+    window.addEventListener('focusin', onFocusIn);
+    return () => {
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('focusin', onFocusIn);
+      document.documentElement.style.removeProperty('--vvh');
+      document.documentElement.style.removeProperty('--vv-offset');
+      shell.removeAttribute('data-vv-shifted');
+    };
+  }, [isWorkspaceRendered]);
 
   const foodOrders = useMemo(
     () => orders.filter((o) => !isServiceCallOrder(o) && !isGalleryOrder(o) && !isHiddenPresetOrder(o)),
@@ -945,9 +1013,12 @@ export function OwnerDashboardView({
   ];
 
   return (
-    <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex">
+    <div
+      ref={shellRef}
+      className="app-shell-viewport overflow-hidden bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex"
+    >
       {/* Desktop Sidebar (260px) — Modern Bistro Slate */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-white dark:bg-[#13161D] border-r border-[#E5E3DC] dark:border-white/[0.08] shrink-0 h-full">
         <div className="h-16 px-5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shadow-xs" />
@@ -1137,7 +1208,7 @@ export function OwnerDashboardView({
       </aside>
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Compact Frosted Header: Logo + Brand (Left) & Active Shop / Admin Quick Switch (Right) */}
         <header className="sticky top-0 z-20 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe">
           <div className="max-w-[1200px] h-14 flex items-center justify-between gap-3">
@@ -1172,7 +1243,7 @@ export function OwnerDashboardView({
           </div>
         </header>
 
-        <main className="flex-1 flex flex-col px-3.5 pt-3 pb-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:px-6 sm:pt-4 sm:pb-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))] lg:px-8 lg:pt-6 lg:pb-8 max-w-[1200px] w-full">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-3.5 pt-3 pb-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:px-6 sm:pt-4 sm:pb-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))] lg:px-8 lg:pt-6 lg:pb-8 max-w-[1200px] w-full">
           {/* Persistent Live Alert Strip (New Orders + Active Service Calls) */}
           {activeShop &&
             (activeServiceRequests.length > 0 ||

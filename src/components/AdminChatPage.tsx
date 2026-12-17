@@ -45,6 +45,7 @@ import {
   sendSupportChatMessage,
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
+import { CustomSelect } from './CustomSelect';
 import { SupportChatPanel } from './SupportChatPanel';
 
 interface AdminChatPageProps {
@@ -1112,39 +1113,35 @@ export function AdminChatPage({
                       })}
                     </div>
 
-                    <div className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08]">
-                      <Flag
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          selectedMeta.priority === 'urgent'
-                            ? 'text-rose-500'
-                            : selectedMeta.priority === 'high'
-                              ? 'text-amber-500'
-                              : 'text-[#646873]'
-                        }`}
-                      />
-                      <select
-                        value={selectedMeta.priority}
-                        disabled={Boolean(actionBusy)}
-                        onChange={(e) =>
-                          void runHistoryEvent('priority', {
-                            eventType: 'priority_change',
-                            priority: e.target.value as SupportChatPriority,
-                          })
-                        }
-                        aria-label="Ticket priority"
-                        className="text-xs font-bold bg-transparent text-[#141720] dark:text-[#F5F3EE] focus:outline-none cursor-pointer"
-                      >
-                        <option value="normal" className="bg-white dark:bg-[#13161D]">
-                          Normal
-                        </option>
-                        <option value="high" className="bg-white dark:bg-[#13161D]">
-                          High
-                        </option>
-                        <option value="urgent" className="bg-white dark:bg-[#13161D]">
-                          Urgent
-                        </option>
-                      </select>
-                    </div>
+                    <CustomSelect
+                      ariaLabel="Ticket priority"
+                      value={selectedMeta.priority}
+                      disabled={Boolean(actionBusy)}
+                      surface="card"
+                      triggerClassName="pl-2.5 pr-2"
+                      leading={
+                        <Flag
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            selectedMeta.priority === 'urgent'
+                              ? 'text-rose-500'
+                              : selectedMeta.priority === 'high'
+                                ? 'text-amber-500'
+                                : 'text-[#646873] dark:text-[#9499A6]'
+                          }`}
+                        />
+                      }
+                      onChange={(nextPriority) =>
+                        void runHistoryEvent('priority', {
+                          eventType: 'priority_change',
+                          priority: nextPriority as SupportChatPriority,
+                        })
+                      }
+                      options={[
+                        { value: 'normal', label: 'Normal', sublabel: 'Standard queue' },
+                        { value: 'high', label: 'High', sublabel: 'Follow up soon' },
+                        { value: 'urgent', label: 'Urgent', sublabel: 'Immediate action' },
+                      ]}
+                    />
 
                     {selectedUser && (
                       <button
