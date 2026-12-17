@@ -633,91 +633,101 @@ export function OwnerTablesQrPanel({
 
   return (
     <div className="flex-1 flex flex-col space-y-3">
-      {/* Search + Compact Add Bar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={tableSearch}
-            onChange={(e) => setTableSearch(e.target.value)}
-            placeholder="Search tables..."
-            aria-label="Search tables"
-            className="w-full min-h-[42px] pl-9 pr-8 py-1 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
-          />
-          {tableSearch && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setTableSearch('')}
-              className="w-7 h-7 rounded-lg text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {maxTables >= 0 && (
-            <button
-              type="button"
-              onClick={() => onOpenUpgrade?.()}
-              title={`${tables.length} / ${maxTables} tables used on ${planName}`}
-              className={`h-[42px] px-2.5 text-[11px] font-mono font-bold tabular-nums rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
-                tableLimitReached
-                  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
-                  : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
-              }`}
-            >
-              {tables.length}/{maxTables}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={openAddSheet}
-            className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>Add</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Compact Zone Tabs */}
-      {tables.length > 0 && uniqueZones.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <button
-            type="button"
-            onClick={() => setZoneFilter('ALL')}
-            className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              zoneFilter === 'ALL'
-                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
-            }`}
-          >
-            All Zones
-          </button>
-          {uniqueZones.map((zName) => {
-            const active = zoneFilter === zName;
-            return (
+      {/* Sticky Controls: Search + Compact Add Bar + Zone Tabs (pushes Main Header out) */}
+      <div
+        data-sticky-filter-bar="true"
+        className="sticky top-0 z-20 shrink-0 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] space-y-2.5"
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={tableSearch}
+              onChange={(e) => setTableSearch(e.target.value)}
+              placeholder="Search tables..."
+              aria-label="Search tables"
+              className="w-full min-h-[42px] pl-9 pr-8 py-1 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+            />
+            {tableSearch && (
               <button
-                key={zName}
                 type="button"
-                onClick={() => setZoneFilter(zName)}
-                className={`h-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
-                    : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+                aria-label="Clear search"
+                onClick={() => setTableSearch('')}
+                className="w-7 h-7 rounded-lg text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {maxTables >= 0 && (
+              <button
+                type="button"
+                onClick={() => onOpenUpgrade?.()}
+                title={`${tables.length} / ${maxTables} tables used on ${planName}`}
+                className={`h-[42px] px-2.5 text-[11px] font-mono font-bold tabular-nums rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                  tableLimitReached
+                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                    : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
                 }`}
               >
-                {zName}
+                {tables.length}/{maxTables}
               </button>
-            );
-          })}
+            )}
+            <button
+              type="button"
+              onClick={openAddSheet}
+              className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Add</span>
+            </button>
+          </div>
         </div>
-      )}
+
+        {/* Compact Zone Tabs */}
+        {tables.length > 0 && uniqueZones.length > 1 && (
+          <div className="-mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button
+              type="button"
+              onClick={() => setZoneFilter('ALL')}
+              className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                zoneFilter === 'ALL'
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                  : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+              }`}
+            >
+              All Zones
+            </button>
+            {uniqueZones.map((zName) => {
+              const active = zoneFilter === zName;
+              return (
+                <button
+                  key={zName}
+                  type="button"
+                  onClick={() => setZoneFilter(zName)}
+                  className={`h-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
+                      : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+                  }`}
+                >
+                  {zName}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Unified Spatial Floor Grid */}
+      <div
+        className={`flex-1 flex flex-col ${
+          tables.length > 0 ? 'min-h-[calc(var(--vvh,100dvh)-6rem)]' : ''
+        }`}
+      >
       {tables.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
           <div className="w-12 h-12 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3">
@@ -768,6 +778,7 @@ export function OwnerTablesQrPanel({
           {filteredTables.map((table) => renderTableTile(table))}
         </div>
       )}
+      </div>
 
       {qrTable && (
         <div

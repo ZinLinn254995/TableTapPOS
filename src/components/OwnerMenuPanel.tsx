@@ -55,6 +55,7 @@ export function OwnerMenuPanel({
   const [gallerySheetOpen, setGallerySheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const [seeding, setSeeding] = useState(false);
 
   const [name, setName] = useState('');
@@ -83,6 +84,19 @@ export function OwnerMenuPanel({
     el.style.height = `${nextHeight}px`;
     el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
   }, [description, modalOpen]);
+
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const scroller = tableScrollRef.current;
+    if (!scroller) return;
+    const frameId = window.requestAnimationFrame(() => {
+      scroller.scrollTo({
+        left: scroller.scrollWidth,
+        behavior: 'smooth',
+      });
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [confirmDeleteId]);
 
   function openCreateModal() {
     if (dishLimitReached) {
@@ -213,85 +227,91 @@ export function OwnerMenuPanel({
 
   return (
     <div className="flex-1 flex flex-col space-y-3">
-      {/* Search + Compact Add Bar */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search menu..."
-            className="w-full min-h-[42px] pl-9 pr-3 py-1 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
-          />
-        </div>
-        {items.length > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
-            {maxDishes >= 0 && (
+      {/* Sticky Controls: Search + Compact Add Bar + Category Filter Strip (pushes Main Header out) */}
+      <div
+        data-sticky-filter-bar="true"
+        className="sticky top-0 z-20 shrink-0 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] space-y-2.5"
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search menu..."
+              className="w-full min-h-[42px] pl-9 pr-3 py-1 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+            />
+          </div>
+          {items.length > 0 && (
+            <div className="flex items-center gap-2 shrink-0">
+              {maxDishes >= 0 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenUpgrade?.()}
+                  title={`${items.length} / ${maxDishes} dishes used on ${planName}`}
+                  className={`h-[42px] px-2.5 text-[11px] font-mono font-bold tabular-nums rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
+                    dishLimitReached
+                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                      : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+                  }`}
+                >
+                  {items.length}/{maxDishes}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => onOpenUpgrade?.()}
-                title={`${items.length} / ${maxDishes} dishes used on ${planName}`}
-                className={`h-[42px] px-2.5 text-[11px] font-mono font-bold tabular-nums rounded-xl border transition-colors cursor-pointer whitespace-nowrap ${
-                  dishLimitReached
-                    ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/35'
-                    : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
-                }`}
+                onClick={openCreateModal}
+                className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {items.length}/{maxDishes}
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>Add</span>
               </button>
-            )}
+            </div>
+          )}
+        </div>
+
+        {/* Compact Category Filter Strip */}
+        {items.length > 0 && (
+          <div className="-mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             <button
               type="button"
-              onClick={openCreateModal}
-              className="h-[42px] inline-flex items-center justify-center gap-1 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setCategoryFilter('ALL')}
+              className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                categoryFilter === 'ALL'
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                  : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+              }`}
             >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Add</span>
+              All{' '}
+              <span
+                className={`font-mono ml-0.5 tabular-nums ${
+                  categoryFilter === 'ALL' ? 'text-amber-400 dark:text-[#0B0D11]' : 'text-[#7C808B] dark:text-[#7A808E]'
+                }`}
+              >
+                {items.length}
+              </span>
             </button>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`h-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  categoryFilter === cat
+                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
+                    : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
         )}
       </div>
 
-      {/* Compact Category Filter Strip */}
-      {items.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('ALL')}
-            className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              categoryFilter === 'ALL'
-                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
-            }`}
-          >
-            All{' '}
-            <span
-              className={`font-mono ml-0.5 tabular-nums ${
-                categoryFilter === 'ALL' ? 'text-amber-400 dark:text-[#0B0D11]' : 'text-[#7C808B] dark:text-[#7A808E]'
-              }`}
-            >
-              {items.length}
-            </span>
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`h-8 px-2.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                categoryFilter === cat
-                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] font-semibold'
-                  : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* Empty State / Minimalist Grouped Menu List */}
+      <div className={`flex-1 flex flex-col ${items.length > 0 ? 'min-h-[calc(var(--vvh,100dvh)-6rem)]' : ''}`}>
       {items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
           <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] mb-1.5">
@@ -326,7 +346,7 @@ export function OwnerMenuPanel({
         </div>
       ) : (
         <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden mb-2">
-          <div className="overflow-x-auto">
+          <div ref={tableScrollRef} className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border-b border-[#EFECE6] dark:border-white/[0.06] text-[10px] lg:text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
@@ -486,6 +506,7 @@ export function OwnerMenuPanel({
           </div>
         </div>
       )}
+      </div>
 
       {/* Add & Edit Dish Bottom Sheet */}
       <BottomSheet

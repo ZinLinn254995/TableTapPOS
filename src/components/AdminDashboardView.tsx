@@ -1115,166 +1115,171 @@ export function AdminDashboardView({
 
   return (
     <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col">
-      {/* Admin Top Header */}
-      <header className="sticky top-0 z-20 shrink-0 bg-white/92 dark:bg-[#13161D]/92 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe">
-        <div className="max-w-[1200px] mx-auto h-14 flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shrink-0 shadow-xs" />
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
-                {t.brand}
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-mono text-[10px] font-bold tracking-wider uppercase shrink-0">
-                ADMIN
-              </span>
+      {/* Top Zone: Header stays pinned until the Search & Filter bar collides and pushes it up */}
+      <div className="relative shrink-0">
+        <header className="sticky top-0 z-20 bg-white/92 dark:bg-[#13161D]/92 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe">
+          <div className="max-w-[1200px] mx-auto h-14 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src="/icon.svg?v=3" alt={t.brand} className="w-8 h-8 rounded-xl shrink-0 shadow-xs" />
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
+                  {t.brand}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-[#141720] dark:bg-amber-400 text-amber-400 dark:text-[#0B0D11] font-mono text-[10px] font-bold tracking-wider uppercase shrink-0">
+                  ADMIN
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onSwitchToOwnerView}
+                className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="hidden sm:inline">Owner View</span>
+                <span className="sm:hidden">Shop</span>
+              </button>
             </div>
           </div>
+        </header>
 
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-2 space-y-4">
+          {/* Title + KPI Summary */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
+                {t.adminConsoleTitle}
+              </h1>
+              <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] mt-0.5">
+                Manage owner accounts and dynamically tune Free Plan & Pro Plan limits.
+              </p>
+            </div>
+
             <button
               type="button"
-              onClick={onSwitchToOwnerView}
-              className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              disabled={refreshing || loading}
+              onClick={() => void loadAll(true)}
+              className="self-start sm:self-auto h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span className="hidden sm:inline">Owner View</span>
-              <span className="sm:hidden">Shop</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
             </button>
           </div>
-        </div>
-      </header>
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:pb-[max(3rem,env(safe-area-inset-bottom))] space-y-4">
-        {/* Title + KPI Summary */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
-              {t.adminConsoleTitle}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] mt-0.5">
-              Manage owner accounts and dynamically tune Free Plan & Pro Plan limits.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={refreshing || loading}
-            onClick={() => void loadAll(true)}
-            className="self-start sm:self-auto h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        {/* KPI Cards */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-              <span>Total Owners</span>
-              <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+          {/* KPI Cards */}
+          <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+                <span>Total Owners</span>
+                <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              </div>
+              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
+                {stats.totalUsers}
+              </p>
             </div>
-            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
-              {stats.totalUsers}
-            </p>
-          </div>
 
-          <div className="bg-white dark:bg-[#13161D] border border-amber-500/35 dark:border-amber-400/25 rounded-2xl p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-              <span>Active {savedPlans.pro.name}</span>
-              <Crown className="w-4 h-4 text-amber-500" />
+            <div className="bg-white dark:bg-[#13161D] border border-amber-500/35 dark:border-amber-400/25 rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+                <span>Active {savedPlans.pro.name}</span>
+                <Crown className="w-4 h-4 text-amber-500" />
+              </div>
+              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5 text-amber-600 dark:text-amber-400">
+                {stats.proUsers}
+              </p>
             </div>
-            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5 text-amber-600 dark:text-amber-400">
-              {stats.proUsers}
-            </p>
-          </div>
 
-          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-              <span>{savedPlans.free.name}</span>
-              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+                <span>{savedPlans.free.name}</span>
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
+                {stats.freeUsers}
+              </p>
             </div>
-            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
-              {stats.freeUsers}
-            </p>
-          </div>
 
-          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-              <span>Live Restaurants</span>
-              <Store className="w-4 h-4 text-[#646873] dark:text-[#9499A6]" />
+            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+                <span>Live Restaurants</span>
+                <Store className="w-4 h-4 text-[#646873] dark:text-[#9499A6]" />
+              </div>
+              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
+                {stats.totalShops}
+                {stats.suspendedUsers > 0 && (
+                  <span className="ml-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    ({stats.suspendedUsers} suspended)
+                  </span>
+                )}
+              </p>
             </div>
-            <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
-              {stats.totalShops}
-              {stats.suspendedUsers > 0 && (
-                <span className="ml-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                  ({stats.suspendedUsers} suspended)
+          </section>
+
+          {/* Primary Navigation Tabs + Dedicated Support Chat Page Launcher */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#ECEAE3] dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl w-full sm:max-w-md">
+              <button
+                type="button"
+                onClick={() => setActiveTab('users')}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                  activeTab === 'users'
+                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                    : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                }`}
+              >
+                <Users className="w-4 h-4 shrink-0" />
+                <span className="truncate">Users & Plans</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('plans')}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                  activeTab === 'plans'
+                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                    : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4 shrink-0" />
+                <span className="truncate">Free & Pro Settings</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setChatPageOpen(true)}
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-92 rounded-2xl transition-opacity cursor-pointer shrink-0"
+            >
+              <MessageSquare className="w-4 h-4 text-amber-400 dark:text-[#0B0D11] shrink-0" />
+              <span>Open Support Chat Desk ({visibleChatRooms.length})</span>
+              {waitingChatCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold leading-none">
+                  {waitingChatCount} new
                 </span>
               )}
-            </p>
-          </div>
-        </section>
-
-        {/* Primary Navigation Tabs + Dedicated Support Chat Page Launcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#ECEAE3] dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl w-full sm:max-w-md">
-            <button
-              type="button"
-              onClick={() => setActiveTab('users')}
-              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                activeTab === 'users'
-                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
-                  : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-              }`}
-            >
-              <Users className="w-4 h-4 shrink-0" />
-              <span className="truncate">Users & Plans</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('plans')}
-              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
-                activeTab === 'plans'
-                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
-                  : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-              }`}
-            >
-              <SlidersHorizontal className="w-4 h-4 shrink-0" />
-              <span className="truncate">Free & Pro Settings</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setChatPageOpen(true)}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-92 rounded-2xl transition-opacity cursor-pointer shrink-0"
-          >
-            <MessageSquare className="w-4 h-4 text-amber-400 dark:text-[#0B0D11] shrink-0" />
-            <span>Open Support Chat Desk ({visibleChatRooms.length})</span>
-            {waitingChatCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-[10px] font-bold leading-none">
-                {waitingChatCount} new
-              </span>
-            )}
-          </button>
         </div>
+      </div>
 
-        {loadError && (
-          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300">
-            {loadError}
-          </div>
-        )}
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-3.5 sm:px-6 lg:px-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:pb-[max(3rem,env(safe-area-inset-bottom))] space-y-4">
+        <div className="space-y-4">
+          {loadError && (
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300">
+              {loadError}
+            </div>
+          )}
 
-        {loading ? (
-          <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-10 flex items-center justify-center gap-2.5 text-sm text-[#646873] dark:text-[#9499A6]">
-            <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
-            <span>Loading platform data...</span>
-          </div>
-        ) : activeTab === 'users' ? (
-          <section className="space-y-2.5">
-            {/* Search & Filters */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+          {loading ? (
+            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-10 flex items-center justify-center gap-2.5 text-sm text-[#646873] dark:text-[#9499A6]">
+              <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
+              <span>Loading platform data...</span>
+            </div>
+          ) : activeTab === 'users' ? (
+          <section className="min-h-[calc(100dvh-2rem)] space-y-2.5">
+            {/* Search & Filters (pushes Header out on collision and pins in its place) */}
+            <div className="sticky top-0 z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] flex flex-col lg:flex-row lg:items-center justify-between gap-2">
               <div className="relative flex-1 min-w-0">
                 <Search className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -1522,36 +1527,38 @@ export function AdminDashboardView({
           </section>
         ) : (
           /* Tab 2: Dynamic 2-Plan Settings (Free Plan & Pro Plan ONLY) */
-          <section className="space-y-4">
-            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
-                  Dynamic 2-Plan Configuration (Free & Pro Only)
-                </p>
-                <p className="text-[11px] sm:text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
-                  Adjust pricing, shop/table/dish/photo limits, and feature flags. Saved changes take effect live across all accounts.
-                </p>
-              </div>
+          <section className="min-h-[calc(100dvh-2rem)] space-y-3">
+            <div className="sticky top-0 z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06]">
+              <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    Dynamic 2-Plan Configuration (Free &amp; Pro Only)
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
+                    Adjust pricing, shop/table/dish/photo limits, and feature flags. Saved changes take effect live across all accounts.
+                  </p>
+                </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={savingPlans}
-                  onClick={handleResetDefaultPlans}
-                  className="h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Defaults</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={savingPlans || !plansDirty}
-                  onClick={() => void handleSavePlans()}
-                  className="h-10 inline-flex items-center gap-1.5 px-4 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingPlans ? t.saving : 'Save Plans Live'}</span>
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={savingPlans}
+                    onClick={handleResetDefaultPlans}
+                    className="h-10 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Defaults</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingPlans || !plansDirty}
+                    onClick={() => void handleSavePlans()}
+                    className="h-10 inline-flex items-center gap-1.5 px-4 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingPlans ? t.saving : 'Save Plans Live'}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1573,7 +1580,8 @@ export function AdminDashboardView({
               {renderPlanEditorCard('pro')}
             </div>
           </section>
-        )}
+          )}
+        </div>
       </main>
 
       {manageUserBottomSheet}

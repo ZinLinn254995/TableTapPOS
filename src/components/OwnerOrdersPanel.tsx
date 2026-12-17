@@ -461,7 +461,10 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
       )}
 
       {/* Compact Horizontal Stage & History Filter Bar */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <div
+        data-sticky-filter-bar="true"
+        className="sticky top-0 z-20 shrink-0 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+      >
         <button
           type="button"
           onClick={() => setSelectedStage('all')}
@@ -544,6 +547,7 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
         </button>
       </div>
 
+      <div className="flex-1 flex flex-col min-h-[calc(var(--vvh,100dvh)-5rem)]">
       {selectedStage !== 'history' ? (
         <>
 
@@ -880,6 +884,7 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }
