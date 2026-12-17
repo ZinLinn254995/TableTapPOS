@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
-  Crown,
   History,
   MessageSquare,
   Pin,
@@ -10,8 +9,6 @@ import {
   Reply,
   RotateCcw,
   Send,
-  ShieldCheck,
-  Sparkles,
   Trash2,
   User as UserIcon,
   X,
@@ -95,8 +92,6 @@ export function SupportChatPanel({
   messages,
   onSendMessage,
   initialDraft,
-  proPlanMonthlyMmk,
-  proPlanName = 'Pro Plan',
   roomMeta,
   showArchivedHistory = false,
   searchQuery = '',
@@ -111,7 +106,9 @@ export function SupportChatPanel({
   const [replyTarget, setReplyTarget] = useState<SupportChatReplyRef | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [mutatingMsgId, setMutatingMsgId] = useState<string | null>(null);
+  const [activeActionMsgId, setActiveActionMsgId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const messageElRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
@@ -119,6 +116,17 @@ export function SupportChatPanel({
       setDraft(initialDraft);
     }
   }, [initialDraft]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const minHeight = 44;
+    const maxHeight = 148;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [draft]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
@@ -147,46 +155,10 @@ export function SupportChatPanel({
     }
   }, [displayedMessages.length, normalizedSearch]);
 
-  const adminParticipants = useMemo(() => {
-    const map = new Map<
-      string,
-      { uid: string; name: string; email: string; isPrimaryAdmin: boolean }
-    >();
-    for (const m of messages) {
-      if (m.senderRole === 'admin' && m.senderUid) {
-        map.set(m.senderUid, {
-          uid: m.senderUid,
-          name: m.senderName,
-          email: m.senderEmail,
-          isPrimaryAdmin: m.isPrimaryAdmin,
-        });
-      }
-    }
-    return Array.from(map.values());
-  }, [messages]);
-
   const pinnedMessage = useMemo(() => {
     if (!roomMeta?.pinnedMessageId) return null;
     return messages.find((m) => m.id === roomMeta.pinnedMessageId) || null;
   }, [messages, roomMeta?.pinnedMessageId]);
-
-  const quickPrompts =
-    viewerRole === 'owner'
-      ? [
-          `Hi! I want to upgrade to ${proPlanName}${
-            proPlanMonthlyMmk ? ` (${proPlanMonthlyMmk.toLocaleString('en-US')} Ks/mo)` : ''
-          }.`,
-          'How do I pay for Pro Plan?',
-          'I need help setting up my shop.',
-        ]
-      : [
-          `Hi ${customerName || 'there'}! How can we help you today?`,
-          `To upgrade to ${proPlanName}${
-            proPlanMonthlyMmk ? ` (${proPlanMonthlyMmk.toLocaleString('en-US')} Ks/mo)` : ''
-          }, please transfer via KPay/WavePay and share your transaction screenshot/reference ID here.`,
-          `Your ${proPlanName} is now active! Please refresh your dashboard to unlock all Pro limits.`,
-          'Everything looks good! Feel free to message us anytime you need support.',
-        ];
 
   async function submitText(rawText: string) {
     const clean = rawText.trim();
@@ -233,6 +205,7 @@ export function SupportChatPanel({
     setMutatingMsgId(msgId);
     try {
       await action();
+      setActiveActionMsgId(null);
     } finally {
       setMutatingMsgId(null);
     }
@@ -242,77 +215,29 @@ export function SupportChatPanel({
   const deletedMap = roomMeta?.deletedMessages || {};
 
   return (
-    <div className="flex flex-col flex-1 h-full min-h-0">
-      {/* Multi-Admin Transparency Strip */}
-      <div className="px-4 py-2 bg-[#F5F4F0] dark:bg-[#1B1F29]/80 border-b border-[#EFECE6] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-          {adminParticipants.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 min-w-0 text-[11px]">
-              <span className="font-semibold text-[#646873] dark:text-[#9499A6]">
-                Participating Admins:
-              </span>
-              {adminParticipants.map((admin, idx) => (
-                <span
-                  key={admin.uid}
-                  className="inline-flex items-center gap-1.5 font-bold text-[#141720] dark:text-[#F5F3EE]"
-                >
-                  {idx > 0 && <span className="text-[#7C808B] font-normal">·</span>}
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      admin.isPrimaryAdmin ? 'bg-emerald-500' : 'bg-indigo-500'
-                    }`}
-                  />
-                  <span>{admin.name}</span>
-                  <span className="font-mono text-[10px] font-medium text-[#646873] dark:text-[#9499A6]">
-                    {admin.isPrimaryAdmin ? 'Primary' : 'Admin'}
-                  </span>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <span className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6]">
-              {viewerRole === 'owner'
-                ? 'All platform admins can view & reply to your messages here.'
-                : 'Shared multi-admin conversation — all authorized admins see and reply live.'}
-            </span>
-          )}
-        </div>
-
-        {viewerRole === 'owner' && proPlanMonthlyMmk ? (
-          <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300 shrink-0">
-            <Crown className="w-3.5 h-3.5" />
-            <span>
-              {proPlanName} · {proPlanMonthlyMmk.toLocaleString('en-US')} Ks/mo
-            </span>
-          </span>
-        ) : null}
-      </div>
-
-      {/* Pinned Message Banner */}
+    <div className="relative flex flex-col flex-1 h-full min-h-0 bg-[#FAF9F6] dark:bg-[#0B0D11]/60">
+      {/* Compact Pinned Message Banner (only when a message is pinned) */}
       {pinnedMessage && (
-        <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-500/25 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/20 flex items-center justify-between gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => scrollToMessage(pinnedMessage.id)}
             className="flex items-center gap-2 min-w-0 text-left cursor-pointer group flex-1"
           >
             <Pin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold text-amber-800 dark:text-amber-200 truncate">
-                Pinned · {pinnedMessage.senderName}
-              </p>
-              <p className="text-xs text-[#141720] dark:text-[#F5F3EE] truncate group-hover:underline">
-                {pinnedMessage.text}
-              </p>
-            </div>
+            <p className="text-xs text-[#141720] dark:text-[#F5F3EE] truncate group-hover:underline">
+              <span className="font-bold text-amber-800 dark:text-amber-200 mr-1.5">
+                {pinnedMessage.senderName}:
+              </span>
+              {pinnedMessage.text}
+            </p>
           </button>
           {viewerRole === 'admin' && onUnpinMessage && (
             <button
               type="button"
               onClick={() => void onUnpinMessage()}
               aria-label="Unpin message"
-              className="p-1.5 rounded-lg text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer shrink-0"
+              className="p-1 rounded-lg text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer shrink-0"
             >
               <PinOff className="w-3.5 h-3.5" />
             </button>
@@ -320,31 +245,34 @@ export function SupportChatPanel({
         </div>
       )}
 
-      {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3 bg-[#FAF9F6] dark:bg-[#0B0D11]/60">
+      {/* Clean Spacious Messages Feed */}
+      <div
+        className="flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-4 sm:px-5 sm:pt-4 space-y-2"
+        onClick={() => setActiveActionMsgId(null)}
+      >
         {displayedMessages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center py-8 px-4 space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <MessageSquare className="w-6 h-6" />
+          <div className="h-full flex flex-col items-center justify-center text-center pt-8 pb-24 px-4 space-y-2.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <MessageSquare className="w-5 h-5" />
             </div>
-            <div className="max-w-sm space-y-1">
+            <div className="max-w-xs space-y-1">
               <p className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
                 {normalizedSearch
                   ? `No messages matching "${searchQuery}"`
                   : viewerRole === 'owner'
-                    ? `Chat directly with ${isPrimaryAdmin ? 'Admin' : 'our Admin Team'}`
+                    ? `Message ${isPrimaryAdmin ? 'Admin' : 'Support'}`
                     : messages.length > 0 && clearedBeforeMs > 0
                       ? 'Active chat cleared'
                       : `No messages with ${customerName || 'this user'} yet`}
               </p>
               <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
                 {normalizedSearch
-                  ? 'Try another keyword or clear your message filter.'
+                  ? 'Try another keyword or clear your search.'
                   : messages.length > 0 && clearedBeforeMs > 0 && !showArchivedHistory
-                    ? 'Previous messages are stored in Chat History. Enable "Archived History" in the toolbar to inspect or export them.'
+                    ? 'Previous messages are safely archived in History.'
                     : viewerRole === 'owner'
-                      ? 'Ask questions anytime or message here to upgrade to Pro Plan. Every reply clearly shows which Admin is assisting you.'
-                      : 'Send a welcome message or Pro Plan upgrade details to start assisting this user.'}
+                      ? 'Ask questions or request a Pro Plan upgrade below.'
+                      : 'Send a message below to start assisting this user.'}
               </p>
             </div>
           </div>
@@ -352,11 +280,25 @@ export function SupportChatPanel({
           displayedMessages.map((m, idx) => {
             const isOwnMessage =
               m.senderUid === currentUser.uid && m.senderRole === viewerRole;
-            const alignRight =
-              viewerRole === 'owner' ? m.senderRole === 'owner' : m.senderRole === 'admin';
+            const alignRight = isOwnMessage;
             const prev = idx > 0 ? displayedMessages[idx - 1] : null;
+            const next =
+              idx < displayedMessages.length - 1 ? displayedMessages[idx + 1] : null;
+
             const showDayDivider =
               !prev || formatMessageDay(prev.createdAtMs) !== formatMessageDay(m.createdAtMs);
+
+            const isFirstInGroup =
+              showDayDivider ||
+              !prev ||
+              prev.senderUid !== m.senderUid ||
+              prev.senderRole !== m.senderRole;
+
+            const isLastInGroup =
+              !next ||
+              formatMessageDay(next.createdAtMs) !== formatMessageDay(m.createdAtMs) ||
+              next.senderUid !== m.senderUid ||
+              next.senderRole !== m.senderRole;
 
             const isClearedArchive = clearedBeforeMs > 0 && m.createdAtMs <= clearedBeforeMs;
             const deletedInfo = deletedMap[m.id];
@@ -370,6 +312,7 @@ export function SupportChatPanel({
 
             const isPinned = roomMeta?.pinnedMessageId === m.id;
             const senderInitial = (m.senderName || 'U').trim().charAt(0).toUpperCase();
+            const actionsVisible = activeActionMsgId === m.id;
 
             return (
               <div
@@ -377,12 +320,12 @@ export function SupportChatPanel({
                 ref={(el) => {
                   messageElRefs.current[m.id] = el;
                 }}
-                className="space-y-2 group"
+                className={`group ${isFirstInGroup && idx > 0 ? 'pt-2' : ''}`}
               >
                 {showDayDivider && (
-                  <div className="flex items-center gap-3 py-1">
+                  <div className="flex items-center gap-3 py-2">
                     <div className="flex-1 h-px bg-[#E5E3DC] dark:bg-white/[0.06]" />
-                    <span className="text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
+                    <span className="text-[11px] font-semibold text-[#7C808B] dark:text-[#9499A6]">
                       {formatMessageDay(m.createdAtMs)}
                     </span>
                     <div className="flex-1 h-px bg-[#E5E3DC] dark:bg-white/[0.06]" />
@@ -390,10 +333,10 @@ export function SupportChatPanel({
                 )}
 
                 {showResetBoundaryDivider && (
-                  <div className="flex items-center gap-2 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  <div className="flex items-center gap-2 py-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                     <div className="flex-1 h-px bg-amber-500/30" />
                     <History className="w-3.5 h-3.5 shrink-0" />
-                    <span>History cleared below · New session</span>
+                    <span>New session</span>
                     <div className="flex-1 h-px bg-amber-500/30" />
                   </div>
                 )}
@@ -404,204 +347,213 @@ export function SupportChatPanel({
                   } ${deletedInfo || isClearedArchive ? 'opacity-65' : ''}`}
                 >
                   {!alignRight && (
-                    <div
-                      className={`w-7 h-7 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
-                        m.senderRole === 'admin'
-                          ? getAdminAvatarClass(m.senderUid || m.senderName)
-                          : 'bg-[#141720] dark:bg-[#1B1F29] text-[#F5F3EE]'
-                      }`}
-                    >
-                      {m.senderRole === 'admin' ? senderInitial : <UserIcon className="w-3.5 h-3.5" />}
+                    <div className="w-7 shrink-0">
+                      {isLastInGroup ? (
+                        <div
+                          className={`w-7 h-7 rounded-full text-[11px] font-extrabold flex items-center justify-center ${
+                            m.senderRole === 'admin'
+                              ? getAdminAvatarClass(m.senderUid || m.senderName)
+                              : 'bg-[#141720] dark:bg-[#1B1F29] text-[#F5F3EE]'
+                          }`}
+                        >
+                          {m.senderRole === 'admin' ? (
+                            senderInitial
+                          ) : (
+                            <UserIcon className="w-3.5 h-3.5" />
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   )}
 
                   <div
-                    className={`max-w-[85%] sm:max-w-[74%] space-y-1 ${
-                      alignRight ? 'items-end flex flex-col' : 'items-start flex flex-col'
+                    className={`max-w-[82%] sm:max-w-[70%] flex flex-col ${
+                      alignRight ? 'items-end' : 'items-start'
                     }`}
                   >
-                    {/* Explicit Sender Identification */}
-                    <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px]">
-                      <span className="font-bold text-[#141720] dark:text-[#F5F3EE]">
-                        {isOwnMessage ? `You (${m.senderName})` : m.senderName}
-                      </span>
-                      <span className="text-[#7C808B]" aria-hidden="true">
-                        ·
-                      </span>
-                      <span
-                        className={`font-mono text-[10px] font-bold uppercase ${
-                          m.senderRole === 'admin'
+                    {/* Minimal Sender Label only at start of group (and only if other party or multi-admin) */}
+                    {isFirstInGroup && !isOwnMessage && (
+                      <div className="flex items-center gap-1.5 px-1 mb-1 text-[11px] text-[#646873] dark:text-[#9499A6]">
+                        <span className="font-bold text-[#141720] dark:text-[#F5F3EE]">
+                          {m.senderName}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {m.senderRole === 'admin'
                             ? m.isPrimaryAdmin
-                              ? 'text-emerald-700 dark:text-emerald-300'
-                              : 'text-indigo-700 dark:text-indigo-300'
-                            : 'text-[#646873] dark:text-[#9499A6]'
-                        }`}
-                      >
-                        {m.senderRole === 'admin'
-                          ? m.isPrimaryAdmin
-                            ? 'Primary Admin'
-                            : 'Admin'
-                          : 'Shop Owner'}
-                      </span>
-                      {m.senderRole === 'admin' && m.senderEmail && (
-                        <>
-                          <span className="text-[#7C808B] hidden sm:inline" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="text-[10px] text-[#7C808B] dark:text-[#7A808E] hidden sm:inline">
-                            {m.senderEmail}
-                          </span>
-                        </>
-                      )}
-                      {isClearedArchive && (
-                        <span className="text-[10px] font-mono text-amber-700 dark:text-amber-300">
-                          · Archived
+                              ? 'Primary Admin'
+                              : 'Admin'
+                            : 'Owner'}
                         </span>
+                      </div>
+                    )}
+
+                    {/* Message Bubble */}
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveActionMsgId((prevId) => (prevId === m.id ? null : m.id));
+                      }}
+                      className={`px-3.5 py-2 rounded-2xl text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap break-words cursor-pointer transition-shadow ${
+                        deletedInfo
+                          ? 'bg-rose-500/5 border border-rose-500/25 text-[#646873] dark:text-[#9499A6] line-through'
+                          : alignRight
+                            ? 'bg-[#141720] dark:bg-amber-500 text-[#F5F3EE] dark:text-[#0B0D11] rounded-br-sm'
+                            : m.senderRole === 'admin'
+                              ? 'bg-white dark:bg-[#13161D] border border-emerald-500/25 text-[#141720] dark:text-[#F5F3EE] rounded-bl-sm'
+                              : 'bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-[#141720] dark:text-[#F5F3EE] rounded-bl-sm'
+                      } ${isPinned ? 'ring-2 ring-amber-500/50' : ''}`}
+                    >
+                      {m.replyToSnippet && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (m.replyToId) scrollToMessage(m.replyToId);
+                          }}
+                          className={`mb-1.5 w-full text-left px-2.5 py-1 rounded-lg text-[11px] cursor-pointer block ${
+                            alignRight
+                              ? 'bg-white/12 dark:bg-black/15 text-white/90 dark:text-[#0B0D11]'
+                              : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6]'
+                          }`}
+                        >
+                          <span className="font-bold block truncate">
+                            {m.replyToSender || 'Reply'}
+                          </span>
+                          <span className="block truncate opacity-85">{m.replyToSnippet}</span>
+                        </button>
                       )}
-                      {deletedInfo && (
-                        <span className="text-[10px] font-mono text-rose-600 dark:text-rose-400">
-                          · Deleted by {deletedInfo.deletedByName}
-                        </span>
-                      )}
+                      {m.text}
                     </div>
 
-                    {/* Message Bubble + Hover Action Strip */}
-                    <div
-                      className={`flex items-center gap-1.5 ${
-                        alignRight ? 'flex-row-reverse' : 'flex-row'
-                      }`}
-                    >
-                      <div
-                        className={`px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed whitespace-pre-wrap break-words shadow-xs ${
-                          deletedInfo
-                            ? 'bg-rose-500/5 border border-rose-500/25 text-[#646873] dark:text-[#9499A6] line-through'
-                            : alignRight
-                              ? isOwnMessage
-                                ? 'bg-[#141720] dark:bg-amber-500 text-[#F5F3EE] dark:text-[#0B0D11] rounded-br-sm'
-                                : 'bg-emerald-600 text-white rounded-br-sm'
-                              : m.senderRole === 'admin'
-                                ? 'bg-white dark:bg-[#13161D] border border-emerald-500/30 text-[#141720] dark:text-[#F5F3EE] rounded-bl-sm'
-                                : 'bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-[#141720] dark:text-[#F5F3EE] rounded-bl-sm'
-                        } ${isPinned ? 'ring-2 ring-amber-500/50' : ''}`}
-                      >
-                        {m.replyToSnippet && (
-                          <button
-                            type="button"
-                            onClick={() => m.replyToId && scrollToMessage(m.replyToId)}
-                            className={`mb-2 w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer block ${
-                              alignRight && isOwnMessage
-                                ? 'bg-white/12 dark:bg-black/15 text-white/90 dark:text-[#0B0D11]'
-                                : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6]'
-                            }`}
-                          >
-                            <span className="font-bold block truncate">
-                              {m.replyToSender || 'Reply'}
-                            </span>
-                            <span className="block truncate opacity-85">{m.replyToSnippet}</span>
-                          </button>
+                    {/* Clean Timestamp & Archive/Delete Status */}
+                    {(isLastInGroup || actionsVisible || isPinned || isClearedArchive || deletedInfo) && (
+                      <div className="flex flex-wrap items-center gap-1.5 px-1 mt-0.5 text-[10px] text-[#7C808B] dark:text-[#7A808E]">
+                        <span>{formatMessageTime(m.createdAtMs)}</span>
+                        {isOwnMessage && isFirstInGroup && viewerRole === 'admin' && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{m.senderName}</span>
+                          </>
                         )}
-                        {m.text}
+                        {isPinned && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                              Pinned
+                            </span>
+                          </>
+                        )}
+                        {isClearedArchive && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-amber-700 dark:text-amber-300">Archived</span>
+                          </>
+                        )}
+                        {deletedInfo && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="text-rose-600 dark:text-rose-400">
+                              Deleted by {deletedInfo.deletedByName}
+                            </span>
+                          </>
+                        )}
                       </div>
+                    )}
 
-                      {/* Quick Action Buttons */}
-                      <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                    {/* Clean On-Tap / Hover Action Strip */}
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className={`${
+                        actionsVisible ? 'flex' : 'hidden sm:group-hover:flex'
+                      } items-center gap-1 mt-1 px-1 py-0.5 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] shadow-xs`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyTarget({
+                            replyToId: m.id,
+                            replyToSnippet: m.text.slice(0, 120),
+                            replyToSender: m.senderName,
+                          });
+                          setActiveActionMsgId(null);
+                        }}
+                        aria-label="Reply to message"
+                        title="Reply"
+                        className="h-7 px-2 rounded-lg text-[11px] font-semibold text-[#4A4E59] hover:text-[#141720] dark:text-[#C8CCD6] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Reply className="w-3 h-3" />
+                        <span>Reply</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyMessage(m)}
+                        aria-label="Copy message"
+                        title="Copy"
+                        className="w-7 h-7 rounded-lg text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer"
+                      >
+                        {copiedId === m.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      {viewerRole === 'admin' && !deletedInfo && onPinMessage && onUnpinMessage && (
                         <button
                           type="button"
+                          disabled={mutatingMsgId === m.id}
                           onClick={() =>
-                            setReplyTarget({
-                              replyToId: m.id,
-                              replyToSnippet: m.text.slice(0, 120),
-                              replyToSender: m.senderName,
-                            })
+                            void handleMutateMessage(m.id, () =>
+                              isPinned ? onUnpinMessage() : onPinMessage(m.id)
+                            )
                           }
-                          aria-label="Reply to message"
-                          title="Quote & Reply"
-                          className="w-7 h-7 rounded-lg text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer"
+                          aria-label={isPinned ? 'Unpin message' : 'Pin message'}
+                          title={isPinned ? 'Unpin' : 'Pin'}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer ${
+                            isPinned
+                              ? 'text-amber-600 bg-amber-500/15'
+                              : 'text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29]'
+                          }`}
                         >
-                          <Reply className="w-3.5 h-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyMessage(m)}
-                          aria-label="Copy message"
-                          title="Copy text"
-                          className="w-7 h-7 rounded-lg text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer"
-                        >
-                          {copiedId === m.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          {isPinned ? (
+                            <PinOff className="w-3.5 h-3.5" />
                           ) : (
-                            <Copy className="w-3.5 h-3.5" />
+                            <Pin className="w-3.5 h-3.5" />
                           )}
                         </button>
+                      )}
 
-                        {viewerRole === 'admin' && !deletedInfo && onPinMessage && onUnpinMessage && (
-                          <button
-                            type="button"
-                            disabled={mutatingMsgId === m.id}
-                            onClick={() =>
-                              void handleMutateMessage(m.id, () =>
-                                isPinned ? onUnpinMessage() : onPinMessage(m.id)
-                              )
-                            }
-                            aria-label={isPinned ? 'Unpin message' : 'Pin message'}
-                            title={isPinned ? 'Unpin' : 'Pin to top'}
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer ${
-                              isPinned
-                                ? 'text-amber-600 bg-amber-500/15'
-                                : 'text-[#646873] hover:text-[#141720] dark:text-[#9499A6] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29]'
-                            }`}
-                          >
-                            {isPinned ? (
-                              <PinOff className="w-3.5 h-3.5" />
-                            ) : (
-                              <Pin className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        )}
+                      {viewerRole === 'admin' && !deletedInfo && onDeleteMessage && (
+                        <button
+                          type="button"
+                          disabled={mutatingMsgId === m.id}
+                          onClick={() =>
+                            void handleMutateMessage(m.id, () => onDeleteMessage(m.id))
+                          }
+                          aria-label="Delete message from active chat"
+                          title="Delete"
+                          className="w-7 h-7 rounded-lg text-[#646873] hover:text-rose-600 dark:text-[#9499A6] dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
 
-                        {viewerRole === 'admin' && !deletedInfo && onDeleteMessage && (
-                          <button
-                            type="button"
-                            disabled={mutatingMsgId === m.id}
-                            onClick={() =>
-                              void handleMutateMessage(m.id, () => onDeleteMessage(m.id))
-                            }
-                            aria-label="Delete message from active chat"
-                            title="Delete message"
-                            className="w-7 h-7 rounded-lg text-[#646873] hover:text-rose-600 dark:text-[#9499A6] dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-
-                        {viewerRole === 'admin' && deletedInfo && onRestoreMessage && (
-                          <button
-                            type="button"
-                            disabled={mutatingMsgId === m.id}
-                            onClick={() =>
-                              void handleMutateMessage(m.id, () => onRestoreMessage(m.id))
-                            }
-                            aria-label="Restore message"
-                            title="Restore deleted message"
-                            className="h-7 px-2 rounded-lg text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>Restore</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 px-1 text-[10px] text-[#7C808B] dark:text-[#7A808E]">
-                      <span>{formatMessageTime(m.createdAtMs)}</span>
-                      {isPinned && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-amber-600 dark:text-amber-400 font-semibold">
-                            Pinned
-                          </span>
-                        </>
+                      {viewerRole === 'admin' && deletedInfo && onRestoreMessage && (
+                        <button
+                          type="button"
+                          disabled={mutatingMsgId === m.id}
+                          onClick={() =>
+                            void handleMutateMessage(m.id, () => onRestoreMessage(m.id))
+                          }
+                          aria-label="Restore message"
+                          title="Restore"
+                          className="h-7 px-2 rounded-lg text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Restore</span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -610,13 +562,16 @@ export function SupportChatPanel({
             );
           })
         )}
-        <div ref={bottomRef} />
+        <div
+          ref={bottomRef}
+          className={displayedMessages.length === 0 ? 'h-0' : 'h-24 shrink-0'}
+        />
       </div>
 
-      {/* Quick Chips + Quote Preview + Input Composer */}
-      <div className="p-3 sm:p-4 border-t border-[#EFECE6] dark:border-white/[0.06] bg-white dark:bg-[#13161D] space-y-2.5 shrink-0 pb-safe">
+      {/* Sticky Floating Composer (no background bar) */}
+      <div className="absolute inset-x-0 bottom-0 z-10 pointer-events-none px-3 sm:px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
         {replyTarget && (
-          <div className="px-3 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex items-center justify-between gap-2">
+          <div className="pointer-events-auto px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md border border-[#E5E3DC] dark:border-white/[0.1] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate">
                 Replying to {replyTarget.replyToSender}
@@ -629,57 +584,36 @@ export function SupportChatPanel({
               type="button"
               onClick={() => setReplyTarget(null)}
               aria-label="Cancel reply"
-              className="w-7 h-7 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-full hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          {quickPrompts.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              onClick={() => setDraft(prompt)}
-              className="px-2.5 py-1 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[11px] font-medium text-[#4A4E59] dark:text-[#C8CCD6] whitespace-nowrap cursor-pointer transition-colors"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-
         {sendError && (
-          <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-lg px-2.5 py-1.5">
+          <p className="pointer-events-auto text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/95 dark:bg-rose-950/90 backdrop-blur-md border border-rose-500/30 rounded-xl px-3 py-1.5 shadow-sm">
             {sendError}
           </p>
         )}
 
-        <form onSubmit={handleFormSubmit} className="flex items-end gap-2">
+        <form onSubmit={handleFormSubmit} className="pointer-events-auto flex items-end gap-2">
           <textarea
+            ref={textareaRef}
             rows={1}
             maxLength={1000}
+            enterKeyHint="enter"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void submitText(draft);
-              }
-            }}
-            placeholder={
-              viewerRole === 'owner'
-                ? 'Type your message or ask about Pro Plan...'
-                : 'Reply as Admin (Enter to send, Shift+Enter for new line)...'
-            }
-            className="flex-1 min-h-[44px] max-h-28 px-3.5 py-2.5 text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none"
+            placeholder={viewerRole === 'owner' ? 'Write a message...' : 'Write a reply...'}
+            className="flex-1 min-h-[44px] max-h-[148px] px-4 py-2 text-sm bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.12] rounded-[22px] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
           />
+
           <button
             type="submit"
             disabled={sending || !draft.trim()}
             aria-label="Send message"
-            className="h-[44px] px-4 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-45 rounded-xl transition-all cursor-pointer shrink-0"
+            className="h-[44px] w-[44px] sm:w-auto sm:px-4 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.97] disabled:opacity-45 rounded-full shadow-[0_8px_20px_rgba(245,158,11,0.3)] transition-all cursor-pointer shrink-0"
           >
             <Send className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">{sending ? 'Sending...' : 'Send'}</span>

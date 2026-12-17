@@ -2,8 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Pyidaungsu", "Myanmar Text", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Pyidaungsu", "Myanmar Text", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --leading-tight: 1.25;
@@ -55,6 +55,17 @@
     text-wrap: balance;
   }
 
+  :lang(my) h1,
+  :lang(my) h2,
+  :lang(my) h3,
+  :lang(my) .font-display,
+  :lang(th) h1,
+  :lang(th) h2,
+  :lang(th) h3,
+  :lang(th) .font-display {
+    letter-spacing: 0;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
@@ -77,13 +88,22 @@
   padding-top: env(safe-area-inset-top);
 }
 
+/* Hide scrollbars across the entire app while preserving scrolling */
+html,
+body,
+*,
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar,
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
 @keyframes sheetSlideUp {

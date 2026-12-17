@@ -372,6 +372,159 @@ export async function toggleRestaurantActive(restaurantId: string, isActive: boo
   }
 }
 
+async function deleteCollectionInBatches(
+  docs: Array<{ ref: ReturnType<typeof doc> }>
+): Promise<void> {
+  const BATCH_SIZE = 50;
+  for (let i = 0; i < docs.length; i += BATCH_SIZE) {
+    const chunk = docs.slice(i, i + BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const d of chunk) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
+}
+
+export async function deleteRestaurantCompletely(
+  restaurantId: string,
+  ownerId: string
+): Promise<void> {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId) || isSystemShopId(restaurantId)) {
+    throw new Error('This restaurant record cannot be deleted.');
+  }
+  const path = `restaurants/${restaurantId}`;
+
+  try {
+    // 1. Delete Menu Items subcollection in bounded chunks
+    while (true) {
+      const menuSnap = await getDocs(
+        query(
+          collection(db, 'restaurants', restaurantId, 'menuItems'),
+          where('ownerId', '==', ownerId),
+          limit(100)
+        )
+      );
+      if (menuSnap.empty) break;
+      await deleteCollectionInBatches(menuSnap.docs);
+    }
+
+    // 2. Delete Dining Tables subcollection in bounded chunks
+    while (true) {
+      const tablesSnap = await getDocs(
+        query(
+          collection(db, 'restaurants', restaurantId, 'tables'),
+          where('ownerId', '==', ownerId),
+          limit(100)
+        )
+      );
+      if (tablesSnap.empty) break;
+      await deleteCollectionInBatches(tablesSnap.docs);
+    }
+
+    // 3. Delete Customer History subcollection in bounded chunks
+    while (true) {
+      const historySnap = await getDocs(
+        query(
+          collection(db, 'restaurants', restaurantId, 'customerHistory'),
+          where('restaurantId', '==', restaurantId),
+          limit(100)
+        )
+      );
+      if (historySnap.empty) break;
+      await deleteCollectionInBatches(historySnap.docs);
+    }
+
+    // 4. Delete any legacy Service Requests subcollection docs (safe if empty)
+    try {
+      while (true) {
+        const srvSnap = await getDocs(
+          query(
+            collection(db, 'restaurants', restaurantId, 'serviceRequests'),
+            where('restaurantId', '==', restaurantId),
+            limit(100)
+          )
+        );
+        if (srvSnap.empty) break;
+        await deleteCollectionInBatches(srvSnap.docs);
+      }
+    } catch {
+      // Ignore if unused
+    }
+
+    // 5. Delete Owner Orders (and shop GAL-/SRV-/HID- docs) subcollection:
+    // Rules allow deleting orders only when status is 'paid' or 'cancelled'.
+    while (true) {
+      const ordersSnap = await getDocs(
+        query(
+          collection(db, 'restaurants', restaurantId, 'orders'),
+          where('restaurantId', '==', restaurantId),
+          limit(100)
+        )
+      );
+      if (ordersSnap.empty) break;
+
+      await Promise.all(
+        ordersSnap.docs.map(async (orderDoc) => {
+          const status = (orderDoc.data() as { status?: OrderStatus }).status;
+          if (status === 'pending' || status === 'preparing') {
+            await updateDoc(orderDoc.ref, {
+              status: 'cancelled',
+              updatedAt: serverTimestamp(),
+            });
+          } else if (status === 'ready') {
+            await updateDoc(orderDoc.ref, {
+              status: 'served',
+              updatedAt: serverTimestamp(),
+            });
+            await updateDoc(orderDoc.ref, {
+              status: 'paid',
+              updatedAt: serverTimestamp(),
+            });
+          } else if (status === 'served') {
+            await updateDoc(orderDoc.ref, {
+              status: 'paid',
+              updatedAt: serverTimestamp(),
+            });
+          }
+        })
+      );
+
+      await deleteCollectionInBatches(ordersSnap.docs);
+    }
+
+    // 6. Delete the parent Restaurant document itself
+    await deleteDoc(doc(db, 'restaurants', restaurantId));
+
+    // 7. Clear session & gallery caches for this restaurant
+    restaurantCache.delete(restaurantId);
+    menuItemsCache.delete(restaurantId);
+    ownerTablesCache.delete(restaurantId);
+    publicTablesCache.delete(restaurantId);
+    const cachePrefix = `${restaurantId}_`;
+    for (const key of Array.from(galleryDataUrlCache.keys())) {
+      if (key.startsWith(cachePrefix)) {
+        galleryDataUrlCache.delete(key);
+      }
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const storagePrefix = `${GALLERY_STORAGE_PREFIX}${cachePrefix}`;
+        for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+          const storageKey = window.localStorage.key(i);
+          if (storageKey && storageKey.startsWith(storagePrefix)) {
+            window.localStorage.removeItem(storageKey);
+          }
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 // --- 3. Menu Items ---
 
 export async function fetchPublicMenuItems(restaurantId: string): Promise<MenuItem[]> {

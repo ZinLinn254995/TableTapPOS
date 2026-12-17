@@ -10,7 +10,6 @@ import {
   Flag,
   History,
   Info,
-  LogOut,
   Mail,
   MessageSquare,
   PanelRightClose,
@@ -47,7 +46,6 @@ import {
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
 import { SupportChatPanel } from './SupportChatPanel';
-import { ThemeSelector } from './ThemeSelector';
 
 interface AdminChatPageProps {
   user: User;
@@ -145,11 +143,11 @@ function formatEventDescription(ev: SupportChatHistoryEvent): string {
 export function AdminChatPage({
   user,
   isPrimaryViewer,
-  themeMode,
-  onChangeTheme,
+  themeMode: _themeMode,
+  onChangeTheme: _onChangeTheme,
   onBackToAdminDashboard,
-  onSwitchToOwnerView,
-  onSignOut,
+  onSwitchToOwnerView: _onSwitchToOwnerView,
+  onSignOut: _onSignOut,
   users,
   savedPlans,
   chatRooms,
@@ -166,6 +164,7 @@ export function AdminChatPage({
   const [inboxSort, setInboxSort] = useState<InboxSort>('newest');
   const [inChatSearchOpen, setInChatSearchOpen] = useState(false);
   const [inChatSearchQuery, setInChatSearchQuery] = useState('');
+  const [chatToolsOpen, setChatToolsOpen] = useState(false);
   const [showArchivedHistory, setShowArchivedHistory] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
@@ -265,24 +264,6 @@ export function AdminChatPage({
     return list;
   }, [chatRooms, chatLastSeenByRoom, inboxFilter, inboxSearch, inboxSort, userByUid, chatMessagesByRoom]);
 
-  const roomCustomerUids = useMemo(
-    () => new Set(chatRooms.map((r) => r.customerUid)),
-    [chatRooms]
-  );
-
-  const usersWithoutChat = useMemo(() => {
-    const q = inboxSearch.trim().toLowerCase();
-    return users.filter((u) => {
-      if (roomCustomerUids.has(u.uid) || u.uid === user.uid) return false;
-      if (!q) return true;
-      return (
-        u.displayName.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.shops.some((s) => s.name.toLowerCase().includes(q))
-      );
-    });
-  }, [users, roomCustomerUids, user.uid, inboxSearch]);
-
   const activeRoomId = selectedCustomerUid
     ? getSupportChatRoomId(selectedCustomerUid)
     : null;
@@ -306,6 +287,8 @@ export function AdminChatPage({
   useEffect(() => {
     setConfirmClearOpen(false);
     setInChatSearchQuery('');
+    setInChatSearchOpen(false);
+    setChatToolsOpen(false);
     setActionError(null);
     setActionNotice(null);
   }, [selectedCustomerUid]);
@@ -765,8 +748,12 @@ export function AdminChatPage({
 
   return (
     <div className="h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col overflow-hidden">
-      {/* Dedicated Top Header */}
-      <header className="shrink-0 bg-white dark:bg-[#13161D] border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-5 pt-safe">
+      {/* Dedicated Top Header (hidden on mobile when a conversation is open to maximize chat space) */}
+      <header
+        className={`shrink-0 bg-white dark:bg-[#13161D] border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-5 pt-safe ${
+          selectedCustomerUid ? 'hidden lg:block' : 'block'
+        }`}
+      >
         <div className="h-14 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -780,11 +767,9 @@ export function AdminChatPage({
             </button>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
-                  Support Chat &amp; History Desk
-                </h1>
-              </div>
+              <h1 className="font-display text-sm sm:text-base font-extrabold tracking-tight truncate">
+                Support Chat
+              </h1>
               <p className="hidden md:flex items-center gap-2 text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
                 <span>{queueCounts.activeTotal} active threads</span>
                 <span aria-hidden="true">·</span>
@@ -793,55 +778,6 @@ export function AdminChatPage({
                 <span>{queueCounts.upgrades} Pro upgrades</span>
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {selectedCustomerUid && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setInspectorOpen((v) => !v)}
-                  className="hidden xl:inline-flex h-9 items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl cursor-pointer transition-colors"
-                >
-                  {inspectorOpen ? (
-                    <PanelRightClose className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <PanelRightOpen className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  )}
-                  <span>{inspectorOpen ? 'Hide Inspector' : 'History & Info'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileInspectorOpen(true)}
-                  className="xl:hidden h-9 inline-flex items-center gap-1.5 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl cursor-pointer"
-                >
-                  <Info className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <span className="hidden sm:inline">Info &amp; History</span>
-                </button>
-              </>
-            )}
-
-            <ThemeSelector
-              themeMode={themeMode}
-              onChangeTheme={onChangeTheme}
-              variant="compact"
-            />
-            <button
-              type="button"
-              onClick={onSwitchToOwnerView}
-              className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors cursor-pointer"
-            >
-              <Store className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Owner View</span>
-            </button>
-            <button
-              type="button"
-              aria-label={t.signOut}
-              onClick={onSignOut}
-              className="w-9 h-9 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-[#646873] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -916,7 +852,7 @@ export function AdminChatPage({
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
-            {filteredRooms.length === 0 && usersWithoutChat.length === 0 ? (
+            {filteredRooms.length === 0 ? (
               <div className="p-6 text-center text-xs text-[#646873] dark:text-[#9499A6] space-y-1">
                 <p className="font-bold text-[#141720] dark:text-[#F5F3EE]">
                   No conversations match this filter
@@ -1016,34 +952,6 @@ export function AdminChatPage({
                     </button>
                   );
                 })}
-
-                {usersWithoutChat.length > 0 && inboxFilter === 'all' && (
-                  <div className="p-3.5 bg-[#F5F4F0]/60 dark:bg-[#1B1F29]/40 space-y-2">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-                      Start New Conversation ({usersWithoutChat.length})
-                    </p>
-                    <div className="space-y-1.5">
-                      {usersWithoutChat.slice(0, 10).map((u) => (
-                        <button
-                          key={u.uid}
-                          type="button"
-                          onClick={() => onSelectCustomerUid(u.uid)}
-                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-                              {u.displayName}
-                            </p>
-                            <p className="text-[10px] text-[#646873] dark:text-[#9499A6] truncate">
-                              {u.email || 'Gmail pending'}
-                            </p>
-                          </div>
-                          <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </>
             )}
           </div>
@@ -1057,215 +965,284 @@ export function AdminChatPage({
         >
           {selectedCustomerUid ? (
             <>
-              {/* Active Thread Header & Ticket Lifecycle Controls */}
-              <div className="px-3.5 sm:px-5 py-3 border-b border-[#EFECE6] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              {/* Clean Single-Row Conversation Header */}
+              <div className="h-14 px-3 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2.5 shrink-0 pt-safe">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     type="button"
                     onClick={() => onSelectCustomerUid(null)}
-                    className="lg:hidden w-9 h-9 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] flex items-center justify-center cursor-pointer shrink-0"
+                    className="lg:hidden w-9 h-9 rounded-full hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                     aria-label="Back to inbox"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
 
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <h2 className="text-sm sm:text-base font-extrabold text-[#141720] dark:text-[#F5F3EE] truncate">
                         {activeCustomerName}
                       </h2>
                       {selectedUser && (
-                        <span className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400 shrink-0">
-                          {selectedUser.effectivePlan === 'pro'
+                        <span
+                          className={`font-mono text-[10px] font-bold uppercase shrink-0 ${
+                            selectedUser.effectivePlan === 'pro'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-[#7C808B] dark:text-[#9499A6]'
+                          }`}
+                        >
+                          · {selectedUser.effectivePlan === 'pro'
                             ? savedPlans.pro.badgeText
                             : savedPlans.free.badgeText}
                         </span>
                       )}
                     </div>
                     <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
-                      {activeCustomerEmail || `UID: ${selectedCustomerUid}`}
-                      {selectedUser && selectedUser.shops.length > 0
-                        ? ` · ${selectedUser.shops.map((s) => s.name).join(', ')}`
+                      {STATUS_META[selectedMeta.status].label}
+                      {selectedMeta.priority !== 'normal'
+                        ? ` · ${selectedMeta.priority.toUpperCase()}`
                         : ''}
+                      {activeCustomerEmail ? ` · ${activeCustomerEmail}` : ''}
                     </p>
                   </div>
                 </div>
 
-                {/* Status, Priority, & Plan Shortcut */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <div className="flex items-center p-0.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]">
-                    {(
-                      [
-                        { id: 'open', label: 'Open', icon: Clock },
-                        { id: 'pending_upgrade', label: 'Upgrade', icon: Crown },
-                        { id: 'resolved', label: 'Resolved', icon: CheckCircle2 },
-                        { id: 'archived', label: 'Archive', icon: Archive },
-                      ] as const
-                    ).map((st) => {
-                      const active = selectedMeta.status === st.id;
-                      const Icon = st.icon;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          disabled={Boolean(actionBusy)}
-                          onClick={() =>
-                            void runHistoryEvent('status', {
-                              eventType: 'status_change',
-                              status: st.id,
-                            })
-                          }
-                          className={`h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                            active
-                              ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                              : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                          }`}
-                        >
-                          <Icon className="w-3 h-3 shrink-0" />
-                          <span className="hidden sm:inline">{st.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]">
-                    <Flag
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        selectedMeta.priority === 'urgent'
-                          ? 'text-rose-500'
-                          : selectedMeta.priority === 'high'
-                            ? 'text-amber-500'
-                            : 'text-[#646873]'
-                      }`}
-                    />
-                    <select
-                      value={selectedMeta.priority}
-                      disabled={Boolean(actionBusy)}
-                      onChange={(e) =>
-                        void runHistoryEvent('priority', {
-                          eventType: 'priority_change',
-                          priority: e.target.value as SupportChatPriority,
-                        })
-                      }
-                      aria-label="Ticket priority"
-                      className="text-xs font-bold bg-transparent text-[#141720] dark:text-[#F5F3EE] focus:outline-none cursor-pointer"
-                    >
-                      <option value="normal" className="bg-white dark:bg-[#13161D]">
-                        Normal
-                      </option>
-                      <option value="high" className="bg-white dark:bg-[#13161D]">
-                        High
-                      </option>
-                      <option value="urgent" className="bg-white dark:bg-[#13161D]">
-                        Urgent
-                      </option>
-                    </select>
-                  </div>
-
-                  {selectedUser && (
-                    <button
-                      type="button"
-                      onClick={() => onManageUser(selectedUser)}
-                      className="h-9 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl cursor-pointer whitespace-nowrap"
-                    >
-                      Manage Plan
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Chat History Management Toolbar */}
-              <div className="px-3.5 sm:px-5 py-2 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#FAF9F6] dark:bg-[#0B0D11]/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                <div className="flex flex-wrap items-center gap-1.5">
+                {/* Compact Single-Line Action Icons */}
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       setInChatSearchOpen((v) => !v);
                       if (inChatSearchOpen) setInChatSearchQuery('');
                     }}
-                    className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                    aria-label="Search in chat"
+                    title="Search in chat"
+                    className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                       inChatSearchOpen
-                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] border-transparent'
-                        : 'bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                        : 'text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29]'
                     }`}
                   >
-                    <Search className="w-3.5 h-3.5" />
-                    <span>Find in History</span>
+                    <Search className="w-4 h-4" />
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setShowArchivedHistory((v) => !v)}
-                    className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
-                      showArchivedHistory
-                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40'
-                        : 'bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
+                    onClick={() => setChatToolsOpen((v) => !v)}
+                    aria-label="Ticket & history controls"
+                    title="Ticket & history controls"
+                    className={`relative w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                      chatToolsOpen
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                        : 'text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29]'
                     }`}
                   >
-                    <History className="w-3.5 h-3.5" />
-                    <span>
-                      {showArchivedHistory
-                        ? `Showing Full History (${activeThreadStats.totalCount})`
-                        : `Archived History (${activeThreadStats.archivedCount})`}
-                    </span>
+                    <SlidersHorizontal className="w-4 h-4" />
+                    {(showArchivedHistory || selectedMeta.status !== 'open') && !chatToolsOpen && (
+                      <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={handleExportTranscript}
-                    disabled={selectedMessages.length === 0}
-                    className="h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 disabled:opacity-45 cursor-pointer transition-colors"
+                    onClick={() => setMobileInspectorOpen(true)}
+                    aria-label="Customer info & history"
+                    title="Customer info & history"
+                    className="xl:hidden w-9 h-9 rounded-full text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Export Transcript</span>
+                    <Info className="w-4 h-4" />
                   </button>
-                </div>
 
-                <div className="flex items-center gap-1.5">
-                  {confirmClearOpen ? (
-                    <div className="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-1">
-                      <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                        Clear active chat?
-                      </span>
-                      <button
-                        type="button"
-                        disabled={Boolean(actionBusy)}
-                        onClick={() => {
-                          setConfirmClearOpen(false);
-                          void runHistoryEvent(
-                            'clear',
-                            {
-                              eventType: 'clear_history',
-                              clearedBeforeMs: Date.now(),
-                            },
-                            'Active chat cleared. Past messages remain safely archived for Admins.'
-                          );
-                        }}
-                        className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmClearOpen(false)}
-                        className="px-1.5 py-0.5 text-[11px] font-semibold text-[#646873] cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={activeThreadStats.activeCount === 0 || Boolean(actionBusy)}
-                      onClick={() => setConfirmClearOpen(true)}
-                      className="h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-[#13161D] text-rose-700 dark:text-rose-300 border border-[#E5E3DC] dark:border-white/[0.08] hover:border-rose-500/45 disabled:opacity-45 cursor-pointer transition-colors"
-                    >
-                      <Eraser className="w-3.5 h-3.5" />
-                      <span>Clear History</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setInspectorOpen((v) => !v)}
+                    aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+                    title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+                    className="hidden xl:flex w-9 h-9 rounded-full text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] items-center justify-center cursor-pointer transition-colors"
+                  >
+                    {inspectorOpen ? (
+                      <PanelRightClose className="w-4 h-4" />
+                    ) : (
+                      <PanelRightOpen className="w-4 h-4" />
+                    )}
+                  </button>
                 </div>
               </div>
+
+              {/* On-Demand Ticket & History Controls Drawer (collapsed by default) */}
+              {chatToolsOpen && (
+                <div className="px-3.5 sm:px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#FAF9F6] dark:bg-[#0B0D11]/40 space-y-2.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center p-0.5 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08]">
+                      {(
+                        [
+                          { id: 'open', label: 'Open', icon: Clock },
+                          { id: 'pending_upgrade', label: 'Upgrade', icon: Crown },
+                          { id: 'resolved', label: 'Resolved', icon: CheckCircle2 },
+                          { id: 'archived', label: 'Archive', icon: Archive },
+                        ] as const
+                      ).map((st) => {
+                        const active = selectedMeta.status === st.id;
+                        const Icon = st.icon;
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() =>
+                              void runHistoryEvent('status', {
+                                eventType: 'status_change',
+                                status: st.id,
+                              })
+                            }
+                            className={`h-8 px-2.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                            }`}
+                          >
+                            <Icon className="w-3 h-3 shrink-0" />
+                            <span>{st.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08]">
+                      <Flag
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          selectedMeta.priority === 'urgent'
+                            ? 'text-rose-500'
+                            : selectedMeta.priority === 'high'
+                              ? 'text-amber-500'
+                              : 'text-[#646873]'
+                        }`}
+                      />
+                      <select
+                        value={selectedMeta.priority}
+                        disabled={Boolean(actionBusy)}
+                        onChange={(e) =>
+                          void runHistoryEvent('priority', {
+                            eventType: 'priority_change',
+                            priority: e.target.value as SupportChatPriority,
+                          })
+                        }
+                        aria-label="Ticket priority"
+                        className="text-xs font-bold bg-transparent text-[#141720] dark:text-[#F5F3EE] focus:outline-none cursor-pointer"
+                      >
+                        <option value="normal" className="bg-white dark:bg-[#13161D]">
+                          Normal
+                        </option>
+                        <option value="high" className="bg-white dark:bg-[#13161D]">
+                          High
+                        </option>
+                        <option value="urgent" className="bg-white dark:bg-[#13161D]">
+                          Urgent
+                        </option>
+                      </select>
+                    </div>
+
+                    {selectedUser && (
+                      <button
+                        type="button"
+                        onClick={() => onManageUser(selectedUser)}
+                        className="h-9 px-3 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl cursor-pointer whitespace-nowrap"
+                      >
+                        Manage Plan
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowArchivedHistory((v) => !v)}
+                        className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                          showArchivedHistory
+                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40'
+                            : 'bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
+                        }`}
+                      >
+                        <History className="w-3.5 h-3.5" />
+                        <span>
+                          {showArchivedHistory
+                            ? `Full History (${activeThreadStats.totalCount})`
+                            : `Archived (${activeThreadStats.archivedCount})`}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleExportTranscript}
+                        disabled={selectedMessages.length === 0}
+                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 disabled:opacity-45 cursor-pointer transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export</span>
+                      </button>
+                    </div>
+
+                    {confirmClearOpen ? (
+                      <div className="flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 rounded-lg px-2 py-1">
+                        <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                          Clear chat?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={Boolean(actionBusy)}
+                          onClick={() => {
+                            setConfirmClearOpen(false);
+                            setChatToolsOpen(false);
+                            void runHistoryEvent(
+                              'clear',
+                              {
+                                eventType: 'clear_history',
+                                clearedBeforeMs: Date.now(),
+                              },
+                              'Active chat cleared. Past messages remain safely archived for Admins.'
+                            );
+                          }}
+                          className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearOpen(false)}
+                          className="px-1.5 py-0.5 text-[11px] font-semibold text-[#646873] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={activeThreadStats.activeCount === 0 || Boolean(actionBusy)}
+                        onClick={() => setConfirmClearOpen(true)}
+                        className="h-8 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 bg-white dark:bg-[#13161D] text-rose-700 dark:text-rose-300 border border-[#E5E3DC] dark:border-white/[0.08] hover:border-rose-500/45 disabled:opacity-45 cursor-pointer transition-colors"
+                      >
+                        <Eraser className="w-3.5 h-3.5" />
+                        <span>Clear Chat</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {showArchivedHistory && !chatToolsOpen && (
+                <div className="px-3.5 sm:px-5 py-1.5 border-b border-amber-500/20 bg-amber-500/10 flex items-center justify-between gap-2 text-[11px] shrink-0">
+                  <span className="font-semibold text-amber-800 dark:text-amber-200">
+                    Showing archived messages ({activeThreadStats.archivedCount})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowArchivedHistory(false)}
+                    className="font-bold text-amber-800 dark:text-amber-200 hover:underline cursor-pointer"
+                  >
+                    Hide
+                  </button>
+                </div>
+              )}
 
               {inChatSearchOpen && (
                 <div className="px-3.5 sm:px-5 py-2 border-b border-[#EFECE6] dark:border-white/[0.06] bg-white dark:bg-[#13161D] flex items-center gap-2 shrink-0">

@@ -5,7 +5,6 @@ import {
   Check,
   Crown,
   Infinity as InfinityIcon,
-  LogOut,
   Mail,
   MessageSquare,
   RefreshCw,
@@ -49,7 +48,6 @@ import {
 } from '../services/firestoreService';
 import { AdminChatPage } from './AdminChatPage';
 import { BottomSheet } from './BottomSheet';
-import { ThemeSelector } from './ThemeSelector';
 
 interface AdminDashboardViewProps {
   user: User;
@@ -1123,11 +1121,6 @@ export function AdminDashboardView({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <ThemeSelector
-              themeMode={themeMode}
-              onChangeTheme={onChangeTheme}
-              variant="compact"
-            />
             <button
               type="button"
               onClick={onSwitchToOwnerView}
@@ -1136,14 +1129,6 @@ export function AdminDashboardView({
               <ArrowLeft className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="hidden sm:inline">Owner View</span>
               <span className="sm:hidden">Shop</span>
-            </button>
-            <button
-              type="button"
-              aria-label={t.signOut}
-              onClick={onSignOut}
-              className="w-9 h-9 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-[#646873] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>

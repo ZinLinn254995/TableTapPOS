@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { LogIn, QrCode, Sparkles, UtensilsCrossed } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
   GENERATED_ASSETS,
@@ -19,8 +18,7 @@ import {
   uploadGalleryImage,
 } from '../services/firestoreService';
 import type { CompressedImageResult } from '../utils/imageUpload';
-import { PWAInstallButton } from './PWAInstallButton';
-import { ThemeSelector } from './ThemeSelector';
+import { LandingPage } from './LandingPage';
 import { ImagePickerField, PENDING_GALLERY_REF } from './PhotoGallery';
 
 interface OwnerSignInScreenProps {
@@ -39,92 +37,13 @@ export function OwnerSignInScreen({
   onSignIn,
 }: OwnerSignInScreenProps) {
   return (
-    <div className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col justify-between p-5 pt-safe pb-safe">
-      {/* Top Bar: Brand mark left, Theme selector right */}
-      <header className="w-full max-w-5xl mx-auto flex items-center justify-between gap-3 py-1">
-        <div className="flex items-center gap-2.5">
-          <img
-            src="/icon.svg?v=3"
-            alt={t.brand}
-            className="w-8 h-8 rounded-xl shadow-xs shrink-0"
-          />
-          <span className="font-display text-sm font-extrabold tracking-tight">
-            {t.brand}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <ThemeSelector
-            themeMode={themeMode}
-            onChangeTheme={onChangeTheme}
-            variant="compact"
-          />
-        </div>
-      </header>
-
-      {/* Main Sign-In Card */}
-      <main className="flex-1 flex items-center justify-center py-8">
-        <div className="w-full max-w-md bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-7 sm:p-9 shadow-[0_12px_36px_rgba(20,23,32,0.06)] dark:shadow-none">
-          <div className="flex items-center justify-center mb-6">
-            <div className="relative">
-              <img
-                src="/icon.svg?v=3"
-                alt={t.brand}
-                className="w-16 h-16 rounded-2xl shadow-sm ring-1 ring-[#E5E3DC] dark:ring-white/10"
-              />
-              <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg bg-amber-500 text-[#0B0D11] flex items-center justify-center shadow-xs">
-                <UtensilsCrossed className="w-3.5 h-3.5" />
-              </span>
-            </div>
-          </div>
-
-          <div className="text-center mb-7">
-            <h1 className="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] mb-2">
-              {t.brand}
-            </h1>
-            <p className="text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed">
-              Sign in as a restaurant owner to manage digital menus, table QR codes, and live orders
-            </p>
-          </div>
-
-          {/* Crisp editorial feature summary */}
-          <div className="mb-7 py-3.5 px-4 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] space-y-2.5 text-xs text-[#4A4E59] dark:text-[#C8CCD6]">
-            <div className="flex items-center gap-2.5">
-              <QrCode className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>Instant QR table ordering with zero guest account friction</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>Real-time KDS ticket flow and instant table service alerts</span>
-            </div>
-          </div>
-
-          {authError && (
-            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl p-3.5 mb-5 text-left">
-              {authError}
-            </p>
-          )}
-
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={onSignIn}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 py-3 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-60 rounded-xl transition-all cursor-pointer shadow-xs"
-            >
-              <LogIn className="w-4 h-4 shrink-0" />
-              <span>{signingIn ? t.signingIn : t.signInWithGoogle}</span>
-            </button>
-
-            <PWAInstallButton variant="sidebar" showFallbackGuide />
-          </div>
-        </div>
-      </main>
-
-      <footer className="text-center text-xs text-[#7C808B] dark:text-[#7A808E] pb-2">
-        Customers order directly by scanning your table QR codes
-      </footer>
-    </div>
+    <LandingPage
+      themeMode={themeMode}
+      onChangeTheme={onChangeTheme}
+      signingIn={signingIn}
+      authError={authError}
+      onSignIn={onSignIn}
+    />
   );
 }
 

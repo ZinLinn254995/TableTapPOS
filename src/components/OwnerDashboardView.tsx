@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   Bell,
   Check,
   CheckCircle2,
@@ -10,6 +12,7 @@ import {
   LogOut,
   MessageSquare,
   Plus,
+  Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -71,7 +74,6 @@ import {
 } from '../utils/alertSound';
 import { CreateShopForm, OwnerSignInScreen } from './OwnerAuthAndOnboarding';
 import { AdminDashboardView } from './AdminDashboardView';
-import { BottomSheet } from './BottomSheet';
 import { OwnerOrdersPanel } from './OwnerOrdersPanel';
 import { OwnerMenuPanel } from './OwnerMenuPanel';
 import { OwnerTablesQrPanel } from './OwnerTablesQrPanel';
@@ -155,6 +157,8 @@ export function OwnerDashboardView({
   );
   const [supportChatOpen, setSupportChatOpen] = useState(false);
   const [supportChatInitialDraft, setSupportChatInitialDraft] = useState<string | null>(null);
+  const [supportChatSearchOpen, setSupportChatSearchOpen] = useState(false);
+  const [supportChatSearchQuery, setSupportChatSearchQuery] = useState('');
   const [ownerChatLastSeenMs, setOwnerChatLastSeenMs] = useState<number>(0);
 
   const isAdmin = isAdminEmail(user?.email) || hasGrantedAdmin;
@@ -167,8 +171,32 @@ export function OwnerDashboardView({
   const openSupportChat = useCallback((prefillDraft?: string) => {
     setPlansModalOpen(false);
     setSupportChatInitialDraft(prefillDraft || null);
+    setSupportChatSearchOpen(false);
+    setSupportChatSearchQuery('');
     setSupportChatOpen(true);
   }, []);
+
+  const closeSupportChat = useCallback(() => {
+    setSupportChatOpen(false);
+    setSupportChatSearchOpen(false);
+    setSupportChatSearchQuery('');
+  }, []);
+
+  useEffect(() => {
+    if (!supportChatOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeSupportChat();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [supportChatOpen, closeSupportChat]);
 
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
@@ -189,15 +217,33 @@ export function OwnerDashboardView({
     try {
       const list = await fetchOwnerRestaurants(uid);
       setRestaurants(list);
-      if (list.length > 0) {
-        setSelectedShopId((prev) => prev || list[0].id);
-      }
+      setSelectedShopId((prev) =>
+        prev && list.some((r) => r.id === prev) ? prev : list[0]?.id || null
+      );
     } catch (err) {
       console.error('Failed to load owner restaurants:', err);
     } finally {
       setLoadingShops(false);
     }
   }, [uid]);
+
+  const handleShopDeleted = useCallback(
+    async (deletedShopId: string) => {
+      shopSubdataCacheRef.current.delete(deletedShopId);
+      const remaining = restaurants.filter((r) => r.id !== deletedShopId);
+      setRestaurants(remaining);
+      setSelectedShopId((current) =>
+        current === deletedShopId ? remaining[0]?.id || null : current
+      );
+      if (remaining.length === 0) {
+        setMenuItems([]);
+        setTables([]);
+        setOrders([]);
+      }
+      await loadShops();
+    },
+    [restaurants, loadShops]
+  );
 
   useEffect(() => {
     if (!authReady || !uid) {
@@ -658,70 +704,134 @@ export function OwnerDashboardView({
     );
   }
 
-  const supportChatSheet = (
-    <BottomSheet
-      open={supportChatOpen}
-      onClose={() => setSupportChatOpen(false)}
-      maxWidthClass="sm:max-w-xl"
-      panelClassName="h-[82dvh] sm:h-[640px] max-h-[88dvh]"
-      handleStyle="bar"
-      ariaLabel="Admin Support & Pro Upgrade Chat"
-    >
-      <div
-        data-sheet-drag-handle="true"
-        className="px-4 sm:px-5 py-3 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0">
-            <MessageSquare className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-              Admin Support & Pro Upgrade
-            </h3>
-            <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
-              Live chat with platform Admins · {user.email}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          aria-label={t.close}
-          onClick={() => setSupportChatOpen(false)}
-          className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+  const supportStatusLabel =
+    supportRoomMeta.status === 'pending_upgrade'
+      ? 'Upgrade'
+      : supportRoomMeta.status === 'resolved'
+        ? 'Resolved'
+        : supportRoomMeta.status === 'archived'
+          ? 'Archived'
+          : 'Open';
 
-      <div className="flex-1 min-h-0 flex flex-col">
-        <SupportChatPanel
-          currentUser={user}
-          viewerRole="owner"
-          isPrimaryAdmin={false}
-          customerName={user.displayName || activeShop?.name || 'Shop Owner'}
-          customerEmail={user.email || ''}
-          messages={supportMessages}
-          roomMeta={supportRoomMeta}
-          initialDraft={supportChatInitialDraft}
-          proPlanMonthlyMmk={platformPlans.pro.monthlyPriceMmk}
-          proPlanName={platformPlans.pro.name}
-          onSendMessage={async (text, reply) => {
-            await sendSupportChatMessage({
-              customerUid: user.uid,
-              customerName: user.displayName || activeShop?.name || 'Shop Owner',
-              customerEmail: user.email || '',
-              senderUser: user,
-              senderRole: 'owner',
-              isPrimaryAdmin: false,
-              text,
-              ...(reply || {}),
-            });
-          }}
-        />
-      </div>
-    </BottomSheet>
-  );
+  const supportChatSheet = supportChatOpen
+    ? createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin Support Chat"
+          className="fixed inset-0 z-50 h-[100dvh] bg-[#FAF9F6] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] flex flex-col overflow-hidden overscroll-none"
+        >
+          {/* Single Clean Conversation Header matching AdminChatPage */}
+          <header className="shrink-0 bg-white dark:bg-[#13161D] border-b border-[#EFECE6] dark:border-white/[0.06] pt-safe">
+            <div className="h-14 px-3.5 sm:px-5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={closeSupportChat}
+                  aria-label="Back"
+                  className="w-9 h-9 rounded-full hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h2 className="text-sm sm:text-base font-extrabold text-[#141720] dark:text-[#F5F3EE] truncate">
+                      Admin Support
+                    </h2>
+                    <span
+                      className={`font-mono text-[10px] font-bold uppercase shrink-0 ${
+                        effectivePlanKey === 'pro'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-[#7C808B] dark:text-[#9499A6]'
+                      }`}
+                    >
+                      · {activePlan.badgeText}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                    {supportStatusLabel}
+                    {user.email ? ` · ${user.email}` : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupportChatSearchOpen((v) => !v);
+                    if (supportChatSearchOpen) setSupportChatSearchQuery('');
+                  }}
+                  aria-label="Search in chat"
+                  title="Search in chat"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                    supportChatSearchOpen
+                      ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                      : 'text-[#4A4E59] dark:text-[#C8CCD6] hover:bg-[#F5F4F0] dark:hover:bg-[#1B1F29]'
+                  }`}
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {supportChatSearchOpen && (
+            <div className="px-3.5 sm:px-5 py-2 border-b border-[#EFECE6] dark:border-white/[0.06] bg-white dark:bg-[#13161D] flex items-center gap-2 shrink-0">
+              <Search className="w-3.5 h-3.5 text-[#7C808B] shrink-0" />
+              <input
+                type="search"
+                autoFocus
+                value={supportChatSearchQuery}
+                onChange={(e) => setSupportChatSearchQuery(e.target.value)}
+                placeholder="Filter messages by keyword or sender..."
+                className="flex-1 text-xs bg-transparent text-[#141720] dark:text-[#F5F3EE] focus:outline-none"
+              />
+              {supportChatSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSupportChatSearchQuery('')}
+                  aria-label="Clear search"
+                  className="p-1 text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 flex flex-col">
+            <SupportChatPanel
+              currentUser={user}
+              viewerRole="owner"
+              isPrimaryAdmin={false}
+              customerName={user.displayName || activeShop?.name || 'Shop Owner'}
+              customerEmail={user.email || ''}
+              messages={supportMessages}
+              roomMeta={supportRoomMeta}
+              searchQuery={supportChatSearchQuery}
+              initialDraft={supportChatInitialDraft}
+              proPlanMonthlyMmk={platformPlans.pro.monthlyPriceMmk}
+              proPlanName={platformPlans.pro.name}
+              onSendMessage={async (text, reply) => {
+                await sendSupportChatMessage({
+                  customerUid: user.uid,
+                  customerName: user.displayName || activeShop?.name || 'Shop Owner',
+                  customerEmail: user.email || '',
+                  senderUser: user,
+                  senderRole: 'owner',
+                  isPrimaryAdmin: false,
+                  text,
+                  ...(reply || {}),
+                });
+              }}
+            />
+          </div>
+        </div>,
+        document.body
+      )
+    : null;
 
   if (restaurants.length === 0 || creatingNewShop) {
     return (
@@ -1033,20 +1143,6 @@ export function OwnerDashboardView({
                   {activeShop.name}
                 </p>
               )}
-              <button
-                type="button"
-                onClick={() => openSupportChat()}
-                className="relative h-8 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg shrink-0 cursor-pointer transition-colors"
-                aria-label="Chat with Admin Support"
-              >
-                <MessageSquare className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="hidden sm:inline">Admin Chat</span>
-                {unreadSupportCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-[#0B0D11] font-mono text-[10px] font-bold tabular-nums">
-                    {unreadSupportCount}
-                  </span>
-                )}
-              </button>
               {isAdmin && (
                 <button
                   type="button"
@@ -1240,6 +1336,7 @@ export function OwnerDashboardView({
               onSelectShop={(shopId) => setSelectedShopId(shopId)}
               onCreateNewShop={handleStartCreateShop}
               onShopUpdated={loadShops}
+              onShopDeleted={handleShopDeleted}
               onPreviewMenu={() =>
                 onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings')
               }

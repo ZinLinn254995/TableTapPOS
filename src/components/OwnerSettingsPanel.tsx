@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronRight,
   Crown,
@@ -11,6 +12,7 @@ import {
   Plus,
   ShieldCheck,
   Store,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -26,7 +28,10 @@ import {
   type UserSubscription,
 } from '../types';
 import { t } from '../i18n';
-import { updateRestaurantDetails } from '../services/firestoreService';
+import {
+  deleteRestaurantCompletely,
+  updateRestaurantDetails,
+} from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
 import { ThemeSelector } from './ThemeSelector';
@@ -47,6 +52,7 @@ interface OwnerSettingsPanelProps {
   onSelectShop: (shopId: string) => void;
   onCreateNewShop: () => void;
   onShopUpdated: () => Promise<void>;
+  onShopDeleted?: (deletedShopId: string) => Promise<void>;
   onPreviewMenu: () => void;
   onSignOut: () => void;
   activePlan?: PlanConfig;
@@ -81,6 +87,7 @@ export function OwnerSettingsPanel({
   onSelectShop,
   onCreateNewShop,
   onShopUpdated,
+  onShopDeleted,
   onPreviewMenu,
   onSignOut,
   activePlan,
@@ -108,6 +115,9 @@ export function OwnerSettingsPanel({
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [deleteTargetShop, setDeleteTargetShop] = useState<Restaurant | null>(null);
+  const [deletingShop, setDeletingShop] = useState(false);
+  const [deleteShopError, setDeleteShopError] = useState<string | null>(null);
 
   useEffect(() => {
     setIsActive(activeShop.isActive);
@@ -170,6 +180,28 @@ export function OwnerSettingsPanel({
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save settings');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleConfirmDeleteShop() {
+    if (!deleteTargetShop || deletingShop) return;
+    setDeletingShop(true);
+    setDeleteShopError(null);
+    const targetId = deleteTargetShop.id;
+    try {
+      await deleteRestaurantCompletely(targetId, user.uid);
+      setDeleteTargetShop(null);
+      if (onShopDeleted) {
+        await onShopDeleted(targetId);
+      } else {
+        await onShopUpdated();
+      }
+    } catch (err) {
+      setDeleteShopError(
+        err instanceof Error ? err.message : 'Unable to delete restaurant. Please try again.'
+      );
+    } finally {
+      setDeletingShop(false);
     }
   }
 
@@ -408,33 +440,50 @@ export function OwnerSettingsPanel({
           {restaurants.map((shop) => {
             const selected = shop.id === activeShop.id;
             return (
-              <button
+              <div
                 key={shop.id}
-                type="button"
-                onClick={() => onSelectShop(shop.id)}
-                className={`w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                className={`flex items-center justify-between gap-2 transition-colors ${
                   selected
                     ? 'bg-amber-500/[0.07] dark:bg-amber-400/[0.07]'
                     : 'hover:bg-[#F5F4F0]/60 dark:hover:bg-[#1B1F29]/50'
                 }`}
               >
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
-                    {shop.name}
-                  </p>
-                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
-                    {shop.cuisine}
-                    {shop.city ? ` · ${shop.city}` : ''}
-                  </p>
-                </div>
-                {selected ? (
-                  <span className="w-6 h-6 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0">
-                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  </span>
-                ) : (
-                  <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectShop(shop.id)}
+                  className="flex-1 min-w-0 px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                      {shop.name}
+                    </p>
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                      {shop.cuisine}
+                      {shop.city ? ` · ${shop.city}` : ''}
+                    </p>
+                  </div>
+                  {selected ? (
+                    <span className="w-6 h-6 rounded-full bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </span>
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteShopError(null);
+                    setDeleteTargetShop(shop);
+                  }}
+                  aria-label={`Delete ${shop.name}`}
+                  title={`Delete ${shop.name}`}
+                  className="mr-3 w-9 h-9 rounded-xl text-[#7C808B] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             );
           })}
         </div>
@@ -689,6 +738,91 @@ export function OwnerSettingsPanel({
         planName={planName}
         onOpenUpgrade={onOpenUpgrade}
       />
+
+      {/* Delete Restaurant Confirmation BottomSheet */}
+      <BottomSheet
+        open={Boolean(deleteTargetShop)}
+        onClose={() => {
+          if (!deletingShop) {
+            setDeleteTargetShop(null);
+            setDeleteShopError(null);
+          }
+        }}
+        maxWidthClass="sm:max-w-md"
+        handleStyle="bar"
+        ariaLabel="Delete Restaurant Confirmation"
+      >
+        <div
+          data-sheet-drag-handle="true"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+              Delete Restaurant
+            </h3>
+          </div>
+          <button
+            type="button"
+            disabled={deletingShop}
+            aria-label={t.close}
+            onClick={() => {
+              setDeleteTargetShop(null);
+              setDeleteShopError(null);
+            }}
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto overscroll-contain space-y-3.5">
+          <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE]">
+            Permanently delete &ldquo;{deleteTargetShop?.name}&rdquo;?
+          </p>
+          <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
+            This will completely remove this restaurant and all of its menu items, dining tables,
+            QR codes, order history, and photos uploaded in this shop.
+          </p>
+          <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
+            Your owner account, plan subscription, support chat, and any other restaurants will
+            remain untouched.
+            {restaurants.length === 1
+              ? ' Since this is your only restaurant, you will return to the setup screen afterwards.'
+              : ''}
+          </p>
+
+          {deleteShopError && (
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
+              {deleteShopError}
+            </p>
+          )}
+        </div>
+
+        <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={deletingShop}
+            onClick={() => {
+              setDeleteTargetShop(null);
+              setDeleteShopError(null);
+            }}
+            className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:bg-[#ECEAE3] rounded-xl cursor-pointer transition-colors disabled:opacity-50"
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={deletingShop}
+            onClick={() => void handleConfirmDeleteShop()}
+            className="flex-1 min-h-[46px] px-4 py-2.5 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+          >
+            {deletingShop ? 'Deleting...' : 'Delete Permanently'}
+          </button>
+        </div>
+      </BottomSheet>
     </div>
   );
 }
