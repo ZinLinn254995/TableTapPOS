@@ -81,9 +81,32 @@ export function generateSafeId(prefix: string): string {
   return `${prefix}-${randomPart}`.slice(0, BLUEPRINT_LIMITS.ID_MAX);
 }
 
-function generateOrderNumber(): string {
-  const digits = Math.floor(1000 + Math.random() * 9000);
-  return `ORD-${digits}`;
+const SAFE_ORDER_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+function getSecureRandomIndex(max: number): number {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / max) * max;
+    let value = 0;
+    do {
+      crypto.getRandomValues(buf);
+      value = buf[0];
+    } while (value >= limit);
+    return value % max;
+  }
+  return Math.floor(Math.random() * max);
+}
+
+function generateOrderNumber(prefix: 'ORD' | 'SRV' | 'GAL' = 'ORD'): string {
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  let suffix = '';
+  for (let i = 0; i < 5; i += 1) {
+    suffix += SAFE_ORDER_ALPHABET[getSecureRandomIndex(SAFE_ORDER_ALPHABET.length)];
+  }
+  return `${prefix}-${yy}${mm}${dd}-${suffix}`.slice(0, BLUEPRINT_LIMITS.ORDER_NUMBER_MAX);
 }
 
 function getTimestampMillis(ts: { toMillis?: () => number } | null | undefined): number {
@@ -1163,7 +1186,7 @@ export async function createServiceRequest(input: {
   currency: CurrencyCode;
 }): Promise<{ id: string }> {
   const requestId = generateSafeId('srv');
-  const serviceNumber = `SRV-${Math.floor(1000 + Math.random() * 9000)}`;
+  const serviceNumber = generateOrderNumber('SRV');
   const path = `restaurants/${input.restaurantId}/orders/${requestId}`;
   const cleanNote = clampString(input.note, BLUEPRINT_LIMITS.SERVICE_NOTE_MAX);
 
@@ -1630,7 +1653,7 @@ function buildGalleryOrderPayload(
     safeHeight,
     payload: {
       restaurantId,
-      orderNumber: `GAL-${Math.floor(1000 + Math.random() * 9000)}`,
+      orderNumber: generateOrderNumber('GAL'),
       tableCode: 'GALLERY',
       guestLabel: clampString(cleanLabel, BLUEPRINT_LIMITS.GUEST_LABEL_MAX) || 'Photo',
       note: encodeGalleryNote(cleanLabel, input.mimeType, safeWidth, safeHeight),

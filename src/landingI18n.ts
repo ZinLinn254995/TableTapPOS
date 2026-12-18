@@ -164,9 +164,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'QR စကင်န်ဖတ်ရုံဖြင့် မီနူးဖွင့်ပြီး မှာယူနိုင်သည်',
         },
         {
-          value: '3',
-          label: 'မြန်မာ · English · ไทย',
-          detail: 'ဘာသာစကား သုံးမျိုးဖြင့် လွယ်ကူစွာ ကြည့်ရှုနိုင်သည်',
+          value: '80mm',
+          label: 'Wi-Fi / LAN ဘောက်ချာပရင့်',
+          detail: 'Order History မှ 58mm / 80mm Thermal Printer ဖြင့် ထုတ်နိုင်သည်',
         },
         {
           value: '5',
@@ -279,7 +279,6 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         { label: 'ဝန်ဆောင်မှုပေးသည့် ကုမ္ပဏီ', value: 'Simple Way Technology Company Limited' },
         { label: 'စီးပွားဖြစ် စနစ်အမျိုးအစား', value: 'Cloud QR Menu & Live Kitchen SaaS' },
         { label: 'ဒေတာသီးခြားလုံခြုံမှု', value: 'ဆိုင်ရှင်အလိုက် သီးခြား Tenant Isolation' },
-        { label: 'ပံ့ပိုးသော ဘာသာစကား', value: 'မြန်မာ · English · ไทย' },
       ],
     },
     policiesSection: {
@@ -309,7 +308,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             },
             {
               heading: '၄။ လုံခြုံရေးနှင့် Browser Local Storage',
-              body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ ဘာသာစကားရွေးချယ်မှု၊ Theme နှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် ယာယီသိမ်းဆည်းပါသည်။',
+              body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ Landing Page ဘာသာစကားရွေးချယ်မှု၊ Theme နှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် ယာယီသိမ်းဆည်းပါသည်။',
             },
           ],
         },
@@ -321,7 +320,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           clauses: [
             {
               heading: '၁။ စီးပွားဖြစ် အသုံးပြုခွင့်လိုင်စင်',
-              body: 'Simple Way Technology Company Limited သည် စာရင်းသွင်းအသုံးပြုသူ ဆိုင်ရှင်များအား ရွေးချယ်ထားသော Free သို့မဟုတ် Pro Plan ကန့်သတ်ချက်များအတွင်း Table Tap စနစ်ကို စီးပွားဖြစ် ဆိုင်လုပ်ငန်းများတွင် အသုံးပြုခွင့် ပေးအပ်ပါသည်။',
+              body: 'Simple Way Technology Company Limited သည် စာရင်းသွင်းအသုံးပြုသူ ဆိုင်ရှင်များအား ရွေးချယ်ထားသော Free သို့မဟုတ် Pro Plan ကန့်သတ်ချက်များအတွင်း Table Tap စနစ်ကို စီးပွားဖြစ် ဆိုင်လုပ်ငန်းများတွင် အသုံးပြုခွင့် ပေးအပ်ပါသည်။ Application စနစ်မျက်နှာပြင်တစ်ခုလုံးကို English Default ဘာသာစကားဖြင့် တည်ဆောက်ထားပြီး ဆိုင်ရှင်များအနေဖြင့် မီနူးအမည်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။',
             },
             {
               heading: '၂။ ဆိုင်ရှင်၏ တာဝန်ဝတ္တရားများ',
@@ -389,9 +388,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'မလိုအပ်ပါ။ ဧည့်သည်များသည် မည်သည့်စမတ်ဖုန်းကင်မရာဖြင့်မဆို စားပွဲပေါ်ရှိ QR ကုဒ်ကို စကင်န်ဖတ်လိုက်ရုံဖြင့် Web browser မှတစ်ဆင့် မီနူးကြည့်ရှုပြီး ချက်ချင်းမှာယူနိုင်ပါသည်။',
         },
         {
-          question: 'ဤ Landing Page တွင် မည်သည့် ဘာသာစကားများ အသုံးပြုနိုင်ပါသလဲ။',
+          question: 'Landing Page နှင့် App စနစ်တွင် မည်သည့် ဘာသာစကားကို အသုံးပြုထားပါသလဲ။',
           answer:
-            'မြန်မာဘာသာ၊ English ဘာသာနှင့် ထိုင်းဘာသာ (ไทย) စသဖြင့် ဘာသာစကား ၃ မျိုးလုံးကို စာမျက်နှာထိပ်မှ တစ်ချက်နှိပ်ရုံဖြင့် ပြောင်းလဲဖတ်ရှုနိုင်ပါသည်။',
+            'ဤ Landing Page ကိုသာ မြန်မာ၊ English နှင့် ထိုင်း (ไทย) ဘာသာစကား ၃ မျိုးဖြင့် ဖတ်ရှုနိုင်ရန် ပံ့ပိုးထားပါသည်။ Table Tap Application စနစ်အတွင်းပိုင်း (Dashboard နှင့် ဧည့်သည်မီနူးစနစ်) မှာမူ English Default ဘာသာစကား တစ်မျိုးတည်းဖြင့်သာ အလုပ်လုပ်ပါသည်။ သို့သော် ဟင်းပွဲအမည်နှင့် မှတ်ချက်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ရေးသားနိုင်ပါသည်။',
         },
         {
           question: 'မည်သည့်ကုမ္ပဏီမှ ဝန်ဆောင်မှုပေးပြီး မူဝါဒများ မည်သို့ရှိပါသလဲ။',
@@ -419,7 +418,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
     seo: {
       title: 'Table Tap — Digital Menu & QR Ordering | Simple Way Technology',
       description:
-        'Table Tap by Simple Way Technology Company Limited offers instant QR table menus, real-time kitchen ordering, and full Myanmar, English, and Thai language support.',
+        'Table Tap by Simple Way Technology Company Limited offers instant QR table menus, real-time kitchen ordering, printable table QR cards, and thermal receipt printing.',
     },
     nav: {
       capabilities: 'Features',
@@ -444,9 +443,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'Scan table QR and order straight from any mobile browser',
         },
         {
-          value: '3',
-          label: 'Myanmar · English · Thai',
-          detail: 'Full trilingual landing experience built for regional teams',
+          value: '80mm',
+          label: 'Thermal Voucher Print',
+          detail: 'Print 58mm / 80mm receipts directly via Wi-Fi or LAN printers',
         },
         {
           value: '5',
@@ -559,7 +558,6 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         { label: 'Service Provider', value: 'Simple Way Technology Company Limited' },
         { label: 'Platform Architecture', value: 'Cloud QR Menu & Live Kitchen SaaS' },
         { label: 'Data Isolation', value: 'Per-Owner Tenant Security & Rules' },
-        { label: 'Supported Languages', value: 'Myanmar · English · Thai' },
       ],
     },
     policiesSection: {
@@ -589,7 +587,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             },
             {
               heading: '4. Encryption & Local Storage',
-              body: 'All traffic uses HTTPS encryption with server-enforced Firestore security rules. Browser localStorage is used strictly for interface theme preferences, language selection, and temporary guest receipt tracking.',
+              body: 'All traffic uses HTTPS encryption with server-enforced Firestore security rules. Browser localStorage is used strictly for landing page language selection, interface theme preferences, and temporary guest receipt tracking.',
             },
           ],
         },
@@ -601,7 +599,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           clauses: [
             {
               heading: '1. Commercial License Grant',
-              body: 'Simple Way Technology Company Limited grants subscribing merchants a non-exclusive, non-transferable license to use the Table Tap web application across the number of shops, tables, menu items, and features permitted by their active Free or Pro plan.',
+              body: 'Simple Way Technology Company Limited grants subscribing merchants a non-exclusive, non-transferable license to use the Table Tap web application across the number of shops, tables, menu items, and features permitted by their active Free or Pro plan. The application interface operates in English by default, while merchants may enter menu items and notes in any Unicode script.',
             },
             {
               heading: '2. Merchant Obligations',
@@ -669,9 +667,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'No. Customers scan your table QR code using their phone camera, view the live digital menu in their browser, customize notes, and place orders directly without signing up.',
         },
         {
-          question: 'Which languages does the landing page support?',
+          question: 'Which languages are used on the landing page versus inside the app?',
           answer:
-            'You can switch instantly between Myanmar (မြန်မာ), English, and Thai (ไทย) at the top of the page, with matching SEO metadata for each language.',
+            'Only this landing page is presented in Myanmar (မြန်မာ), English, and Thai (ไทย) for regional visitors. The Table Tap application itself (Owner Dashboard, Kitchen Board, and Guest Ordering interface) uses English by default, while supporting Unicode text so restaurants can enter menu items in any language.',
         },
         {
           question: 'Which company operates Table Tap and what policies apply?',
@@ -699,7 +697,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
     seo: {
       title: 'Table Tap — เมนูดิจิทัลและระบบสั่งอาหารผ่าน QR | Simple Way Technology',
       description:
-        'Table Tap โดย Simple Way Technology Company Limited ให้บริการเมนูดิจิทัลผ่าน QR โต๊ะอาหาร ส่งออเดอร์เข้าครัวแบบเรียลไทม์ รองรับภาษาเมียนมา อังกฤษ และไทย',
+        'Table Tap โดย Simple Way Technology Company Limited ให้บริการเมนูดิจิทัลผ่าน QR โต๊ะอาหาร ส่งออเดอร์เข้าครัวแบบเรียลไทม์ พร้อมการ์ด QR และระบบพิมพ์บิลความร้อน',
     },
     nav: {
       capabilities: 'ฟีเจอร์หลัก',
@@ -724,9 +722,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'สแกน QR บนโต๊ะและสั่งอาหารผ่านเบราว์เซอร์ได้ทันที',
         },
         {
-          value: '3',
-          label: 'เมียนมา · English · ไทย',
-          detail: 'รองรับการสลับภาษาหน้าแรกครบทั้ง 3 ภาษา',
+          value: '80mm',
+          label: 'พิมพ์บิลความร้อน Wi-Fi / LAN',
+          detail: 'สั่งพิมพ์ใบเสร็จขนาด 58mm / 80mm จากประวัติออเดอร์ได้ทันที',
         },
         {
           value: '5',
@@ -839,7 +837,6 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         { label: 'บริษัทผู้ให้บริการ', value: 'Simple Way Technology Company Limited' },
         { label: 'สถาปัตยกรรมระบบ', value: 'Cloud QR Menu & Live Kitchen SaaS' },
         { label: 'ความปลอดภัยข้อมูล', value: 'แยกข้อมูลร้านค้าแต่ละบัญชีอย่างเข้มงวด' },
-        { label: 'ภาษาที่รองรับ', value: 'เมียนมา · อังกฤษ · ไทย' },
       ],
     },
     policiesSection: {
@@ -869,7 +866,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             },
             {
               heading: '4. การเข้ารหัสและการจัดเก็บในเบราว์เซอร์',
-              body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษา ธีมสี และใบเสร็จออเดอร์ชั่วคราวของลูกค้า',
+              body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษาของหน้าแรก ธีมสี และใบเสร็จออเดอร์ชั่วคราวของลูกค้า',
             },
           ],
         },
@@ -881,7 +878,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           clauses: [
             {
               heading: '1. สิทธิ์การใช้งานเชิงพาณิชย์',
-              body: 'Simple Way Technology Company Limited มอบสิทธิ์การใช้งานระบบ Table Tap แก่เจ้าของร้านตามขอบเขตจำนวนร้าน โต๊ะ รายการอาหาร และฟีเจอร์ของแพ็กเกจ Free หรือ Pro ที่ใช้งานอยู่',
+              body: 'Simple Way Technology Company Limited มอบสิทธิ์การใช้งานระบบ Table Tap แก่เจ้าของร้านตามขอบเขตจำนวนร้าน โต๊ะ รายการอาหาร และฟีเจอร์ของแพ็กเกจ Free หรือ Pro ที่ใช้งานอยู่ โดยอินเทอร์เฟซของแอปพลิเคชันใช้ภาษาอังกฤษเป็นค่าเริ่มต้น และร้านค้าสามารถกรอกชื่อเมนูหรือหมายเหตุเป็นภาษาใดก็ได้',
             },
             {
               heading: '2. ความรับผิดชอบของผู้ประกอบการ',
@@ -949,9 +946,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'ไม่ต้องครับ ลูกค้าเพียงสแกน QR บนโต๊ะด้วยกล้องมือถือ เปิดดูเมนูผ่านเว็บเบราว์เซอร์ ใส่หมายเหตุ และกดสั่งอาหารได้ทันที',
         },
         {
-          question: 'หน้าแรกของ Table Tap รองรับภาษาใดบ้าง',
+          question: 'หน้าแรกและตัวแอปพลิเคชันใช้งานภาษาใดเป็นหลัก',
           answer:
-            'รองรับครบทั้ง 3 ภาษา ได้แก่ ภาษาเมียนมา (မြန်မာ) ภาษาอังกฤษ (English) และภาษาไทย (ไทย) สามารถสลับภาษาได้ทันทีจากด้านบนของหน้า',
+            'เฉพาะหน้า Landing Page นี้เท่านั้นที่รองรับ 3 ภาษา ได้แก่ เมียนมา (မြန်မာ) อังกฤษ และไทย (ไทย) ส่วนตัวระบบแอปพลิเคชัน Table Tap (แดชบอร์ดร้านค้าและหน้าสั่งอาหาร) ใช้ภาษาอังกฤษเป็นค่าเริ่มต้นเพียงภาษาเดียว โดยร้านค้าสามารถพิมพ์ชื่อเมนูและหมายเหตุเป็นภาษาใดก็ได้',
         },
         {
           question: 'บริษัทใดเป็นผู้ให้บริการและมีนโยบายรองรับอย่างไร',
