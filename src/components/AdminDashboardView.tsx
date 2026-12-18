@@ -633,7 +633,7 @@ export function AdminDashboardView({
             <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] mb-2.5">
               Pricing (MMK)
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
                   Monthly (Ks)
@@ -668,6 +668,26 @@ export function AdminDashboardView({
                     updatePlanField(
                       planKey,
                       'yearlyPriceMmk',
+                      Math.max(0, Math.round(Number(e.target.value) || 0))
+                    )
+                  }
+                  className={`${inputClass} font-mono tabular-nums`}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  Lifetime (Ks)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={500000000}
+                  step={5000}
+                  value={plan.lifetimePriceMmk}
+                  onChange={(e) =>
+                    updatePlanField(
+                      planKey,
+                      'lifetimePriceMmk',
                       Math.max(0, Math.round(Number(e.target.value) || 0))
                     )
                   }
@@ -879,7 +899,10 @@ export function AdminDashboardView({
                         <p className="font-mono text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mt-1">
                           {plan.monthlyPriceMmk === 0
                             ? 'Free'
-                            : `${plan.monthlyPriceMmk.toLocaleString('en-US')} Ks / mo`}
+                            : `${plan.monthlyPriceMmk.toLocaleString('en-US')} Ks/mo`}
+                          {plan.lifetimePriceMmk > 0
+                            ? ` · ${plan.lifetimePriceMmk.toLocaleString('en-US')} Ks lifetime`
+                            : ''}
                         </p>
                       </button>
                     );

@@ -638,6 +638,11 @@ export function LandingPage({
                         {copy.pricing.formatYearly(formatKs(freePlan.yearlyPriceMmk))}
                       </p>
                     )}
+                    {freePlan.lifetimePriceMmk > 0 && (
+                      <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                        {copy.pricing.formatLifetime(formatKs(freePlan.lifetimePriceMmk))}
+                      </p>
+                    )}
                   </div>
 
                   <ul className="space-y-3 text-sm mb-8">
@@ -703,6 +708,11 @@ export function LandingPage({
                     {proPlan.yearlyPriceMmk > 0 && (
                       <p className="text-xs font-mono text-amber-700 dark:text-amber-400 mt-1.5 tabular-nums">
                         {copy.pricing.formatYearly(formatKs(proPlan.yearlyPriceMmk))}
+                      </p>
+                    )}
+                    {proPlan.lifetimePriceMmk > 0 && (
+                      <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                        {copy.pricing.formatLifetime(formatKs(proPlan.lifetimePriceMmk))}
                       </p>
                     )}
                   </div>

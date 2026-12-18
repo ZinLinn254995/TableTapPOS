@@ -27,6 +27,8 @@ import {
   BLUEPRINT_LIMITS,
   formatCurrency,
   GENERATED_ASSETS,
+  getAllowedMenuItemIdsByPlan,
+  getAllowedTableIdsByPlan,
   type CartEntry,
   type DiningTable,
   type MenuItem,
@@ -206,8 +208,12 @@ export function CustomerMenuView({
   const [lastServiceSentAt, setLastServiceSentAt] = useState(0);
   const [cooldownNow, setCooldownNow] = useState(() => Date.now());
   const [planFeatures, setPlanFeatures] = useState({
+    loaded: false,
     allowLiveServiceCalls: true,
     hidePoweredByBadge: false,
+    maxTablesPerShop: -1,
+    maxMenuItemsPerShop: -1,
+    isShopAllowedByPlan: true,
   });
 
   const isOwnerSession = Boolean(
@@ -377,12 +383,16 @@ export function CustomerMenuView({
   useEffect(() => {
     if (!restaurantOwnerId) return;
     let active = true;
-    void fetchOwnerEffectivePlan(restaurantOwnerId)
-      .then(({ plan }) => {
+    void fetchOwnerEffectivePlan(restaurantOwnerId, undefined, restaurantId)
+      .then(({ plan, isShopAllowedByPlan }) => {
         if (active) {
           setPlanFeatures({
+            loaded: true,
             allowLiveServiceCalls: plan.features.allowLiveServiceCalls,
             hidePoweredByBadge: plan.features.hidePoweredByBadge,
+            maxTablesPerShop: plan.maxTablesPerShop,
+            maxMenuItemsPerShop: plan.maxMenuItemsPerShop,
+            isShopAllowedByPlan,
           });
         }
       })
@@ -392,7 +402,7 @@ export function CustomerMenuView({
     return () => {
       active = false;
     };
-  }, [restaurantOwnerId]);
+  }, [restaurantOwnerId, restaurantId]);
 
   // Live restaurant open/paused status sync
   useEffect(() => {
@@ -548,15 +558,69 @@ export function CustomerMenuView({
     }
   }
 
+  const allowedTableIds = useMemo(
+    () => getAllowedTableIdsByPlan(tables, planFeatures.maxTablesPerShop),
+    [tables, planFeatures.maxTablesPerShop]
+  );
+
+  const allowedTables = useMemo(
+    () => (allowedTableIds === null ? tables : tables.filter((tbl) => allowedTableIds.has(tbl.id))),
+    [tables, allowedTableIds]
+  );
+
+  const allowedMenuItemIds = useMemo(
+    () => getAllowedMenuItemIdsByPlan(menuItems, planFeatures.maxMenuItemsPerShop),
+    [menuItems, planFeatures.maxMenuItemsPerShop]
+  );
+
+  const allowedMenuItems = useMemo(
+    () =>
+      allowedMenuItemIds === null
+        ? menuItems
+        : menuItems.filter((item) => allowedMenuItemIds.has(item.id)),
+    [menuItems, allowedMenuItemIds]
+  );
+
+  const isShopPausedByPlan = Boolean(planFeatures.loaded && !planFeatures.isShopAllowedByPlan);
+  const isTablePausedByPlan = Boolean(
+    restaurant?.isActive &&
+      planFeatures.loaded &&
+      (planFeatures.maxTablesPerShop === 0 ||
+        (initialTableCode &&
+          !fromOwnerApp &&
+          tables.length > 0 &&
+          !allowedTables.some(
+            (tbl) => tbl.code.trim().toUpperCase() === initialTableCode.trim().toUpperCase()
+          )))
+  );
+  const isOrderingEffectiveActive = Boolean(
+    restaurant?.isActive && !isShopPausedByPlan && !isTablePausedByPlan
+  );
+
+  useEffect(() => {
+    if (!planFeatures.loaded || initialTableCode || allowedTables.length === 0) return;
+    if (!allowedTables.some((tbl) => tbl.code === selectedTable)) {
+      setSelectedTable(allowedTables[0].code);
+    }
+  }, [planFeatures.loaded, initialTableCode, allowedTables, selectedTable]);
+
+  useEffect(() => {
+    if (allowedMenuItemIds === null) return;
+    setCart((prev) => {
+      const next = prev.filter((entry) => allowedMenuItemIds.has(entry.item.id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [allowedMenuItemIds]);
+
   const categories = useMemo(() => {
     const set = new Set<string>();
-    menuItems.forEach((item) => set.add(item.category));
+    allowedMenuItems.forEach((item) => set.add(item.category));
     return Array.from(set);
-  }, [menuItems]);
+  }, [allowedMenuItems]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return menuItems.filter((item) => {
+    return allowedMenuItems.filter((item) => {
       const catMatch = selectedCategory === 'ALL' || item.category === selectedCategory;
       if (!catMatch) return false;
       if (!q) return true;
@@ -566,7 +630,7 @@ export function CustomerMenuView({
         item.description.toLowerCase().includes(q)
       );
     });
-  }, [menuItems, searchQuery, selectedCategory]);
+  }, [allowedMenuItems, searchQuery, selectedCategory]);
 
   const groupedSections = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
@@ -655,7 +719,7 @@ export function CustomerMenuView({
 
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
-    if (!restaurant || cart.length === 0 || submitting) return;
+    if (!restaurant || !isOrderingEffectiveActive || cart.length === 0 || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -1085,16 +1149,16 @@ export function CustomerMenuView({
                 <span className="inline-flex items-center min-h-[36px] px-3 py-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                   {selectedTable}
                 </span>
-              ) : tables.length > 0 ? (
+              ) : allowedTables.length > 0 ? (
                 <CustomSelect
                   ariaLabel={t.selectTable}
                   value={selectedTable}
                   onChange={setSelectedTable}
                   options={[
-                    ...(selectedTable && !tables.some((tbl) => tbl.code === selectedTable)
+                    ...(selectedTable && !allowedTables.some((tbl) => tbl.code === selectedTable)
                       ? [{ value: selectedTable, label: selectedTable }]
                       : []),
-                    ...tables.map((tbl) => ({
+                    ...allowedTables.map((tbl) => ({
                       value: tbl.code,
                       label: tbl.code,
                       sublabel:
@@ -1112,13 +1176,13 @@ export function CustomerMenuView({
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              {menuItems.length > 0 && (
+              {allowedMenuItems.length > 0 && isOrderingEffectiveActive && (
                 <span className="hidden sm:inline text-xs text-[#7C808B] dark:text-[#7A808E] font-mono tabular-nums whitespace-nowrap">
-                  {`${menuItems.length} ${menuItems.length === 1 ? 'dish' : 'dishes'}`}
+                  {`${allowedMenuItems.length} ${allowedMenuItems.length === 1 ? 'dish' : 'dishes'}`}
                 </span>
               )}
 
-              {restaurant.isActive && planFeatures.allowLiveServiceCalls && (
+              {isOrderingEffectiveActive && planFeatures.allowLiveServiceCalls && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1143,7 +1207,7 @@ export function CustomerMenuView({
         </section>
 
         {/* Live Table Service Call Status Banner */}
-        {restaurant.isActive && activeTableServiceCall && (
+        {isOrderingEffectiveActive && activeTableServiceCall && (
           <div
             className={`rounded-2xl border px-4 py-3 sm:px-5 flex items-center justify-between gap-3 transition-colors ${
               activeTableServiceCall.status === 'acknowledged'
@@ -1256,7 +1320,7 @@ export function CustomerMenuView({
           </button>
         ) : null}
 
-        {!restaurant.isActive ? (
+        {!isOrderingEffectiveActive ? (
           <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-[0_2px_12px_rgba(20,23,32,0.04)] dark:shadow-none">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center mx-auto">
               <PauseCircle className="w-6 h-6" />
@@ -1264,16 +1328,26 @@ export function CustomerMenuView({
 
             <div className="space-y-1.5 max-w-sm mx-auto">
               <h2 className="font-display text-base sm:text-lg font-bold text-[#141720] dark:text-[#F5F3EE]">
-                {t.shopClosedTitle}
+                {!restaurant.isActive
+                  ? t.shopClosedTitle
+                  : isShopPausedByPlan
+                    ? 'Location Temporarily Paused'
+                    : 'Table QR Temporarily Paused'}
               </h2>
               <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed">
-                QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.
+                {!restaurant.isActive
+                  ? 'QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.'
+                  : isShopPausedByPlan
+                    ? 'This restaurant location is temporarily paused until the owner renews their Pro subscription or adjusts active shop limits.'
+                    : `QR ordering for Table ${initialTableCode || selectedTable} is temporarily paused under the restaurant’s current Free plan table limit.`}
               </p>
             </div>
 
             {isOwnerSession && (
               <div className="max-w-sm mx-auto px-3.5 py-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs text-[#4A4E59] dark:text-[#C8CCD6] leading-relaxed">
-                Owner Preview — Guests see this paused notice until you re-enable QR ordering in Settings.
+                {!restaurant.isActive
+                  ? 'Owner Preview — Guests see this paused notice until you re-enable QR ordering in Settings.'
+                  : 'Owner Notice — Your data is safe. Renew Pro Plan (or pause/remove extras in Settings) to re-enable guest ordering here.'}
               </div>
             )}
 
@@ -2030,7 +2104,7 @@ export function CustomerMenuView({
       </div>
 
       {/* Floating Burnished Gold Thumb-Zone Cart Bar (Stacked Cleanly Above Bottom Nav) */}
-      {restaurant.isActive && totalItemsInCart > 0 && (
+      {isOrderingEffectiveActive && totalItemsInCart > 0 && (
         <div className="fixed inset-x-0 z-30 px-3.5 sm:px-4 pointer-events-none bottom-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:bottom-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))]">
           <div className="max-w-lg mx-auto pointer-events-auto">
             <button
@@ -2056,7 +2130,7 @@ export function CustomerMenuView({
       )}
 
       {/* Compact Bottom Navigation Bar (Matched Height with Owner Dashboard) */}
-      {restaurant.isActive && (
+      {isOrderingEffectiveActive && (
         <nav
           role="tablist"
           aria-label="Menu and orders"

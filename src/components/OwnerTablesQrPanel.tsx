@@ -15,6 +15,7 @@ import {
 import {
   BLUEPRINT_LIMITS,
   formatCurrency,
+  getAllowedTableIdsByPlan,
   type DiningTable,
   type Order,
   type PlanConfig,
@@ -84,6 +85,14 @@ export function OwnerTablesQrPanel({
 }: OwnerTablesQrPanelProps) {
   const maxTables = activePlan?.maxTablesPerShop ?? -1;
   const tableLimitReached = maxTables >= 0 && tables.length >= maxTables;
+  const allowedTableIds = useMemo(
+    () => getAllowedTableIdsByPlan(tables, maxTables),
+    [tables, maxTables]
+  );
+  const pausedTableCount = useMemo(() => {
+    if (!allowedTableIds) return 0;
+    return tables.filter((tbl) => tbl.isActive && !allowedTableIds.has(tbl.id)).length;
+  }, [tables, allowedTableIds]);
   const allowQrDownload = activePlan?.features.allowQrPosterDownload ?? true;
   const planName = activePlan?.name || 'Free Plan';
 
@@ -487,37 +496,61 @@ export function OwnerTablesQrPanel({
   }
 
   function renderTableTile(table: DiningTable) {
+    const isPausedByPlan =
+      table.isActive && allowedTableIds !== null && !allowedTableIds.has(table.id);
     const active = tableActivity.get(table.code.toUpperCase());
     const isOccupied = Boolean(active);
     const hasPending = Boolean(active?.hasPending);
     const elapsed = active ? formatTableElapsed(active.oldestMs, nowMs) : null;
     const zoneName = (table.zone || '').trim();
 
-    const cardSurfaceClass = isOccupied
-      ? hasPending
-        ? 'bg-white dark:bg-[#13161D] border-amber-500/50 dark:border-amber-400/40 hover:border-amber-500 shadow-[0_2px_12px_rgba(245,158,11,0.08)] dark:shadow-none'
-        : 'bg-white dark:bg-[#13161D] border-emerald-500/45 dark:border-emerald-400/35 hover:border-emerald-500 shadow-[0_2px_12px_rgba(16,185,129,0.06)] dark:shadow-none'
-      : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 dark:hover:border-amber-400/35';
+    const cardSurfaceClass = isPausedByPlan
+      ? 'bg-white/75 dark:bg-[#13161D]/75 border-amber-500/35 dark:border-amber-400/25 opacity-75'
+      : isOccupied
+        ? hasPending
+          ? 'bg-white dark:bg-[#13161D] border-amber-500/50 dark:border-amber-400/40 hover:border-amber-500 shadow-[0_2px_12px_rgba(245,158,11,0.08)] dark:shadow-none'
+          : 'bg-white dark:bg-[#13161D] border-emerald-500/45 dark:border-emerald-400/35 hover:border-emerald-500 shadow-[0_2px_12px_rgba(16,185,129,0.06)] dark:shadow-none'
+        : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 dark:hover:border-amber-400/35';
 
-    const topAccentClass = isOccupied
-      ? hasPending
-        ? 'bg-amber-500'
-        : 'bg-emerald-500'
-      : 'bg-[#ECEAE3] dark:bg-white/[0.06] group-hover:bg-amber-500/50';
+    const topAccentClass = isPausedByPlan
+      ? 'bg-amber-500/50'
+      : isOccupied
+        ? hasPending
+          ? 'bg-amber-500'
+          : 'bg-emerald-500'
+        : 'bg-[#ECEAE3] dark:bg-white/[0.06] group-hover:bg-amber-500/50';
 
     return (
       <div
         key={table.id}
         role="button"
         tabIndex={0}
-        onClick={() => onTakeTableOrder(table.code)}
+        onClick={() => {
+          if (isPausedByPlan) {
+            onOpenUpgrade?.(
+              `Table ${table.code} is temporarily paused because ${planName} allows up to ${maxTables} active tables. Your table data is preserved — upgrade to Pro to reopen guest QR ordering.`
+            );
+            return;
+          }
+          onTakeTableOrder(table.code);
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
+            if (isPausedByPlan) {
+              onOpenUpgrade?.(
+                `Table ${table.code} is temporarily paused because ${planName} allows up to ${maxTables} active tables. Your table data is preserved — upgrade to Pro to reopen guest QR ordering.`
+              );
+              return;
+            }
             onTakeTableOrder(table.code);
           }
         }}
-        aria-label={`Open menu order for ${table.code}`}
+        aria-label={
+          isPausedByPlan
+            ? `Table ${table.code} temporarily paused by plan limit`
+            : `Open menu order for ${table.code}`
+        }
         className={`group relative overflow-hidden rounded-2xl border flex flex-col justify-between text-left cursor-pointer active:scale-[0.985] transition-all ${cardSurfaceClass}`}
       >
         {/* Top Status Hairline */}
@@ -580,7 +613,16 @@ export function OwnerTablesQrPanel({
 
           {/* Footer Status / Seat Strip */}
           <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
-            {active ? (
+            {isPausedByPlan ? (
+              <>
+                <span className="font-mono font-medium text-[#646873] dark:text-[#9499A6] tabular-nums truncate">
+                  {table.seats} seats
+                </span>
+                <span className="font-semibold text-amber-700 dark:text-amber-300 shrink-0">
+                  Paused · Plan
+                </span>
+              </>
+            ) : active ? (
               <>
                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
                   <span
@@ -721,6 +763,31 @@ export function OwnerTablesQrPanel({
           </div>
         )}
       </div>
+
+      {/* Plan Limit Pause Notice (non-destructive) */}
+      {pausedTableCount > 0 && (
+        <div className="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+            <span className="font-bold">Plan Limit Active:</span> Only your oldest {maxTables}{' '}
+            active tables accept guest QR orders on {planName}.{' '}
+            <span className="font-semibold">{pausedTableCount} extra table(s)</span> are safely
+            preserved and temporarily paused until you renew Pro.
+          </p>
+          {onOpenUpgrade && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenUpgrade(
+                  `${pausedTableCount} table(s) are temporarily paused above the ${maxTables}-table limit on ${planName}. Upgrade to Pro to reactivate all tables.`
+                )
+              }
+              className="h-8 px-3 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
+            >
+              Upgrade
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Unified Spatial Floor Grid */}
       <div

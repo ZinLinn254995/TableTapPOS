@@ -25,6 +25,7 @@ import {
 import type { User } from 'firebase/auth';
 import {
   DEFAULT_PLATFORM_PLANS,
+  getAllowedShopIdsByPlan,
   isAdminEmail,
   isWithinPlanLimit,
   resolveEffectivePlanKey,
@@ -778,6 +779,13 @@ export function OwnerDashboardView({
   const activePlan =
     effectivePlanKey === 'pro' ? platformPlans.pro : platformPlans.free;
   const isAccountSuspended = !isAdmin && userSubscription?.status === 'suspended';
+  const allowedShopIds = getAllowedShopIdsByPlan(restaurants, activePlan.maxShops);
+  const isActiveShopPausedByPlan = Boolean(
+    activeShop?.isActive &&
+      activePlan.maxShops >= 0 &&
+      allowedShopIds !== null &&
+      !allowedShopIds.has(activeShop.id)
+  );
 
   function handleStartCreateShop() {
     if (!isWithinPlanLimit(restaurants.length, activePlan.maxShops)) {
@@ -1089,11 +1097,20 @@ export function OwnerDashboardView({
             onChange={(e) => setSelectedShopId(e.target.value)}
             className="w-full min-h-[44px] px-3 py-1.5 leading-[2] text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
           >
-            {restaurants.map((shop) => (
-              <option key={shop.id} value={shop.id} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
-                {shop.name}
-              </option>
-            ))}
+            {restaurants.map((shop) => {
+              const pausedByPlan = Boolean(
+                shop.isActive &&
+                  activePlan.maxShops >= 0 &&
+                  allowedShopIds !== null &&
+                  !allowedShopIds.has(shop.id)
+              );
+              return (
+                <option key={shop.id} value={shop.id} className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]">
+                  {shop.name}
+                  {pausedByPlan ? ' (Paused · Plan)' : ''}
+                </option>
+              );
+            })}
           </select>
           <button
             type="button"
@@ -1302,6 +1319,32 @@ export function OwnerDashboardView({
         </header>
 
         <main className="flex-1 flex flex-col px-3.5 pt-3 pb-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:px-6 sm:pt-4 sm:pb-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))] lg:px-8 lg:pt-6 lg:pb-8 max-w-[1200px] w-full">
+          {isActiveShopPausedByPlan && activeShop && (
+            <div className="mb-3 rounded-2xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+                  {activeShop.name} is temporarily paused (Free Plan limit)
+                </p>
+                <p className="text-[11px] sm:text-xs text-amber-800/90 dark:text-amber-200/80 leading-relaxed">
+                  Your data is safely preserved. Only {activePlan.maxShops} active restaurant{' '}
+                  {activePlan.maxShops === 1 ? 'stays' : 'stay'} open on {activePlan.name}. Renew{' '}
+                  {platformPlans.pro.name} or pause another shop in Settings to resume guest QR ordering.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  openUpgradeSheet(
+                    `${activeShop.name} is temporarily paused because ${activePlan.name} allows up to ${activePlan.maxShops} active shop(s). Renew ${platformPlans.pro.name} to reactivate all branches.`
+                  )
+                }
+                className="h-9 px-3.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
+              >
+                Renew Pro Plan
+              </button>
+            </div>
+          )}
+
           {/* Persistent Live Alert Strip (New Orders + Active Service Calls) */}
           {activeShop &&
             (activeServiceRequests.length > 0 ||
@@ -1489,6 +1532,8 @@ export function OwnerDashboardView({
               effectivePlanKey={effectivePlanKey}
               userSubscription={userSubscription}
               isPlanExpired={isPlanExpired}
+              isShopPausedByPlan={isActiveShopPausedByPlan}
+              allowedShopIds={allowedShopIds}
               isAdmin={isAdmin}
               onOpenAdminConsole={() => setAdminMode(true)}
               onOpenUpgrade={openUpgradeSheet}

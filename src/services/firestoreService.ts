@@ -20,6 +20,7 @@ import {
   BLUEPRINT_LIMITS,
   DEFAULT_PLATFORM_PLANS,
   GALLERY_REF_PREFIX,
+  getAllowedShopIdsByPlan,
   IMAGE_PRESETS,
   isAdminEmail,
   PLATFORM_CONFIG_SHOP_ID,
@@ -1887,6 +1888,7 @@ function sanitizeSinglePlan(raw: unknown, fallback: PlanConfig): PlanConfig {
         : fallback.badgeText,
     monthlyPriceMmk: sanitizePriceNumber(obj.monthlyPriceMmk, fallback.monthlyPriceMmk),
     yearlyPriceMmk: sanitizePriceNumber(obj.yearlyPriceMmk, fallback.yearlyPriceMmk),
+    lifetimePriceMmk: sanitizePriceNumber(obj.lifetimePriceMmk, fallback.lifetimePriceMmk),
     maxShops: sanitizeLimitNumber(obj.maxShops, fallback.maxShops),
     maxTablesPerShop: sanitizeLimitNumber(obj.maxTablesPerShop, fallback.maxTablesPerShop),
     maxMenuItemsPerShop: sanitizeLimitNumber(obj.maxMenuItemsPerShop, fallback.maxMenuItemsPerShop),
@@ -2827,12 +2829,39 @@ export function subscribeToOwnerSubscription(
 
 export async function fetchOwnerEffectivePlan(
   ownerId: string,
-  plans?: PlatformPlansConfig
-): Promise<{ plan: PlanConfig; planKey: PlanKey }> {
+  plans?: PlatformPlansConfig,
+  restaurantId?: string
+): Promise<{ plan: PlanConfig; planKey: PlanKey; isShopAllowedByPlan: boolean }> {
   const resolvedPlans = plans || (await fetchPlatformPlans());
   const ctx = await fetchVerifiedAdminContext();
+
+  const resolveShopAllowance = async (resolvedPlan: PlanConfig): Promise<boolean> => {
+    if (!restaurantId || resolvedPlan.maxShops < 0) return true;
+    if (resolvedPlan.maxShops === 0) return false;
+    try {
+      const q = query(
+        collection(db, 'restaurants'),
+        where('ownerId', '==', ownerId),
+        where('isActive', '==', true),
+        limit(25)
+      );
+      const snap = await getDocs(q);
+      const activeShops = snap.docs
+        .filter((d) => !isSystemShopId(d.id))
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Pick<Restaurant, 'isActive' | 'createdAt'>),
+        }));
+      const allowedSet = getAllowedShopIdsByPlan(activeShops, resolvedPlan.maxShops);
+      return allowedSet === null || allowedSet.has(restaurantId);
+    } catch {
+      return true;
+    }
+  };
+
   if (ctx.verifiedVaultIds.length === 0) {
-    return { plan: resolvedPlans.free, planKey: 'free' };
+    const isShopAllowedByPlan = await resolveShopAllowance(resolvedPlans.free);
+    return { plan: resolvedPlans.free, planKey: 'free', isShopAllowedByPlan };
   }
   try {
     const subDocId = getUserSubDocId(ownerId);
@@ -2850,12 +2879,16 @@ export async function fetchOwnerEffectivePlan(
       }
     }
     const { effectivePlan } = resolveEffectivePlanKey(newestSub);
+    const activePlan = effectivePlan === 'pro' ? resolvedPlans.pro : resolvedPlans.free;
+    const isShopAllowedByPlan = await resolveShopAllowance(activePlan);
     return {
-      plan: effectivePlan === 'pro' ? resolvedPlans.pro : resolvedPlans.free,
+      plan: activePlan,
       planKey: effectivePlan,
+      isShopAllowedByPlan,
     };
   } catch {
-    return { plan: resolvedPlans.free, planKey: 'free' };
+    const isShopAllowedByPlan = await resolveShopAllowance(resolvedPlans.free);
+    return { plan: resolvedPlans.free, planKey: 'free', isShopAllowedByPlan };
   }
 }
 

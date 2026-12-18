@@ -59,6 +59,8 @@ interface OwnerSettingsPanelProps {
   effectivePlanKey?: PlanKey;
   userSubscription?: UserSubscription | null;
   isPlanExpired?: boolean;
+  isShopPausedByPlan?: boolean;
+  allowedShopIds?: Set<string> | null;
   isAdmin?: boolean;
   onOpenAdminConsole?: () => void;
   onOpenUpgrade?: (reason?: string) => void;
@@ -94,6 +96,8 @@ export function OwnerSettingsPanel({
   effectivePlanKey = 'free',
   userSubscription = null,
   isPlanExpired = false,
+  isShopPausedByPlan = false,
+  allowedShopIds = null,
   isAdmin = false,
   onOpenAdminConsole,
   onOpenUpgrade,
@@ -295,19 +299,29 @@ export function OwnerSettingsPanel({
           >
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
-                {isActive ? t.shopOpenStatus : t.shopClosedStatus}
+                {isActive && isShopPausedByPlan
+                  ? 'Temporarily Paused (Plan Limit)'
+                  : isActive
+                    ? t.shopOpenStatus
+                    : t.shopClosedStatus}
               </p>
               <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
-                {isActive
-                  ? 'Customers can scan QR & place orders'
-                  : 'QR ordering is currently paused'}
+                {isActive && isShopPausedByPlan
+                  ? `Paused above ${planName} shop limit — renew Pro or pause another shop`
+                  : isActive
+                    ? 'Customers can scan QR & place orders'
+                    : 'QR ordering is currently paused'}
               </p>
             </div>
 
             <span
               aria-hidden="true"
               className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                isActive ? 'bg-emerald-600 justify-end' : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                isActive && isShopPausedByPlan
+                  ? 'bg-amber-500 justify-end'
+                  : isActive
+                    ? 'bg-emerald-600 justify-end'
+                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
               }`}
             >
               <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
@@ -388,11 +402,13 @@ export function OwnerSettingsPanel({
                   <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
                     {isPlanExpired
                       ? 'Previous Pro period ended · Currently on Free Plan'
-                      : effectivePlanKey === 'pro' && userSubscription?.expiresAtMs
-                        ? `Valid until ${new Date(userSubscription.expiresAtMs).toLocaleDateString(
-                            'en-US',
-                            { year: 'numeric', month: 'short', day: 'numeric' }
-                          )}`
+                      : effectivePlanKey === 'pro'
+                        ? userSubscription?.expiresAtMs
+                          ? `Valid until ${new Date(userSubscription.expiresAtMs).toLocaleDateString(
+                              'en-US',
+                              { year: 'numeric', month: 'short', day: 'numeric' }
+                            )}`
+                          : 'Lifetime Pro · Never expires'
                         : activePlan.tagline}
                   </p>
                 </div>
@@ -505,6 +521,13 @@ export function OwnerSettingsPanel({
         <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
           {restaurants.map((shop) => {
             const selected = shop.id === activeShop.id;
+            const shopPausedByPlan = Boolean(
+              shop.isActive &&
+                activePlan &&
+                activePlan.maxShops >= 0 &&
+                allowedShopIds !== null &&
+                !allowedShopIds.has(shop.id)
+            );
             return (
               <div
                 key={shop.id}
@@ -520,9 +543,16 @@ export function OwnerSettingsPanel({
                   className="flex-1 min-w-0 px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
-                      {shop.name}
-                    </p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
+                        {shop.name}
+                      </p>
+                      {shopPausedByPlan && (
+                        <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 shrink-0">
+                          · Paused (Plan)
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5 leading-snug">
                       {shop.cuisine}
                       {shop.city ? ` · ${shop.city}` : ''}

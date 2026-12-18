@@ -5,6 +5,7 @@ import {
   DEFAULT_CATEGORIES,
   formatCurrency,
   GENERATED_ASSETS,
+  getAllowedMenuItemIdsByPlan,
   type GalleryImage,
   type MenuItem,
   type PlanConfig,
@@ -72,6 +73,11 @@ export function OwnerMenuPanel({
 
   const maxDishes = activePlan?.maxMenuItemsPerShop ?? -1;
   const dishLimitReached = maxDishes >= 0 && items.length >= maxDishes;
+  const allowedMenuItemIds = useMemo(
+    () => getAllowedMenuItemIdsByPlan(items, maxDishes),
+    [items, maxDishes]
+  );
+  const pausedDishCount = maxDishes >= 0 ? Math.max(0, items.length - maxDishes) : 0;
   const planName = activePlan?.name || 'Free Plan';
 
   useEffect(() => {
@@ -310,6 +316,31 @@ export function OwnerMenuPanel({
         )}
       </div>
 
+      {/* Plan Limit Pause Notice (non-destructive) */}
+      {pausedDishCount > 0 && (
+        <div className="rounded-2xl bg-amber-500/12 border border-amber-500/35 px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+            <span className="font-bold">Plan Limit Active:</span> First {maxDishes} dishes (by sort
+            order) stay live on guest menus under {planName}.{' '}
+            <span className="font-semibold">{pausedDishCount} extra dish(es)</span> are preserved
+            and temporarily paused until Pro renewal.
+          </p>
+          {onOpenUpgrade && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenUpgrade(
+                  `${pausedDishCount} dish(es) are temporarily paused above the ${maxDishes}-dish limit on ${planName}. Upgrade to Pro to publish all dishes.`
+                )
+              }
+              className="h-8 px-3 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
+            >
+              Upgrade
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Empty State / Minimalist Grouped Menu List */}
       <div className={`flex-1 flex flex-col ${items.length > 0 ? 'min-h-[calc(var(--vvh,100dvh)-6rem)]' : ''}`}>
       {items.length === 0 ? (
@@ -371,11 +402,13 @@ export function OwnerMenuPanel({
               <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
                 {groupedSections.flatMap((section) => section.items).map((item) => {
                   const confirmingDelete = confirmDeleteId === item.id;
+                  const isPausedByPlan =
+                    allowedMenuItemIds !== null && !allowedMenuItemIds.has(item.id);
                   return (
                     <tr
                       key={item.id}
                       className={`hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors ${
-                        item.isAvailable ? '' : 'opacity-65'
+                        !item.isAvailable || isPausedByPlan ? 'opacity-65' : ''
                       }`}
                     >
                       {/* 1. Dish Photo + Name + Subtitle/Popular (Single Line) */}
@@ -405,10 +438,17 @@ export function OwnerMenuPanel({
                               </span>
                             )}
 
-                            {item.isPopular && item.isAvailable && (
-                              <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
-                                · {t.popularTag}
+                            {isPausedByPlan ? (
+                              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 shrink-0">
+                                · Paused (Plan)
                               </span>
+                            ) : (
+                              item.isPopular &&
+                              item.isAvailable && (
+                                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                                  · {t.popularTag}
+                                </span>
+                              )
                             )}
                           </div>
                         </button>

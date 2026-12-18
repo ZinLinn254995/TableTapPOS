@@ -113,6 +113,11 @@ export function PlanComparisonSheet({
                 or {plan.yearlyPriceMmk.toLocaleString('en-US')} Ks / year
               </p>
             )}
+            {plan.lifetimePriceMmk > 0 && (
+              <p className="text-[11px] font-mono text-emerald-400 mt-0.5 tabular-nums">
+                or {plan.lifetimePriceMmk.toLocaleString('en-US')} Ks lifetime (one-time)
+              </p>
+            )}
           </div>
 
           <ul className="space-y-2 pt-2 border-t border-black/10 dark:border-white/10">
@@ -203,8 +208,8 @@ export function PlanComparisonSheet({
                         month: 'short',
                         day: 'numeric',
                       })}. Need help or plan extension? Message our Admins anytime.`
-                    : 'Your Pro Plan has no expiry date. Message our Admins anytime for help.'
-                  : `Message our platform Admins directly in live chat to ask questions, arrange ${plans.pro.name} payment, and get upgraded right away (or reach ${adminContactEmail}).`}
+                    : 'Your Lifetime Pro Plan is active with no expiry date. Message our Admins anytime for help.'
+                  : `Message our platform Admins directly in live chat to ask questions, choose Monthly, Yearly, or Lifetime ${plans.pro.name} billing, and get upgraded right away (or reach ${adminContactEmail}).`}
               </p>
             </div>
             <button
@@ -213,7 +218,15 @@ export function PlanComparisonSheet({
                 onOpenSupportChat(
                   effectivePlanKey === 'pro'
                     ? undefined
-                    : `Hello Admin! I would like to upgrade my account to ${plans.pro.name} (${plans.pro.monthlyPriceMmk.toLocaleString('en-US')} Ks/mo). Please let me know the next steps.`
+                    : `Hello Admin! I would like to upgrade my account to ${plans.pro.name} (${plans.pro.monthlyPriceMmk.toLocaleString('en-US')} Ks/mo${
+                        plans.pro.yearlyPriceMmk > 0
+                          ? `, ${plans.pro.yearlyPriceMmk.toLocaleString('en-US')} Ks/yr`
+                          : ''
+                      }${
+                        plans.pro.lifetimePriceMmk > 0
+                          ? `, or ${plans.pro.lifetimePriceMmk.toLocaleString('en-US')} Ks Lifetime`
+                          : ''
+                      }). Please let me know the next steps.`
                 )
               }
               className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"

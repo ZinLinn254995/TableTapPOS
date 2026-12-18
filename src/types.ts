@@ -272,6 +272,7 @@ export interface PlanConfig {
   badgeText: string;
   monthlyPriceMmk: number;
   yearlyPriceMmk: number;
+  lifetimePriceMmk: number;
   /** -1 means Unlimited */
   maxShops: number;
   /** -1 means Unlimited */
@@ -350,6 +351,7 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
     badgeText: 'FREE',
     monthlyPriceMmk: 0,
     yearlyPriceMmk: 0,
+    lifetimePriceMmk: 0,
     maxShops: 1,
     maxTablesPerShop: 4,
     maxMenuItemsPerShop: 12,
@@ -368,6 +370,7 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
     badgeText: 'PRO',
     monthlyPriceMmk: 15000,
     yearlyPriceMmk: 150000,
+    lifetimePriceMmk: 450000,
     maxShops: 5,
     maxTablesPerShop: -1,
     maxMenuItemsPerShop: -1,
@@ -399,6 +402,59 @@ export function resolveEffectivePlanKey(
 export function isWithinPlanLimit(currentCount: number, maxLimit: number): boolean {
   if (maxLimit < 0) return true;
   return currentCount < maxLimit;
+}
+
+function safeTimestampMillis(ts: { toMillis?: () => number } | null | undefined): number {
+  if (ts && typeof ts.toMillis === 'function') {
+    return ts.toMillis();
+  }
+  return Number.MAX_SAFE_INTEGER;
+}
+
+export function getAllowedShopIdsByPlan(
+  shops: ReadonlyArray<Pick<Restaurant, 'id' | 'isActive' | 'createdAt'>>,
+  maxShops: number
+): Set<string> | null {
+  if (maxShops < 0) return null;
+  if (maxShops === 0) return new Set();
+  const activeOldestFirst = shops
+    .filter((s) => s.isActive)
+    .sort((a, b) => {
+      const diff = safeTimestampMillis(a.createdAt) - safeTimestampMillis(b.createdAt);
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+  return new Set(activeOldestFirst.slice(0, maxShops).map((s) => s.id));
+}
+
+export function getAllowedTableIdsByPlan(
+  tables: ReadonlyArray<Pick<DiningTable, 'id' | 'code' | 'isActive' | 'createdAt'>>,
+  maxTables: number
+): Set<string> | null {
+  if (maxTables < 0) return null;
+  if (maxTables === 0) return new Set();
+  const activeOldestFirst = tables
+    .filter((t) => t.isActive)
+    .sort((a, b) => {
+      const diff = safeTimestampMillis(a.createdAt) - safeTimestampMillis(b.createdAt);
+      if (diff !== 0) return diff;
+      const codeDiff = a.code.localeCompare(b.code);
+      return codeDiff !== 0 ? codeDiff : a.id.localeCompare(b.id);
+    });
+  return new Set(activeOldestFirst.slice(0, maxTables).map((t) => t.id));
+}
+
+export function getAllowedMenuItemIdsByPlan(
+  items: ReadonlyArray<Pick<MenuItem, 'id' | 'sortOrder' | 'createdAt'>>,
+  maxDishes: number
+): Set<string> | null {
+  if (maxDishes < 0) return null;
+  if (maxDishes === 0) return new Set();
+  const ordered = [...items].sort((a, b) => {
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    const diff = safeTimestampMillis(a.createdAt) - safeTimestampMillis(b.createdAt);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
+  return new Set(ordered.slice(0, maxDishes).map((i) => i.id));
 }
 
 // --- Multi-Admin Support & Pro Upgrade Live Chat + History Management ---

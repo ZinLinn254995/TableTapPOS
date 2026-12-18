@@ -79,6 +79,7 @@ export interface LandingCopy {
     perMonth: string;
     unlimited: string;
     formatYearly: (yearlyFormatted: string) => string;
+    formatLifetime: (lifetimeFormatted: string) => string;
     formatShops: (count: number) => string;
     formatTables: (count: number) => string;
     formatDishes: (count: number) => string;
@@ -250,6 +251,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       perMonth: '/ လ',
       unlimited: 'အကန့်အသတ်မရှိ',
       formatYearly: (yearlyFormatted) => `နှစ်စဉ်ပေးချေပါက ${yearlyFormatted} / နှစ်`,
+      formatLifetime: (lifetimeFormatted) => `တစ်သက်တာ (Lifetime) ${lifetimeFormatted} · တစ်ကြိမ်တည်း`,
       formatShops: (count) =>
         count < 0 ? 'ဆိုင်ခွဲအရေအတွက် အကန့်အသတ်မရှိ' : `ဆိုင် ${count} ဆိုင်အထိ ဖွင့်လှစ်စီမံခွင့်`,
       formatTables: (count) =>
@@ -344,11 +346,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           clauses: [
             {
               heading: '၁။ Plan စျေးနှုန်းနှင့် စာရင်းသွင်းခြင်း',
-              body: 'Free နှင့် Pro Plan တို့၏ လစဉ်/နှစ်စဉ် ဈေးနှုန်းနှင့် ကန့်သတ်ချက်များကို Admin Plan Settings မှ သတ်မှတ်ထားသည့်အတိုင်း Landing Page နှင့် Settings တို့တွင် ပွင့်လင်းမြင်သာစွာ ဖော်ပြထားပါသည်။',
+              body: 'Free နှင့် Pro Plan တို့၏ လစဉ်၊ နှစ်စဉ်နှင့် တစ်သက်တာ (Lifetime) ဈေးနှုန်းများအပြင် ကန့်သတ်ချက်များကို Admin Plan Settings မှ သတ်မှတ်ထားသည့်အတိုင်း Landing Page နှင့် Settings တို့တွင် ပွင့်လင်းမြင်သာစွာ ဖော်ပြထားပါသည်။',
             },
             {
               heading: '၂။ Pro Plan ဖွင့်လှစ်ခြင်းနှင့် သက်တမ်းကုန်ဆုံးခြင်း',
-              body: 'Pro Plan အသုံးပြုလိုပါက Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် ငွေပေးချေမှုအတည်ပြုပြီး ချက်ချင်းဖွင့်လှစ်နိုင်ပါသည်။ သက်တမ်းကုန်ဆုံးသည့်အခါ ထည့်သွင်းထားသော မီနူးဒေတာများ မပျက်စီးဘဲ Free Plan ကန့်သတ်ချက်အတိုင်း အလိုအလျောက် ပြောင်းလဲပေးပါသည်။',
+              body: 'Pro Plan (လစဉ် / နှစ်စဉ် / Lifetime) အသုံးပြုလိုပါက Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် ငွေပေးချေမှုအတည်ပြုပြီး ချက်ချင်းဖွင့်လှစ်နိုင်ပါသည်။ လစဉ် သို့မဟုတ် နှစ်စဉ် Pro သက်တမ်းကုန်ဆုံးသည့်အခါ ထည့်သွင်းထားသော ဆိုင်၊ စားပွဲနှင့် ဟင်းပွဲဒေတာများကို မဖျက်ပစ်ဘဲ Free Plan ကန့်သတ်ချက်အတွင်းသာ ဆက်လက်ဖွင့်လှစ်ပေးပြီး ကျော်လွန်နေသော အပိုဆိုင်/စားပွဲ/ဟင်းပွဲများကို သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။',
             },
             {
               heading: '၃။ ပယ်ဖျက်ခြင်းနှင့် ငွေပြန်အမ်းခြင်း စည်းမျဉ်း',
@@ -529,6 +531,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       perMonth: '/ month',
       unlimited: 'Unlimited',
       formatYearly: (yearlyFormatted) => `Or ${yearlyFormatted} billed yearly`,
+      formatLifetime: (lifetimeFormatted) => `Or ${lifetimeFormatted} one-time Lifetime`,
       formatShops: (count) =>
         count < 0 ? 'Unlimited restaurants or branches' : `Up to ${count} ${count === 1 ? 'restaurant' : 'restaurants'}`,
       formatTables: (count) =>
@@ -623,11 +626,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           clauses: [
             {
               heading: '1. Live Pricing & Plan Quotas',
-              body: 'Monthly and annual pricing in MMK, along with shop, table, menu item, and gallery quotas, reflect the active rates published in the platform Admin Plan Settings.',
+              body: 'Monthly, yearly, and one-time Lifetime pricing in MMK, along with shop, table, menu item, and gallery quotas, reflect the active rates published in the platform Admin Plan Settings.',
             },
             {
               heading: '2. Activation, Renewal & Expiry',
-              body: 'Pro plan upgrades and renewals are confirmed directly through the in-dashboard Admin Support Chat. If a paid period expires without renewal, the account gracefully reverts to Free plan quotas without deleting existing restaurant records.',
+              body: 'Pro plan upgrades (Monthly, Yearly, or Lifetime) are confirmed directly through the in-dashboard Admin Support Chat. If a timed paid period expires without renewal, all existing restaurant records stay safely preserved while guest ordering stays within Free plan limits and excess shops, tables, or dishes remain temporarily paused until renewal.',
             },
             {
               heading: '3. Cancellation & Refunds',
@@ -808,6 +811,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       perMonth: '/ เดือน',
       unlimited: 'ไม่จำกัด',
       formatYearly: (yearlyFormatted) => `หรือแบบรายปี ${yearlyFormatted} / ปี`,
+      formatLifetime: (lifetimeFormatted) => `หรือแบบตลอดชีพ (Lifetime) ${lifetimeFormatted}`,
       formatShops: (count) =>
         count < 0 ? 'จัดการร้านอาหารหรือสาขาได้ไม่จำกัด' : `จัดการร้านอาหารหรือสาขาได้สูงสุด ${count} แห่ง`,
       formatTables: (count) =>
@@ -902,11 +906,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           clauses: [
             {
               heading: '1. อัตราค่าบริการและโควตาแพ็กเกจ',
-              body: 'ราคาแพ็กเกจรายเดือน/รายปี (สกุลเงิน MMK) และโควตาจำนวนร้าน โต๊ะ เมนู และภาพถ่าย แสดงผลตรงตามค่าที่กำหนดล่าสุดในระบบ Admin Plan Settings',
+              body: 'ราคาแพ็กเกจแบบรายเดือน รายปี และตลอดชีพ (Lifetime) ในสกุลเงิน MMK รวมถึงโควตาจำนวนร้าน โต๊ะ เมนู และภาพถ่าย แสดงผลตรงตามค่าที่กำหนดล่าสุดในระบบ Admin Plan Settings',
             },
             {
               heading: '2. การเปิดใช้งานและการหมดอายุ',
-              body: 'การอัปเกรดหรือต่ออายุ Pro Plan ดำเนินการตรวจสอบและเปิดใช้งานผ่าน Admin Support Chat ภายในแดชบอร์ด หากแพ็กเกจหมดอายุ ระบบจะปรับลดสิทธิ์กลับสู่ Free Plan โดยไม่ลบข้อมูลเมนูเดิมของร้าน',
+              body: 'การอัปเกรดหรือต่ออายุ Pro Plan (รายเดือน / รายปี / ตลอดชีพ) ดำเนินการผ่าน Admin Support Chat ภายในแดชบอร์ด หากแพ็กเกจแบบมีกำหนดระยะเวลาหมดอายุ ข้อมูลร้านและเมนูเดิมจะไม่ถูกลบ แต่สิทธิ์การใช้งานจะถูกจำกัดให้อยู่ภายใต้โควตาของ Free Plan โดยร้าน โต๊ะ หรือรายการอาหารที่เกินโควตาจะถูกพักการใช้งานชั่วคราวจนกว่าจะต่ออายุ',
             },
             {
               heading: '3. การยกเลิกและการคืนเงิน',
