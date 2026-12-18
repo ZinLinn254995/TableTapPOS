@@ -34,9 +34,11 @@ export interface LandingCopy {
   };
   hero: {
     eyebrow: string;
-    headline: string;
+    headlinePart1: string;
+    headlinePart2: string;
     subheadline: string;
     primaryCta: string;
+    quickValues: [string, string, string];
     secondaryNote: string;
     imageAlt: string;
     summaryStrip: Array<{
@@ -65,10 +67,61 @@ export interface LandingCopy {
       description: string;
     }>;
   };
+  customerExperience: {
+    badge: string;
+    headline: string;
+    subheadline: string;
+    mobileTabOld: string;
+    mobileTabNew: string;
+    oldTitle: string;
+    oldItems: string[];
+    newTitle: string;
+    newItems: string[];
+    benefits: Array<{
+      id: 'zeroLogin' | 'stressFree' | 'liveStatus' | 'oneTapService' | 'accuracy' | 'billClarity';
+      title: string;
+      description: string;
+    }>;
+    statusSteps: string[];
+    serviceChips: string[];
+  };
+  ownerProfit: {
+    badge: string;
+    headline: string;
+    subheadline: string;
+    highlights: Array<{
+      num: string;
+      title: string;
+      description: string;
+    }>;
+    calculatorTitle: string;
+    waitersLabel: string;
+    waitersUnit: string;
+    costPerStaffLabel: string;
+    monthlySavingsLabel: string;
+    yearlySavingsLabel: string;
+    perMonthSuffix: string;
+    perYearSuffix: string;
+    microNote: string;
+    ctaButton: string;
+  };
   pricing: {
     sectionLabel: string;
     heading: string;
     lead: string;
+    cycleMonthly: string;
+    cycleYearly: string;
+    cycleLifetime: string;
+    mostPopularBadge: string;
+    valueAnchor: {
+      oldLabel: string;
+      oldPrice: string;
+      oldNote: string;
+      vsLabel: string;
+      proLabel: string;
+      proHighlight: string;
+      proNote: string;
+    };
     freeName: string;
     freeTagline: string;
     proName: string;
@@ -77,6 +130,10 @@ export interface LandingCopy {
     proCta: string;
     freeValue: string;
     perMonth: string;
+    perYear: string;
+    oneTimeLabel: string;
+    formatDailyCost: (dailyFormatted: string) => string;
+    lifetimeZeroFeeNote: string;
     unlimited: string;
     formatYearly: (yearlyFormatted: string) => string;
     formatLifetime: (lifetimeFormatted: string) => string;
@@ -87,6 +144,7 @@ export interface LandingCopy {
     featureServiceCalls: string;
     featureQrDownload: string;
     featureWhiteLabel: string;
+    reassuranceItems: [string, string, string];
   };
   company: {
     sectionLabel: string;
@@ -109,12 +167,20 @@ export interface LandingCopy {
     documents: Record<PolicyId, PolicyDocument>;
   };
   faq: {
-    sectionLabel: string;
-    heading: string;
+    badge: string;
+    headline: string;
+    subheadline: string;
     items: Array<{
       question: string;
       answer: string;
     }>;
+    reassuranceText: string;
+    reassuranceCta: string;
+  };
+  mobileStickyCta: {
+    title: string;
+    subtitle: string;
+    ctaLabel: string;
   };
   agreementModal: {
     title: string;
@@ -162,18 +228,24 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       signingIn: 'ဝင်ရောက်နေပါသည်...',
     },
     hero: {
-      eyebrow: 'Simple Way Technology Company Limited · စားသောက်ဆိုင်နှင့် ကော်ဖီဆိုင်သုံး QR မီနူးစနစ်',
-      headline: 'စားပွဲပေါ်က QR ကို စကင်န်ဖတ်ပြီး ချက်ချင်းမှာယူနိုင်မည့် ဒစ်ဂျစ်တယ် မီနူးစနစ်',
+      eyebrow: 'စားသောက်ဆိုင်၊ ကော်ဖီဆိုင်နှင့် လက်ဖက်ရည်ဆိုင်များအတွက် Smart QR စနစ်',
+      headlinePart1: 'စောင့်စရာမလိုဘဲ QR နဲ့ အမြန်မှာ၊',
+      headlinePart2: 'ဝန်ထမ်းစရိတ်လျှော့ပြီး အမြတ်ပိုကျန်စေပါ',
       subheadline:
-        'ဧည့်သည်များ App ဒေါင်းလုဒ်ဆွဲရန်၊ အကောင့်ဖွင့်ရန် မလိုဘဲ မီနူးကြည့်ရှု မှာယူနိုင်ပါသည်။ ဆိုင်ရှင်များအနေဖြင့် မီးဖိုချောင် အော်ဒါများ၊ စားပွဲ QR ကတ်များနှင့် ဆိုင်ခွဲများကို တစ်နေရာတည်းမှ အချိန်နှင့်တပြေးညီ စီမံနိုင်ပါသည်။',
-      primaryCta: 'Google ဖြင့် စတင်အသုံးပြုရန်',
+        'Customer တွေ App ဒေါင်းစရာမလိုဘဲ စားပွဲပေါ်က QR ဖတ်ရုံနဲ့ မီးဖိုချောင်ဆီ တိုက်ရိုက်အော်ဒါရောက်ပါတယ်။ လူကျချိန် ဝိတ်တာအပိုခန့်စရာမလိုဘဲ အော်ဒါတိကျမြန်ဆန်လို့ လစဉ်အသားတင်အမြတ် ပိုမိုကျန်ရှိစေမယ့် စနစ်ပါ။',
+      primaryCta: 'အခမဲ့ စတင်အသုံးပြုမည်',
+      quickValues: [
+        'App ဒေါင်းစရာမလို (Zero-Login)',
+        'ဝိတ်တာအပိုစရိတ် လျှော့ချနိုင်',
+        'မီးဖိုချောင် Real-Time ချိတ်ဆက်',
+      ],
       secondaryNote: 'Simple Way Technology Company Limited မှ စီးပွားဖြစ် ဝန်ဆောင်မှုပေးသည်',
       imageAlt: 'Table Tap စားပွဲတင် QR မီနူးနှင့် အစားအသောက်ပွဲတော်ပြင်ဆင်ထားပုံ',
       summaryStrip: [
         {
-          value: '0s',
-          label: 'ဧည့်သည် အကောင့်ဖွင့်ရန် မလို',
-          detail: 'QR စကင်န်ဖတ်ရုံဖြင့် မီနူးဖွင့်ပြီး မှာယူနိုင်သည်',
+          value: 'PWA',
+          label: 'ဖုန်းနှင့် ကွန်ပျူတာတွင် App လို ထည့်သုံးနိုင်',
+          detail: 'Android, iOS နှင့် Desktop Home Screen တွင် တိုက်ရိုက် Install လုပ်နိုင်သည်',
         },
         {
           value: '80mm',
@@ -181,14 +253,14 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'Order History မှ 58mm / 80mm Thermal Printer ဖြင့် ထုတ်နိုင်သည်',
         },
         {
-          value: '5',
-          label: 'မီးဖိုချောင် အဆင့်ဆင့် ပြသမှု',
-          detail: 'Pending မှ Paid အထိ အချိန်နှင့်တပြေးညီ ချိတ်ဆက်မှု',
-        },
-        {
           value: 'QR',
           label: 'ပရင့်ထုတ်ရန် အသင့်ကတ်များ',
           detail: 'စားပွဲနံပါတ်အလိုက် QR ကတ်များ အလိုအလျောက် ထုတ်ပေးသည်',
+        },
+        {
+          value: '0 Ks',
+          label: 'ဘဏ်ကတ်မလို Free Plan',
+          detail: 'အခမဲ့ စတင်နိုင်ပြီး လိုအပ်မှ Monthly / Yearly / Lifetime သို့ မြှင့်နိုင်သည်',
         },
       ],
     },
@@ -248,18 +320,141 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
       ],
     },
+    customerExperience: {
+      badge: 'စားသုံးသူများအတွက် အကောင်းဆုံးအတွေ့အကြုံ',
+      headline: 'စားသုံးသူတိုင်း သဘောကျမယ့် စောင့်စရာမလိုတဲ့ မှာယူမှုပုံစံ',
+      subheadline:
+        'App ဒေါင်းစရာမလို၊ ဝိတ်တာအော်ခေါ်စရာမလို၊ အော်ဒါမှားမှာမပူရဘဲ QR ဖတ်ရုံနဲ့ စက္ကန့်ပိုင်းအတွင်း စိတ်ကြိုက်မှာယူနိုင်ပါပြီ။',
+      mobileTabOld: 'အရင်ပုံစံ',
+      mobileTabNew: 'Table Tap နဲ့ဆိုရင်',
+      oldTitle: 'အရင်လို ကြုံနေကျ အခက်အခဲများ',
+      oldItems: [
+        'လူကျချိန် ဝိတ်တာခေါ်မရလို့ အကြာကြီးစောင့်ရခြင်း',
+        'ဆူညံနေလို့ အော်ဒါမှားတာ၊ အစပ်လျှော့/အချိုပေါ့ မေ့ကျန်ခြင်း',
+        'သူငယ်ချင်းဝိုင်းမှာ Menu စာအုပ်တစ်အုပ်တည်း လုကြည့်နေရခြင်း',
+        'မှာထားတဲ့ဟင်းပွဲ ချက်နေပြီလား၊ မေ့သွားပြီလား မသိရခြင်း',
+      ],
+      newTitle: 'Table Tap နဲ့ဆိုရင်',
+      newItems: [
+        'QR ဖတ်ပြီး စက္ကန့်ပိုင်းအတွင်း မှာနိုင်သလို ရေ၊ ဘေလ်၊ ဝန်ထမ်းကို တစ်ချက်နှိပ်ခေါ်နိုင်ခြင်း',
+        'ကိုယ်တိုင်ရွေးချယ်မှာရလို့ အထူးမှာကြားချက်တွေ မီးဖိုချောင်ဆီ တိတိကျကျရောက်ခြင်း',
+        'ဝိုင်းထဲက လူတိုင်း ကိုယ့်ဖုန်းနဲ့ကိုယ် တစ်ပြိုင်တည်း အေးဆေးကြည့်မှာနိုင်ခြင်း',
+        'ဟင်းပွဲအခြေအနေကို Pending မှ Served အထိ Real-time ကြည့်နိုင်ခြင်း',
+      ],
+      benefits: [
+        {
+          id: 'zeroLogin',
+          title: 'App ဒေါင်းစရာမလို၊ အကောင့်ဖွင့်စရာမလို',
+          description:
+            'ဖုန်းကင်မရာနဲ့ QR ဖတ်လိုက်တာနဲ့ Browser ကနေ ချက်ချင်းမှာနိုင်လို့ လူတိုင်းအတွက် လွယ်ကူမြန်ဆန်ပါတယ်။',
+        },
+        {
+          id: 'stressFree',
+          title: 'စိတ်အေးလက်အေး ရွေးချယ်မှာယူနိုင်မှု',
+          description:
+            'ဝိတ်တာ ဘေးမှာရပ်စောင့်နေလို့ အလျင်စလိုမှာရတာမျိုး မရှိဘဲ Search bar ကနေ အေးဆေးရှာမှာနိုင်ပါတယ်။',
+        },
+        {
+          id: 'liveStatus',
+          title: 'အော်ဒါအခြေအနေ Real-Time ကြည့်နိုင်မှု',
+          description:
+            'ကိုယ့်ဟင်းပွဲ ချက်နေပြီလား၊ လာချခါနီးပြီလား ဖုန်းထဲကနေ တိုက်ရိုက်မြင်နေရလို့ စောင့်ရတာ စိတ်မပူရတော့ပါဘူး။',
+        },
+        {
+          id: 'oneTapService',
+          title: 'ခလုတ်တစ်ချက်နှိပ်ပြီး ဝန်ဆောင်မှုခေါ်ယူနိုင်မှု',
+          description:
+            'ရေထပ်လိုတာ၊ ဘေလ်ရှင်းချင်တာတွေအတွက် အော်ခေါ်နေစရာမလိုဘဲ တစ်ချက်နှိပ်ရုံနဲ့ ဝန်ထမ်းဆီ ချက်ချင်းရောက်ပါတယ်။',
+        },
+        {
+          id: 'accuracy',
+          title: 'အော်ဒါတိကျပြီး စိတ်ကြိုက်ပြင်ဆင်နိုင်မှု',
+          description:
+            'အစပ်လျှော့၊ အချိုပေါ့ စတဲ့ အထူးမှာကြားချက်တွေကို ကိုယ်တိုင်ထည့်မှာနိုင်လို့ မှားယွင်းမှု မရှိတော့ပါဘူး။',
+        },
+        {
+          id: 'billClarity',
+          title: 'ဈေးနှုန်းရှင်းလင်းပြီး ဘေလ်အမြန်ရှင်းနိုင်မှု',
+          description:
+            'ကိုယ်မှာထားတဲ့ စာရင်းနဲ့ ကျသင့်ငွေကို ဖုန်းထဲမှာ အချိန်မရွေး စစ်ဆေးနိုင်ပြီး ဘေလ်ရှင်းချိန် မကြာတော့ပါဘူး။',
+        },
+      ],
+      statusSteps: ['Pending', 'Preparing', 'Ready', 'Served'],
+      serviceChips: ['Water', 'Bill', 'Staff'],
+    },
+    ownerProfit: {
+      badge: 'ဆိုင်ရှင်များအတွက် အမြတ်ပိုမိုရရှိစေမယ့် စနစ်',
+      headline: 'ဝိတ်တာလိုအပ်ချက်ကို လျှော့ချပြီး ဆိုင်အတွက် အသားတင်အမြတ် ပိုမိုကျန်ရှိစေပါ',
+      subheadline:
+        'အော်ဒါလိုက်ကောက်ဖို့ ဝန်ထမ်းအပိုခန့်စရာမလိုတော့ဘဲ ရှိပြီးသားဝန်ထမ်းအင်အားနဲ့ စားပွဲပိုများများကို မြန်မြန်ဆန်ဆန် ဝန်ဆောင်မှုပေးနိုင်လို့ လစာစရိတ်သက်သာပြီး အမြတ်ပိုကျန်စေပါတယ်။',
+      highlights: [
+        {
+          num: '01',
+          title: 'ဝိတ်တာအရေအတွက် လျှော့ချနိုင်မှု',
+          description:
+            'စားပွဲတိုင်းမှာ စာအုပ်ကိုင်ပြီး အော်ဒါလိုက်ကောက်မယ့် ဝန်ထမ်းအပို မလိုတော့ပါဘူး။ ရှိပြီးသားဝန်ထမ်းတွေက ဟင်းပွဲချပေးဖို့နဲ့ ဧည့်ခံဖို့ပဲ အာရုံစိုက်နိုင်ပါတယ်။',
+        },
+        {
+          num: '02',
+          title: 'လစာနဲ့ စားစရိတ် တိုက်ရိုက်သက်သာမှု',
+          description:
+            'ဝိတ်တာ ၁ ဦးကနေ ၂ ဦးစာ လစာနဲ့ နေထိုင်စားသောက်စရိတ် သက်သာသွားတာဟာ ဆိုင်ရှင်ရဲ့ အိတ်ကပ်ထဲ တိုက်ရိုက်အမြတ်ပိုကျန်လာတာပါပဲ။',
+        },
+        {
+          num: '03',
+          title: 'လူကျချိန် အော်ဒါမလွတ်ဘဲ ရောင်းအားတက်မှု',
+          description:
+            'ဝိတ်တာမနိုင်လို့ ဧည့်သည်စိတ်ပျက်ပြီး ပြန်ထွက်သွားတာမျိုး မဖြစ်တော့ဘဲ စားပွဲအဝင်အထွက် မြန်လာလို့ နေ့စဉ်ဝင်ငွေ ပိုတက်စေပါတယ်။',
+        },
+        {
+          num: '04',
+          title: 'ဝန်ထမ်းရှားပါးမှုဒဏ် ခံနိုင်ရည်ရှိမှု',
+          description:
+            'ဝန်ထမ်းရုတ်တရက် ခွင့်ယူတာ၊ အလုပ်ထွက်သွားတာမျိုး ကြုံရတဲ့နေ့တွေမှာတောင် ဆိုင်လည်ပတ်မှု မပျက်ဘဲ ပုံမှန်အတိုင်း ရောင်းချနိုင်ပါတယ်။',
+        },
+      ],
+      calculatorTitle: 'သင့်ဆိုင်အတွက် အမြတ်ပိုကျန်နိုင်မည့် ပမာဏ တွက်ကြည့်ပါ',
+      waitersLabel: 'လျှော့ချနိုင်မည့် ဝိတ်တာအရေအတွက်',
+      waitersUnit: 'ဦး',
+      costPerStaffLabel: 'ဝန်ထမ်း ၁ ဦးစာ လစဉ်ကုန်ကျစရိတ် (လစာ + စားစရိတ်)',
+      monthlySavingsLabel: 'လစဉ် အမြတ်ပိုကျန်နိုင်ငွေ',
+      yearlySavingsLabel: 'တစ်နှစ်စာ စုစုပေါင်း သက်သာငွေ',
+      perMonthSuffix: '/ လ',
+      perYearSuffix: '/ နှစ်',
+      microNote:
+        'Table Tap အသုံးပြုခက ဝန်ထမ်းတစ်ယောက်ရဲ့ လစာထက် အဆများစွာ သက်သာတာကြောင့် သုံးလိုက်တာနဲ့ တန်းပြီး အမြတ်ကျန်ပါတယ်။',
+      ctaButton: 'အခမဲ့ စတင်စမ်းသပ်ပြီး ကုန်ကျစရိတ် လျှော့ချမည်',
+    },
     pricing: {
-      sectionLabel: 'ပွင့်လင်းမြင်သာသော စျေးနှုန်း',
-      heading: 'ဆိုင်သေးမှ ဆိုင်ခွဲကြီးများအထိ သင့်တော်သော အစီအစဉ်ကို ရွေးချယ်ပါ',
-      lead: 'Admin Plan Setting မှ သတ်မှတ်ထားသော စျေးနှုန်းနှင့် ကန့်သတ်ချက်များအတိုင်း အချိန်နှင့်တပြေးညီ ပြသပေးပါသည်။',
+      sectionLabel: 'ရှင်းလင်းပြီး တန်ဖိုးအရှိဆုံး ဈေးနှုန်းများ',
+      heading: 'ဝန်ထမ်းတစ်ယောက် လစာထက် အဆများစွာ သက်သာတဲ့ ရင်းနှီးမြှုပ်နှံမှု',
+      lead: 'Free Plan နဲ့ အခမဲ့ စတင်စမ်းသပ်နိုင်ပြီး Pro Plan ကို အဆင့်မြှင့်ရင်တောင် ဝန်ထမ်းစရိတ်ထက် အဆများစွာ သက်သာလို့ ဆိုင်အတွက် အမြတ်ပိုကျန်စေပါတယ်။',
+      cycleMonthly: 'လစဉ် (Monthly)',
+      cycleYearly: 'နှစ်စဉ် (Yearly)',
+      cycleLifetime: 'တစ်သက်တာ (Lifetime)',
+      mostPopularBadge: 'ဆိုင်ရှင်အများစု ရွေးချယ်မှု',
+      valueAnchor: {
+        oldLabel: 'ဝိတ်တာအပို ၁ ဦး ခန့်ထားပါက',
+        oldPrice: '၂၅၀,၀၀၀ – ၄၀၀,၀၀၀+ MMK / လ',
+        oldNote: 'လစာ + စားစရိတ် + လူကျချိန် အော်ဒါမှားနိုင်ခြေ',
+        vsLabel: 'VS',
+        proLabel: 'Table Tap Pro Plan',
+        proHighlight: 'ဝန်ထမ်း ၁ ဦးစရိတ်ထက် ၈၀%+ သက်သာ',
+        proNote: 'စားပွဲတိုင်းမှာ ၂၄ နာရီ မပင်ပန်းဘဲ တိကျစွာ အော်ဒါလက်ခံပေးနိုင်',
+      },
       freeName: 'Free Plan (အခမဲ့)',
-      freeTagline: 'ဆိုင်အသစ်စတင်သူများနှင့် စမ်းသပ်အသုံးပြုလိုသူများအတွက်',
+      freeTagline: 'ဆိုင်မှာ စတင်စမ်းသပ်အသုံးပြုကြည့်ဖို့ အသင့်တော်ဆုံး',
       proName: 'Pro Plan',
       proTagline: 'စားပွဲနှင့် မီနူးအကန့်အသတ်မရှိ လိုအပ်သော ဆိုင်များအတွက်',
       freeCta: 'အခမဲ့ စတင်ရန်',
       proCta: 'Pro ဖြင့် စတင်ရန်',
       freeValue: 'အခမဲ့',
       perMonth: '/ လ',
+      perYear: '/ နှစ်',
+      oneTimeLabel: 'တစ်ကြိမ်တည်း',
+      formatDailyCost: (dailyFormatted) =>
+        `တစ်ရက်လျှင် ~${dailyFormatted} MMK သာ (လက်ဖက်ရည်တစ်ခွက်ဖိုးခန့်)`,
+      lifetimeZeroFeeNote: 'တစ်ကြိမ်သာ ပေးသွင်းပြီး လစဉ်ကြေး လုံးဝပေးစရာမလို',
       unlimited: 'အကန့်အသတ်မရှိ',
       formatYearly: (yearlyFormatted) => `နှစ်စဉ်ပေးချေပါက ${yearlyFormatted} / နှစ်`,
       formatLifetime: (lifetimeFormatted) => `တစ်သက်တာ (Lifetime) ${lifetimeFormatted} · တစ်ကြိမ်တည်း`,
@@ -278,6 +473,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       featureServiceCalls: 'ဧည့်သည် စားပွဲဝန်ဆောင်မှုခေါ်ဆိုခလုတ် (Call Staff)',
       featureQrDownload: 'စားပွဲတင် QR ကတ် ဒေါင်းလုဒ်နှင့် ပရင့်ထုတ်နိုင်မှု',
       featureWhiteLabel: 'White-label ဧည့်သည် မီနူးစာမျက်နှာ',
+      reassuranceItems: [
+        'အခမဲ့ Free Plan ဖြင့် စတင်နိုင် — ဘဏ်ကတ်ချိတ်ရန် မလို',
+        'သက်တမ်းကုန်လျှင် အလိုအလျောက်ငွေဖြတ်ခြင်း မရှိ (Graceful Pause)',
+        'In-App Support Chat ဖြင့် တိုက်ရိုက်အကူအညီ ရယူနိုင်',
+      ],
     },
     company: {
       sectionLabel: 'စီးပွားဖြစ် ဝန်ဆောင်မှုနှင့် စနစ်ယုံကြည်စိတ်ချရမှု',
@@ -392,30 +592,49 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       },
     },
     faq: {
-      sectionLabel: 'မကြာခဏ မေးလေ့ရှိသော မေးခွန်းများ',
-      heading: 'သိလိုသည်များကို ရှင်းလင်းစွာ ဖတ်ရှုနိုင်ပါသည်',
+      badge: 'ဆိုင်ရှင်များ မေးလေ့ရှိသော မေးခွန်းများ',
+      headline: 'စတင်အသုံးမပြုမီ သိထားသင့်သည့် အရေးကြီးမေးခွန်းများ',
+      subheadline:
+        'စက်ပစ္စည်းကုန်ကျစရိတ်၊ ဘာသာစကားပံ့ပိုးမှုနှင့် Pro Plan သက်တမ်းပိုင်းဆိုင်ရာ သံသယများကို ရှင်းလင်းစွာ ဖတ်ရှုနိုင်ပါသည်။',
       items: [
         {
-          question: 'ဧည့်သည်များ အစားအသောက်မှာယူရန် App ဒေါင်းလုဒ်ဆွဲရန် လိုအပ်ပါသလား။',
+          question: 'ဆိုင်တစ်ဆိုင်လုံး စနစ်စတင်အသုံးပြုရန် အချိန်ဘယ်လောက်ကြာပြီး ဝန်ထမ်းတွေ သုံးတတ်ပါ့မလဲ။',
           answer:
-            'မလိုအပ်ပါ။ ဧည့်သည်များသည် မည်သည့်စမတ်ဖုန်းကင်မရာဖြင့်မဆို စားပွဲပေါ်ရှိ QR ကုဒ်ကို စကင်န်ဖတ်လိုက်ရုံဖြင့် Web browser မှတစ်ဆင့် မီနူးကြည့်ရှုပြီး ချက်ချင်းမှာယူနိုင်ပါသည်။',
+            'မိနစ်အနည်းငယ်အတွင်း စတင်နိုင်ပါသည်။ ဆိုင်အချက်အလက်နှင့် ဟင်းပွဲများထည့်သွင်းပြီး Dashboard မှ စားပွဲ QR ကတ်များကို တိုက်ရိုက်ထုတ်ယူကာ စားပွဲပေါ်တင်ရုံသာဖြစ်ပါသည်။ မီးဖိုချောင်နှင့် စားပွဲထိုးဝန်ထမ်းများအတွက် Pending မှ Preparing, Ready, Served နှင့် Paid အထိ ခလုတ်နှိပ်ပြောင်းရုံသာဖြစ်၍ အလွယ်တကူ အသုံးပြုနိုင်ပါသည်။',
+        },
+        {
+          question: 'စျေးကြီးသည့် POS စက်များ အသစ်ဝယ်ရန် လိုအပ်ပါသလား။',
+          answer:
+            'မလိုအပ်ပါ။ Table Tap သည် PWA စနစ်ဖြစ်သောကြောင့် ဆိုင်တွင်ရှိပြီးသား Android, iPhone, Tablet သို့မဟုတ် Laptop Browser များတွင် Home Screen ပေါ်သို့ တိုက်ရိုက် Install လုပ်၍ အသုံးပြုနိုင်ပါသည်။ ဘောက်ချာထုတ်လိုပါကလည်း ရှိပြီးသား Wi-Fi / LAN (58mm နှင့် 80mm) Thermal Printer များနှင့် ချိတ်ဆက်ထုတ်ယူနိုင်ပါသည်။',
+        },
+        {
+          question: 'Customer များမှာယူရန် App ဒေါင်းလုဒ်ဆွဲခြင်း သို့မဟုတ် အကောင့်ဖွင့်ခြင်း လိုအပ်ပါသလား။',
+          answer:
+            'လုံးဝမလိုအပ်ပါ။ Zero-Login စနစ်ဖြစ်သောကြောင့် Customer များသည် ဖုန်းကင်မရာဖြင့် စားပွဲ QR ကို စကင်န်ဖတ်လိုက်ရုံဖြင့် Browser တွင် မီနူးပွင့်လာပြီး ချက်ချင်းမှာယူနိုင်သလို ရေတောင်းခြင်း၊ ဘေလ်ရှင်းခြင်းနှင့် ဝန်ထမ်းခေါ်ခြင်းများကိုလည်း တစ်ချက်နှိပ်၍ ပြုလုပ်နိုင်ပါသည်။',
+        },
+        {
+          question: 'Pro Plan သက်တမ်းကုန်သွားပါက ထည့်သွင်းထားသော ဟင်းပွဲနှင့် စားပွဲဒေတာများ ပျက်သွားပါသလား။',
+          answer:
+            'မပျက်သွားပါ။ Pro Plan သက်တမ်းကုန်ဆုံးသည့်အခါ သင့်ဆိုင်ဒေတာအားလုံးကို လုံခြုံစွာ သိမ်းဆည်းပေးထားပြီး Free Plan ကန့်သတ်ချက်အတွင်းရှိ စားပွဲနှင့် ဟင်းပွဲများကို ဆက်လက်သုံးနိုင်သကဲ့သို့ ကျော်လွန်နေသော အပိုင်းကိုသာ သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။ Monthly, Yearly သို့မဟုတ် Lifetime Plan ဖြင့် အချိန်မရွေး ပြန်ဖွင့်နိုင်ပါသည်။',
         },
         {
           question: 'Landing Page နှင့် App စနစ်တွင် မည်သည့် ဘာသာစကားကို အသုံးပြုထားပါသလဲ။',
           answer:
-            'ဤ Landing Page ကိုသာ မြန်မာ၊ English နှင့် ထိုင်း (ไทย) ဘာသာစကား ၃ မျိုးဖြင့် ဖတ်ရှုနိုင်ရန် ပံ့ပိုးထားပါသည်။ Table Tap Application စနစ်အတွင်းပိုင်း (Dashboard နှင့် ဧည့်သည်မီနူးစနစ်) မှာမူ English Default ဘာသာစကား တစ်မျိုးတည်းဖြင့်သာ အလုပ်လုပ်ပါသည်။ သို့သော် ဟင်းပွဲအမည်နှင့် မှတ်ချက်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ရေးသားနိုင်ပါသည်။',
+            'ဤ Landing Page ကို မြန်မာ၊ English နှင့် ထိုင်း (ไทย) ဘာသာစကား ၃ မျိုးဖြင့် ဖတ်ရှုနိုင်ပြီး Dashboard နှင့် ဧည့်သည်မီနူး Interface ကိုမူ ရှင်းလင်းသော English Default စနစ်ဖြင့် တည်ဆောက်ထားပါသည်။ ဟင်းပွဲအမည်၊ အမျိုးအစား၊ ဖော်ပြချက်နှင့် အော်ဒါမှတ်ချက်များကိုမူ မြန်မာ၊ English၊ ထိုင်း စသည့် Unicode ဘာသာစကားအားလုံးဖြင့် စိတ်ကြိုက်ရေးသားနိုင်ပါသည်။',
         },
         {
-          question: 'မည်သည့်ကုမ္ပဏီမှ ဝန်ဆောင်မှုပေးပြီး မူဝါဒများ မည်သို့ရှိပါသလဲ။',
+          question: 'မည်သည့်ကုမ္ပဏီမှ ဝန်ဆောင်မှုပေးပြီး ဆိုင်ခွဲများနှင့် အကူအညီလိုလျှင် ဘယ်လိုဆက်သွယ်ရမလဲ။',
           answer:
-            'Simple Way Technology Company Limited မှ စီးပွားဖြစ် ဝန်ဆောင်မှုပေးထားခြင်းဖြစ်ပြီး Privacy Policy, Terms of Service, Billing & Refund Policy နှင့် Acceptable Use Policy များကို ဤစာမျက်နှာတွင် အပြည့်အစုံ ဖတ်ရှုနိုင်ပါသည်။',
-        },
-        {
-          question: 'ဖုန်းတွင် App အဖြစ် ထည့်သွင်းအသုံးပြုနိုင်ပါသလား။',
-          answer:
-            'ရပါသည်။ Table Tap သည် PWA စနစ်ဖြင့် တည်ဆောက်ထားသောကြောင့် Android, iOS နှင့် ကွန်ပျူတာ Browser များတွင် Home Screen ပေါ်သို့ တိုက်ရိုက် Install လုပ်၍ အသုံးပြုနိုင်ပါသည်။',
+            'Table Tap ကို Simple Way Technology Company Limited မှ စီးပွားဖြစ် ဝန်ဆောင်မှုပေးထားပြီး မူဝါဒ ၄ ခုလုံးကို ဤစာမျက်နှာတွင် ဖတ်ရှုနိုင်ပါသည်။ Pro Plan တွင် ဆိုင်ခွဲအများအပြားကို အကောင့်တစ်ခုတည်းဖြင့် စီမံနိုင်ပြီး Dashboard အတွင်းရှိ Support Chat မှတစ်ဆင့် Admin အဖွဲ့ထံ တိုက်ရိုက်ဆက်သွယ်နိုင်ပါသည်။',
         },
       ],
+      reassuranceText: 'သင့်ဆိုင်နှင့် ကိုက်ညီမှုရှိမရှိ Free Plan ဖြင့် အခမဲ့ စမ်းသပ်ကြည့်နိုင်ပါပြီ။',
+      reassuranceCta: 'အခမဲ့ စတင်အသုံးပြုမည်',
+    },
+    mobileStickyCta: {
+      title: 'ဝန်ထမ်းစရိတ်သက်သာ၊ အမြတ်ပိုကျန်',
+      subtitle: 'Free Plan • ဘဏ်ကတ်မလို',
+      ctaLabel: 'အခမဲ့ စတင်မည်',
     },
     agreementModal: {
       title: 'အကောင့်ဖွင့်ရန် မူဝါဒသဘောတူညီချက်',
@@ -455,18 +674,24 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       signingIn: 'Signing in...',
     },
     hero: {
-      eyebrow: 'Simple Way Technology Company Limited · QR Table Ordering & Kitchen Sync',
-      headline: 'QR table ordering that works the instant guests sit down.',
+      eyebrow: 'Smart QR Ordering for Restaurants, Cafes & Teashops',
+      headlinePart1: 'Instant QR Ordering for Guests.',
+      headlinePart2: 'Lower Staff Costs, Higher Profit for You.',
       subheadline:
-        'Customers scan the table QR code to browse dishes, customize notes, and order without creating an account. Owners manage digital menus, printable QR cards, and live kitchen tickets from one clean workspace.',
-      primaryCta: 'Continue with Google',
+        'Guests scan the table QR and send orders straight to your kitchen in seconds—zero app downloads or logins. Handle rush hours with fewer extra waiters, eliminate missed orders, and keep more net profit every month.',
+      primaryCta: 'Start Free Now',
+      quickValues: [
+        'No App or Login Needed',
+        'Save on Extra Waiter Costs',
+        'Real-Time Kitchen Sync',
+      ],
       secondaryNote: 'Commercial SaaS platform provided by Simple Way Technology Company Limited',
       imageAlt: 'Restaurant dining table featuring Table Tap QR menu standee and freshly served noodle dishes',
       summaryStrip: [
         {
-          value: '0s',
-          label: 'Zero Guest Sign-Up',
-          detail: 'Scan table QR and order straight from any mobile browser',
+          value: 'PWA',
+          label: 'Install on Phone or PC',
+          detail: 'Add directly to Android, iOS, or desktop home screens without app stores',
         },
         {
           value: '80mm',
@@ -474,14 +699,14 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'Print 58mm / 80mm receipts directly via Wi-Fi or LAN printers',
         },
         {
-          value: '5',
-          label: 'Live Kitchen Stages',
-          detail: 'Synced from Pending through Preparing, Ready, Served, and Paid',
-        },
-        {
           value: 'QR',
           label: 'Print-Ready Tent Cards',
           detail: 'Generate and print table-specific QR standees in seconds',
+        },
+        {
+          value: '0 Ks',
+          label: 'Free Plan · No Card Needed',
+          detail: 'Start free immediately and upgrade Monthly, Yearly, or Lifetime anytime',
         },
       ],
     },
@@ -541,18 +766,141 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
       ],
     },
+    customerExperience: {
+      badge: 'BUILT FOR DINERS',
+      headline: 'Why Customers Love Ordering with Table Tap',
+      subheadline:
+        'No app downloads, no waving for waiters, and no wrong orders—just scan, tap, and enjoy.',
+      mobileTabOld: 'The Old Frustration',
+      mobileTabNew: 'With Table Tap',
+      oldTitle: 'The Old Frustration',
+      oldItems: [
+        'Waving for busy waiters during rush hour',
+        'Misheard orders & missed notes in noisy shops',
+        'Passing around one menu book at group tables',
+        'No idea if your food is cooking or forgotten',
+      ],
+      newTitle: 'With Table Tap',
+      newItems: [
+        'Scan QR & order in seconds, plus 1-tap water/bill/staff call',
+        'Custom notes sent straight to the kitchen display accurately',
+        'Everyone browses & orders on their own phone simultaneously',
+        'Live real-time tracking from Pending to Served',
+      ],
+      benefits: [
+        {
+          id: 'zeroLogin',
+          title: 'Zero-Login, Zero-App',
+          description:
+            'Scan with any phone camera and order straight from the browser—no sign-ups required.',
+        },
+        {
+          id: 'stressFree',
+          title: 'Browse at Your Own Pace',
+          description:
+            'No waiter hovering over your table. Search dishes and customize without pressure.',
+        },
+        {
+          id: 'liveStatus',
+          title: 'Live Order Tracking',
+          description:
+            'Watch your meal move from Pending to Ready right on your phone—zero guessing.',
+        },
+        {
+          id: 'oneTapService',
+          title: '1-Tap Service Requests',
+          description:
+            'Need water, the bill, or help? Tap once instead of waving across the room.',
+        },
+        {
+          id: 'accuracy',
+          title: '100% Accurate Customization',
+          description:
+            'Less spicy, no ice, extra toppings—your exact notes go straight to the kitchen.',
+        },
+        {
+          id: 'billClarity',
+          title: 'Instant Bill Clarity',
+          description:
+            'See everything your table ordered and the running total anytime for faster checkout.',
+        },
+      ],
+      statusSteps: ['Pending', 'Preparing', 'Ready', 'Served'],
+      serviceChips: ['Water', 'Bill', 'Staff'],
+    },
+    ownerProfit: {
+      badge: 'HIGHER PROFIT FOR OWNERS',
+      headline: 'Need Fewer Waiters. Keep More Profit Every Month.',
+      subheadline:
+        'Let guests place their own orders so your lean team focuses on serving food faster—cutting monthly payroll costs while boosting table turnover.',
+      highlights: [
+        {
+          num: '01',
+          title: 'Cut Extra Order-Taking Staff',
+          description:
+            'Eliminate manual order-taking rounds. A smaller team handles more tables smoothly by focusing strictly on food delivery and hospitality.',
+        },
+        {
+          num: '02',
+          title: 'Direct Payroll & Meal Cost Savings',
+          description:
+            'Saving even 1–2 staff salaries and meal allowances every month flows straight into your net profit margin.',
+        },
+        {
+          num: '03',
+          title: 'Faster Table Turnover, Zero Walkouts',
+          description:
+            'Guests order the second they sit down during rush hour—meaning faster service, higher order volume, and zero lost sales.',
+        },
+        {
+          num: '04',
+          title: 'Resilient Against Staff Shortages',
+          description:
+            'Even when staff call in sick or turnover hits, your shop keeps running smoothly without chaos.',
+        },
+      ],
+      calculatorTitle: 'Estimate Your Extra Monthly Profit',
+      waitersLabel: 'Extra waiters saved',
+      waitersUnit: 'staff',
+      costPerStaffLabel: 'Avg. monthly cost per staff (MMK)',
+      monthlySavingsLabel: 'Estimated Monthly Extra Profit',
+      yearlySavingsLabel: 'Yearly Extra Profit',
+      perMonthSuffix: '/ mo',
+      perYearSuffix: '/ yr',
+      microNote:
+        'Table Tap costs a fraction of a single staff salary—paying for itself from week one.',
+      ctaButton: 'Start Free & Boost Your Profit',
+    },
     pricing: {
-      sectionLabel: 'Transparent Plans',
-      heading: 'Start free, upgrade only when your tables grow',
-      lead: 'Prices and limits sync directly with the Admin Dashboard Plan Settings in real time.',
+      sectionLabel: 'TRANSPARENT & HIGH-ROI PRICING',
+      heading: 'A Fraction of One Staff Salary. Unlimited Order Precision.',
+      lead: 'Start free with zero risk. Upgrading to Pro costs far less than hiring one extra waiter—paying for itself in days.',
+      cycleMonthly: 'Monthly',
+      cycleYearly: 'Yearly',
+      cycleLifetime: 'Lifetime',
+      mostPopularBadge: 'MOST POPULAR',
+      valueAnchor: {
+        oldLabel: 'Hiring 1 Extra Waiter',
+        oldPrice: '250,000 – 400,000+ MMK / mo',
+        oldNote: 'Salary + meals + rush-hour mistakes & turnover',
+        vsLabel: 'VS',
+        proLabel: 'Table Tap Pro Plan',
+        proHighlight: 'Save 80%+ vs. Extra Staff',
+        proNote: 'Works nonstop at every table with 100% order accuracy',
+      },
       freeName: 'Free Plan',
-      freeTagline: 'Ideal for single cafes and testing live table QR ordering',
+      freeTagline: 'Best for testing Table Tap in your shop risk-free',
       proName: 'Pro Plan',
       proTagline: 'Built for busy restaurants and multi-branch hospitality teams',
       freeCta: 'Start Free with Google',
       proCta: 'Launch with Google',
       freeValue: 'Free',
       perMonth: '/ month',
+      perYear: '/ year',
+      oneTimeLabel: 'one-time',
+      formatDailyCost: (dailyFormatted) =>
+        `Only ~${dailyFormatted} MMK / day — less than a cup of tea`,
+      lifetimeZeroFeeNote: 'Pay once — zero monthly fees forever',
       unlimited: 'Unlimited',
       formatYearly: (yearlyFormatted) => `Or ${yearlyFormatted} billed yearly`,
       formatLifetime: (lifetimeFormatted) => `Or ${lifetimeFormatted} one-time Lifetime`,
@@ -571,6 +919,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       featureServiceCalls: 'Guest "Call Staff" service alerts',
       featureQrDownload: 'Print-ready table QR card downloads',
       featureWhiteLabel: 'White-label guest menu experience',
+      reassuranceItems: [
+        'Start Free — No credit card required',
+        'No surprise auto-charges on expiry',
+        'Direct live support chat inside your dashboard',
+      ],
     },
     company: {
       sectionLabel: 'Commercial Operations & Trust',
@@ -685,30 +1038,49 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       },
     },
     faq: {
-      sectionLabel: 'Frequently Asked Questions',
-      heading: 'Everything owners ask before getting started',
+      badge: 'COMMON QUESTIONS',
+      headline: 'Clear answers before you set up your shop',
+      subheadline:
+        'Everything restaurant, cafe, and teashop owners ask about hardware, languages, Pro expiry, and daily operations.',
       items: [
         {
-          question: 'Do guests need to download an app or create an account to order?',
+          question: 'How fast can we launch Table Tap, and is it easy for staff to learn?',
           answer:
-            'No. Customers scan your table QR code using their phone camera, view the live digital menu in their browser, customize notes, and place orders directly without signing up.',
+            'Most shops go live in minutes. Add your dishes, generate printable QR cards for each table, and place them on your tables. Waiters and kitchen staff simply tap clear order stages—Pending, Preparing, Ready, Served, and Paid—with zero complex training required.',
+        },
+        {
+          question: 'Do we need to buy expensive POS terminals to use Table Tap?',
+          answer:
+            'No special hardware is required. Table Tap runs as an installable Progressive Web App (PWA) so you can add it directly to Android, iPhone, tablets, or desktop browsers. If you print paper bills, it connects to standard 58mm and 80mm Wi-Fi/LAN thermal receipt printers.',
+        },
+        {
+          question: 'Do diners have to download an app or sign in before ordering?',
+          answer:
+            'Never. Table Tap is strictly Zero-Login for guests. Customers scan the table QR code with their phone camera to browse dishes, add notes, place orders, check live preparation status, and send one-tap service calls for water, the bill, or assistance directly in their browser.',
+        },
+        {
+          question: 'What happens to our menu and table data if our Pro Plan expires?',
+          answer:
+            'Your shop data stays completely safe. When a Pro Plan expires, items within the Free Plan limit remain active while excess tables and dishes gracefully pause without deletion until you renew with Monthly, Yearly, or one-time Lifetime access.',
         },
         {
           question: 'Which languages are used on the landing page versus inside the app?',
           answer:
-            'Only this landing page is presented in Myanmar (မြန်မာ), English, and Thai (ไทย) for regional visitors. The Table Tap application itself (Owner Dashboard, Kitchen Board, and Guest Ordering interface) uses English by default, while supporting Unicode text so restaurants can enter menu items in any language.',
+            'This overview landing page supports Myanmar (မြန်မာ), English, and Thai (ไทย). Inside the app, the Owner Dashboard, Kitchen Board, and guest interface buttons use clean English by default, while all dish names, categories, descriptions, and customer order notes support full Unicode text in any language.',
         },
         {
-          question: 'Which company operates Table Tap and what policies apply?',
+          question: 'Who operates Table Tap, and can we manage multiple branches with live support?',
           answer:
-            'Table Tap is operated commercially by Simple Way Technology Company Limited. You can review our full Privacy Policy, Terms of Service, Billing & Refund Policy, and Acceptable Use Policy directly on this page.',
-        },
-        {
-          question: 'Can I install Table Tap as an app on Android, iPhone, or desktop?',
-          answer:
-            'Yes. Table Tap is an installable Progressive Web App (PWA), so owners and kitchen staff can add it directly to their home screen or desktop.',
+            'Table Tap is operated commercially by Simple Way Technology Company Limited with all four platform policies available directly on this page. Pro accounts support multiple shop branches under one login, and every owner has direct access to Support Chat inside the Owner Dashboard.',
         },
       ],
+      reassuranceText: 'Still weighing it up? Create your Free shop in minutes with zero commitment.',
+      reassuranceCta: 'Start Free Today',
+    },
+    mobileStickyCta: {
+      title: 'Save Staff Costs, Boost Profit',
+      subtitle: 'Free Plan • No card required',
+      ctaLabel: 'Start Free',
     },
     agreementModal: {
       title: 'Account & Policy Agreement',
@@ -748,18 +1120,24 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       signingIn: 'กำลังเข้าสู่ระบบ...',
     },
     hero: {
-      eyebrow: 'Simple Way Technology Company Limited · ระบบเมนู QR และจัดการครัวเรียลไทม์',
-      headline: 'เมนูดิจิทัลสแกน QR ที่โต๊ะ สั่งอาหารได้ทันทีโดยไม่ต้องสมัครสมาชิก',
+      eyebrow: 'ระบบสั่งอาหารผ่าน QR สำหรับร้านอาหารและคาเฟ่',
+      headlinePart1: 'ลูกค้าสั่งไวผ่าน QR ไม่ต้องรอ',
+      headlinePart2: 'ลดต้นทุนพนักงาน เพิ่มกำไรให้ร้านคุณ',
       subheadline:
-        'ลูกค้าเพียงสแกน QR บนโต๊ะเพื่อดูเมนูและส่งออเดอร์ได้ทันที เจ้าของร้านจัดการเมนู พิมพ์การ์ด QR ประจำโต๊ะ และติดตามสถานะครัวแบบเรียลไทม์ได้ครบในหน้าจอเดียว',
-      primaryCta: 'เริ่มต้นด้วย Google',
+        'ลูกค้าแค่สแกน QR ที่โต๊ะ ออเดอร์ก็ส่งตรงถึงครัวทันทีโดยไม่ต้องโหลดแอป รับมือช่วงคนเยอะได้โดยไม่ต้องจ้างพนักงานเพิ่ม ลดความผิดพลาดและเพิ่มกำไรสุทธิให้ร้านทุกเดือน',
+      primaryCta: 'เริ่มต้นใช้งานฟรี',
+      quickValues: [
+        'ไม่ต้องโหลดแอป ไม่ต้องล็อกอิน',
+        'ประหยัดค่าจ้างพนักงานเพิ่ม',
+        'ซิงค์ออเดอร์เข้าครัวเรียลไทม์',
+      ],
       secondaryNote: 'แพลตฟอร์ม SaaS เชิงพาณิชย์โดย Simple Way Technology Company Limited',
       imageAlt: 'โต๊ะอาหารพร้อมป้ายตั้งสแกน QR เมนูของ Table Tap และอาหารจานพิเศษ',
       summaryStrip: [
         {
-          value: '0s',
-          label: 'ลูกค้าไม่ต้องสมัครบัญชี',
-          detail: 'สแกน QR บนโต๊ะและสั่งอาหารผ่านเบราว์เซอร์ได้ทันที',
+          value: 'PWA',
+          label: 'ติดตั้งได้ทั้งมือถือและคอมพิวเตอร์',
+          detail: 'เพิ่มลงหน้าจอหลักของ Android, iPhone และเดสก์ท็อปได้โดยไม่ต้องผ่าน Store',
         },
         {
           value: '80mm',
@@ -767,14 +1145,14 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'สั่งพิมพ์ใบเสร็จขนาด 58mm / 80mm จากประวัติออเดอร์ได้ทันที',
         },
         {
-          value: '5',
-          label: 'สถานะครัวแบบเรียลไทม์',
-          detail: 'ซิงก์สถานะตั้งแต่รอดำเนินการ ปรุง เสิร์ฟ จนถึงชำระเงิน',
-        },
-        {
           value: 'QR',
           label: 'การ์ด QR พร้อมพิมพ์',
           detail: 'สร้างและสั่งพิมพ์ป้าย QR แยกตามหมายเลขโต๊ะได้ทันที',
+        },
+        {
+          value: '0 Ks',
+          label: 'เริ่มต้นฟรี ไม่ต้องใช้บัตร',
+          detail: 'ทดลองเปิดร้านได้ฟรี และอัปเกรดเป็นรายเดือน รายปี หรือตลอดชีพได้ทุกเมื่อ',
         },
       ],
     },
@@ -834,18 +1212,135 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
       ],
     },
+    customerExperience: {
+      badge: 'ออกแบบเพื่อลูกค้าของคุณ',
+      headline: 'ทำไมลูกค้าถึงหลงรักการสั่งอาหารผ่าน Table Tap',
+      subheadline:
+        'ไม่ต้องโหลดแอป ไม่ต้องโบกมือเรียกพนักงาน ไม่ต้องกลัวออเดอร์ผิด แค่สแกนแล้วสั่งได้ทันที',
+      mobileTabOld: 'ปัญหาแบบเดิมๆ',
+      mobileTabNew: 'เมื่อใช้ Table Tap',
+      oldTitle: 'ปัญหาแบบเดิมๆ',
+      oldItems: [
+        'ช่วงคนเยอะ เรียกพนักงานไม่ได้ ต้องรอนาน',
+        'ร้านเสียงดัง ออเดอร์ตกหล่นหรือไม่ตรงตามที่สั่ง',
+        'ต้องแย่งกันดูเล่มเมนูเมื่อมากันหลายคน',
+        'ไม่รู้ว่าอาหารกำลังทำอยู่หรือถูกลืม',
+      ],
+      newTitle: 'เมื่อใช้ Table Tap',
+      newItems: [
+        'สแกนสั่งได้ทันที พร้อมปุ่มเรียกน้ำ เช็กบิล หรือพนักงานในคลิกเดียว',
+        'ระบุรายละเอียดเอง ส่งตรงถึงจอครัวอย่างแม่นยำ',
+        'ทุกคนเปิดดูเมนูและสั่งจากมือถือตัวเองพร้อมกันได้ทันที',
+        'ติดตามสถานะอาหารแบบเรียลไทม์ตั้งแต่รับออเดอร์จนเสิร์ฟ',
+      ],
+      benefits: [
+        {
+          id: 'zeroLogin',
+          title: 'ไม่ต้องโหลดแอป ไม่ต้องล็อกอิน',
+          description: 'สแกน QR แล้วสั่งผ่านเบราว์เซอร์ได้ทันที สะดวกสำหรับทุกคน',
+        },
+        {
+          id: 'stressFree',
+          title: 'เลือกสั่งได้แบบไม่กดดัน',
+          description: 'ไม่ต้องรีบสั่งเพราะพนักงานยืนรอ ค้นหาและปรับแต่งเมนูได้ตามสบาย',
+        },
+        {
+          id: 'liveStatus',
+          title: 'ติดตามสถานะเรียลไทม์',
+          description: 'เช็กได้ทันทีว่าอาหารกำลังปรุงหรือพร้อมเสิร์ฟ ลดความกังวลระหว่างรอ',
+        },
+        {
+          id: 'oneTapService',
+          title: 'เรียกบริการในคลิกเดียว',
+          description: 'ขอน้ำ ขอเช็กบิล หรือเรียกพนักงานได้ทันทีผ่านหน้าจอ',
+        },
+        {
+          id: 'accuracy',
+          title: 'สั่งปรับแต่งแม่นยำ 100%',
+          description: 'เผ็ดน้อย หวานน้อย หรือไม่ใส่ผัก ข้อมูลส่งตรงถึงครัว ไม่มีพลาด',
+        },
+        {
+          id: 'billClarity',
+          title: 'เช็กยอดบิลโปร่งใสทันที',
+          description: 'ดูรายการที่สั่งและยอดรวมทั้งหมดบนมือถือได้ตลอดเวลา จ่ายเงินไว',
+        },
+      ],
+      statusSteps: ['Pending', 'Preparing', 'Ready', 'Served'],
+      serviceChips: ['Water', 'Bill', 'Staff'],
+    },
+    ownerProfit: {
+      badge: 'เพิ่มกำไรให้เจ้าของร้าน',
+      headline: 'ลดภาระการจ้างพนักงาน เพิ่มกำไรสุทธิให้ร้านทุกเดือน',
+      subheadline:
+        'ให้ลูกค้าสั่งอาหารเองผ่าน QR เพื่อให้ทีมงานที่มีอยู่โฟกัสกับการเสิร์ฟและดูแลลูกค้า ลดต้นทุนค่าแรงแต่รับลูกค้าได้มากขึ้น',
+      highlights: [
+        {
+          num: '01',
+          title: 'ลดจำนวนพนักงานรับออเดอร์',
+          description:
+            'ไม่ต้องจ้างคนเพิ่มเพื่อเดินจดออเดอร์ ทีมงานเดิมดูแลโต๊ะได้มากขึ้นโดยโฟกัสที่การเสิร์ฟ',
+        },
+        {
+          num: '02',
+          title: 'ประหยัดค่าแรงและสวัสดิการทันที',
+          description:
+            'ลดค่าจ้างพนักงานได้แม้เพียง 1-2 คนต่อเดือน เงินส่วนนั้นจะกลายเป็นกำไรสุทธิของร้านทันที',
+        },
+        {
+          num: '03',
+          title: 'รับออเดอร์ช่วงพีคไม่ตกหล่น ยอดขายพุ่ง',
+          description:
+            'ลูกค้าสั่งได้ทันทีที่นั่งโต๊ะ หมุนเวียนโต๊ะได้เร็วขึ้น ไม่เสียลูกค้าเพราะรอนาน',
+        },
+        {
+          num: '04',
+          title: 'หมดกังวลปัญหาขาดแคลนพนักงาน',
+          description:
+            'แม้วันที่พนักงานลาหยุดหรือลาออกกะทันหัน ร้านก็ยังรันออเดอร์ต่อได้อย่างราบรื่น',
+        },
+      ],
+      calculatorTitle: 'คำนวณกำไรที่เพิ่มขึ้นต่อเดือนของคุณ',
+      waitersLabel: 'จำนวนพนักงานที่ประหยัดได้',
+      waitersUnit: 'คน',
+      costPerStaffLabel: 'ต้นทุนพนักงานเฉลี่ยต่อคน/เดือน (MMK)',
+      monthlySavingsLabel: 'กำไรเพิ่มขึ้นโดยประมาณ/เดือน',
+      yearlySavingsLabel: 'ประหยัดได้ต่อปี',
+      perMonthSuffix: '/ เดือน',
+      perYearSuffix: '/ ปี',
+      microNote:
+        'ค่าบริการ Table Tap ถูกกว่าค่าจ้างพนักงานเพียงคนเดียวหลายเท่า คุ้มค่าตั้งแต่วันแรกที่เริ่มใช้',
+      ctaButton: 'เริ่มต้นใช้งานฟรีเพื่อเพิ่มกำไร',
+    },
     pricing: {
-      sectionLabel: 'แพ็กเกจที่ชัดเจน',
-      heading: 'เริ่มต้นใช้งานฟรี และอัปเกรดเมื่อร้านเติบโต',
-      lead: 'ราคาและเงื่อนไขแพ็กเกจซิงก์ตรงจากการตั้งค่า Plan ใน Admin Dashboard แบบเรียลไทม์',
+      sectionLabel: 'ราคาโปร่งใส คุ้มค่าเกินราคา',
+      heading: 'ถูกกว่าค่าจ้างพนักงานหนึ่งคนหลายเท่า คุ้มค่าตั้งแต่วันแรก',
+      lead: 'เริ่มต้นใช้งานฟรีได้ทันที และเมื่ออัปเกรดเป็น Pro ก็ยังประหยัดกว่าจ้างพนักงานเพิ่มหลายเท่า',
+      cycleMonthly: 'รายเดือน (Monthly)',
+      cycleYearly: 'รายปี (Yearly)',
+      cycleLifetime: 'ตลอดชีพ (Lifetime)',
+      mostPopularBadge: 'ยอดนิยม',
+      valueAnchor: {
+        oldLabel: 'จ้างพนักงานเพิ่ม 1 คน',
+        oldPrice: '250,000 – 400,000+ MMK / เดือน',
+        oldNote: 'ค่าแรง + สวัสดิการ + โอกาสรับออเดอร์ผิดช่วงพีค',
+        vsLabel: 'VS',
+        proLabel: 'Table Tap Pro Plan',
+        proHighlight: 'ประหยัดกว่าจ้างคนเพิ่มกว่า 80%',
+        proNote: 'รับออเดอร์แม่นยำ 100% ทุกโต๊ะตลอดเวลา ไม่มีเหนื่อย',
+      },
       freeName: 'Free Plan (ฟรี)',
-      freeTagline: 'เหมาะสำหรับร้านขนาดเล็กและผู้ที่ต้องการทดลองระบบ QR เมนู',
+      freeTagline: 'เหมาะสำหรับทดลองใช้งานจริงที่ร้านของคุณแบบฟรีๆ',
       proName: 'Pro Plan',
       proTagline: 'สำหรับร้านอาหารที่มีลูกค้าหนาแน่นและต้องการขยายหลายสาขา',
       freeCta: 'เริ่มต้นใช้งานฟรี',
       proCta: 'เริ่มต้นใช้งาน Pro',
       freeValue: 'ฟรี',
       perMonth: '/ เดือน',
+      perYear: '/ ปี',
+      oneTimeLabel: 'จ่ายครั้งเดียว',
+      formatDailyCost: (dailyFormatted) =>
+        `เฉลี่ยเพียง ~${dailyFormatted} MMK / วัน ถูกกว่าชากาแฟหนึ่งแก้ว`,
+      lifetimeZeroFeeNote: 'จ่ายครั้งเดียว ไร้ค่ารายเดือนตลอดชีพ',
       unlimited: 'ไม่จำกัด',
       formatYearly: (yearlyFormatted) => `หรือแบบรายปี ${yearlyFormatted} / ปี`,
       formatLifetime: (lifetimeFormatted) => `หรือแบบตลอดชีพ (Lifetime) ${lifetimeFormatted}`,
@@ -864,6 +1359,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       featureServiceCalls: 'ปุ่มเรียกพนักงานและแจ้งเตือนโต๊ะแบบเรียลไทม์',
       featureQrDownload: 'ดาวน์โหลดและพิมพ์การ์ด QR ประจำโต๊ะ',
       featureWhiteLabel: 'หน้าเมนูลูกค้าแบบ White-label',
+      reassuranceItems: [
+        'เริ่มฟรีได้ทันที ไม่ต้องผูกบัตรเครดิต',
+        'ไม่มีการหักเงินอัตโนมัติเมื่อหมดอายุ',
+        'มีแชทซัพพอร์ตช่วยเหลือโดยตรงในระบบ',
+      ],
     },
     company: {
       sectionLabel: 'การดำเนินงานเชิงพาณิชย์และความน่าเชื่อถือ',
@@ -978,30 +1478,49 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       },
     },
     faq: {
-      sectionLabel: 'คำถามที่พบบ่อย',
-      heading: 'คำตอบสำหรับเจ้าของร้านก่อนเริ่มต้นใช้งาน',
+      badge: 'คำถามที่เจ้าของร้านพบบ่อย',
+      headline: 'คำตอบที่ชัดเจนก่อนเริ่มใช้งานจริง',
+      subheadline:
+        'ไขข้อสงสัยเรื่องอุปกรณ์ ภาษาที่รองรับ การจัดการพนักงาน และเงื่อนไขเมื่อแพ็กเกจ Pro หมดอายุ',
       items: [
+        {
+          question: 'ใช้เวลาติดตั้งนานไหม และพนักงานจะเรียนรู้การใช้งานได้เร็วหรือไม่',
+          answer:
+            'เริ่มต้นใช้งานได้ภายในไม่กี่นาที เพียงเพิ่มรายการอาหารและพิมพ์การ์ด QR ประจำโต๊ะจากแดชบอร์ด ส่วนทีมครัวและพนักงานเสิร์ฟเพียงกดอัปเดตสถานะตามขั้นตอน Pending, Preparing, Ready, Served และ Paid โดยไม่ต้องอบรมซับซ้อน',
+        },
+        {
+          question: 'ต้องซื้อเครื่อง POS ราคาแพงเพิ่มหรือไม่',
+          answer:
+            'ไม่จำเป็นครับ Table Tap ทำงานผ่านเว็บเบราว์เซอร์และติดตั้งแบบ PWA บนหน้าจอหลักของ Android, iPhone, แท็บเล็ต หรือโน้ตบุ๊กที่มีอยู่แล้วได้ทันที และหากต้องการพิมพ์ใบเสร็จ ยังรองรับเครื่องพิมพ์ความร้อน Wi-Fi / LAN ขนาด 58mm และ 80mm อีกด้วย',
+        },
         {
           question: 'ลูกค้าต้องดาวน์โหลดแอปหรือสมัครสมาชิกก่อนสั่งอาหารหรือไม่',
           answer:
-            'ไม่ต้องครับ ลูกค้าเพียงสแกน QR บนโต๊ะด้วยกล้องมือถือ เปิดดูเมนูผ่านเว็บเบราว์เซอร์ ใส่หมายเหตุ และกดสั่งอาหารได้ทันที',
+            'ไม่ต้องเลยครับ ระบบออกแบบเป็น Zero-Login ลูกค้าเพียงใช้กล้องมือถือสแกน QR บนโต๊ะเพื่อดูเมนู สั่งอาหาร ติดตามสถานะแบบเรียลไทม์ และกดเรียกพนักงานขอน้ำหรือเช็กบิลได้ทันทีผ่านเบราว์เซอร์',
         },
         {
-          question: 'หน้าแรกและตัวแอปพลิเคชันใช้งานภาษาใดเป็นหลัก',
+          question: 'หากแพ็กเกจ Pro หมดอายุ ข้อมูลเมนูและโต๊ะที่ตั้งค่าไว้จะหายหรือไม่',
           answer:
-            'เฉพาะหน้า Landing Page นี้เท่านั้นที่รองรับ 3 ภาษา ได้แก่ เมียนมา (မြန်မာ) อังกฤษ และไทย (ไทย) ส่วนตัวระบบแอปพลิเคชัน Table Tap (แดชบอร์ดร้านค้าและหน้าสั่งอาหาร) ใช้ภาษาอังกฤษเป็นค่าเริ่มต้นเพียงภาษาเดียว โดยร้านค้าสามารถพิมพ์ชื่อเมนูและหมายเหตุเป็นภาษาใดก็ได้',
+            'ข้อมูลร้านค้าจะไม่สูญหายครับ เมื่อแพ็กเกจ Pro หมดอายุ โต๊ะและเมนูที่อยู่ในโควตา Free จะยังใช้งานได้ตามปกติ ส่วนรายการที่เกินโควตา Free จะถูกพักชั่วคราวโดยไม่ถูกลบ จนกว่าคุณจะต่ออายุแบบรายเดือน รายปี หรือแบบตลอดชีพ (Lifetime)',
         },
         {
-          question: 'บริษัทใดเป็นผู้ให้บริการและมีนโยบายรองรับอย่างไร',
+          question: 'หน้าแรกและตัวแอปพลิเคชันใช้งานภาษาใด และพิมพ์เมนูเป็นภาษาไทยได้หรือไม่',
           answer:
-            'ให้บริการเชิงพาณิชย์โดย Simple Way Technology Company Limited พร้อมนโยบายความเป็นส่วนตัว ข้อกำหนดการใช้งาน การชำระเงิน/คืนเงิน และการใช้งานที่เหมาะสมให้ตรวจสอบครบถ้วนบนหน้านี้',
+            'หน้า Landing Page นี้รองรับ 3 ภาษา ได้แก่ เมียนมา (မြန်မာ) อังกฤษ และไทย ส่วนแดชบอร์ดร้านค้าและหน้าสั่งอาหารใช้ภาษาอังกฤษเป็นค่าเริ่มต้น โดยร้านค้าสามารถพิมพ์ชื่อเมนู หมวดหมู่ และข้อความหมายเหตุเป็นภาษาไทย เมียนมา หรืออังกฤษได้อย่างอิสระ',
         },
         {
-          question: 'สามารถติดตั้งใช้งานแบบแอปบนมือถือหรือคอมพิวเตอร์ได้หรือไม่',
+          question: 'บริษัทใดเป็นผู้ให้บริการ และรองรับการขยายสาขาหรือติดต่อทีมช่วยเหลืออย่างไร',
           answer:
-            'ได้ครับ ระบบสร้างขึ้นด้วยมาตรฐาน PWA สามารถติดตั้งไว้บนหน้าจอหลักของ Android, iPhone และเดสก์ท็อปได้ทันที',
+            'ให้บริการเชิงพาณิชย์โดย Simple Way Technology Company Limited พร้อมนโยบายครบทั้ง 4 ฉบับบนหน้านี้ แพ็กเกจ Pro รองรับการบริหารหลายสาขาในบัญชีเดียว และเจ้าของร้านทุกคนสามารถแชตติดต่อทีมงานได้โดยตรงผ่าน Support Chat ภายในแดชบอร์ด',
         },
       ],
+      reassuranceText: 'ยังตัดสินใจอยู่ใช่ไหม? ทดลองเปิดร้านแบบ Free ได้ทันทีโดยไม่มีค่าใช้จ่าย',
+      reassuranceCta: 'เริ่มต้นใช้งานฟรีวันนี้',
+    },
+    mobileStickyCta: {
+      title: 'ลดต้นทุนพนักงาน เพิ่มกำไรร้าน',
+      subtitle: 'แพ็กเกจฟรี • ไม่ต้องใช้บัตร',
+      ctaLabel: 'เริ่มใช้ฟรี',
     },
     agreementModal: {
       title: 'ข้อตกลงและนโยบายการเปิดบัญชี',

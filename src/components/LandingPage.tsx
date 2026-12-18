@@ -4,14 +4,19 @@ import {
   BellRing,
   Building2,
   Check,
-  ChevronDown,
+  CheckCircle2,
   FileText,
   Globe,
   LogIn,
+  MessageSquare,
+  PauseCircle,
   QrCode,
   ShieldCheck,
+  Smartphone,
   UtensilsCrossed,
+  Wallet,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   DEFAULT_PLATFORM_PLANS,
@@ -35,6 +40,10 @@ import {
   type PolicyId,
 } from '../landingI18n';
 import { BottomSheet } from './BottomSheet';
+import { CustomerExperienceSection } from './CustomerExperienceSection';
+import { FaqSection } from './FaqSection';
+import { MobileStickyCtaBar } from './MobileStickyCtaBar';
+import { OwnerProfitSection } from './OwnerProfitSection';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeSelector } from './ThemeSelector';
 
@@ -88,7 +97,7 @@ export function LandingPage({
   onSignIn,
 }: LandingPageProps) {
   const [lang, setLang] = useState<LandingLang>(() => getInitialLandingLang());
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly' | 'lifetime'>('monthly');
   const [activePolicyId, setActivePolicyId] = useState<PolicyId | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [agreementChecked, setAgreementChecked] = useState(false);
@@ -160,6 +169,40 @@ export function LandingPage({
   const freePlan = platformPlans.free;
   const proPlan = platformPlans.pro;
   const formatKs = (n: number) => `${n.toLocaleString('en-US')} Ks`;
+  const effectiveBillingCycle: 'monthly' | 'yearly' | 'lifetime' =
+    billingCycle === 'yearly' && proPlan.yearlyPriceMmk > 0
+      ? 'yearly'
+      : billingCycle === 'lifetime' && proPlan.lifetimePriceMmk > 0
+        ? 'lifetime'
+        : 'monthly';
+
+  const activeProPriceMmk =
+    effectiveBillingCycle === 'yearly'
+      ? proPlan.yearlyPriceMmk
+      : effectiveBillingCycle === 'lifetime'
+        ? proPlan.lifetimePriceMmk
+        : proPlan.monthlyPriceMmk;
+
+  const activeFreePriceMmk =
+    effectiveBillingCycle === 'yearly'
+      ? freePlan.yearlyPriceMmk
+      : effectiveBillingCycle === 'lifetime'
+        ? freePlan.lifetimePriceMmk
+        : freePlan.monthlyPriceMmk;
+
+  const activeCycleSuffix =
+    effectiveBillingCycle === 'yearly'
+      ? copy.pricing.perYear
+      : effectiveBillingCycle === 'lifetime'
+        ? `· ${copy.pricing.oneTimeLabel}`
+        : copy.pricing.perMonth;
+
+  const proDailyCostMmk =
+    effectiveBillingCycle === 'yearly'
+      ? Math.round(proPlan.yearlyPriceMmk / 365)
+      : effectiveBillingCycle === 'monthly'
+        ? Math.round(proPlan.monthlyPriceMmk / 30)
+        : null;
 
   function resolvePlanDisplayName(
     plan: PlanConfig,
@@ -351,17 +394,20 @@ export function LandingPage({
               <h1
                 className={`font-display font-extrabold text-[#141720] dark:text-[#F5F3EE] text-[clamp(2rem,3.8vw,3.35rem)] ${h1Typo}`}
               >
-                {copy.hero.headline}
+                <span className="block">{copy.hero.headlinePart1}</span>
+                <span className="block py-1 text-amber-600 dark:text-amber-400">
+                  {copy.hero.headlinePart2}
+                </span>
               </h1>
 
-              <p className="text-[15px] sm:text-base text-[#565A66] dark:text-[#A3A8B5] leading-[1.85] max-w-xl">
+              <p className="text-[15px] sm:text-base text-[#565A66] dark:text-[#A3A8B5] leading-[1.85] max-w-2xl">
                 {copy.hero.subheadline}
               </p>
 
               {authError && (
                 <p
                   role="alert"
-                  className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl p-3.5 max-w-xl"
+                  className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl p-3.5 max-w-2xl"
                 >
                   {authError}
                 </p>
@@ -381,7 +427,23 @@ export function LandingPage({
                 <PWAInstallButton variant="secondary" showFallbackGuide />
               </div>
 
-              <p className="text-xs text-[#646873] dark:text-[#8E94A3] pt-1">
+              {/* Compact 3-Item Quick Value Strip */}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 pt-1 text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{copy.hero.quickValues[0]}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Wallet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{copy.hero.quickValues[1]}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{copy.hero.quickValues[2]}</span>
+                </span>
+              </div>
+
+              <p className="text-xs text-[#646873] dark:text-[#8E94A3]">
                 {copy.hero.secondaryNote}
               </p>
             </div>
@@ -612,22 +674,133 @@ export function LandingPage({
           </div>
         </section>
 
+        {/* Diner Experience: Before vs After + 6 Customer Benefits */}
+        <CustomerExperienceSection lang={lang} copy={copy.customerExperience} />
+
+        {/* Owner ROI & Labor Savings Calculator */}
+        <OwnerProfitSection
+          lang={lang}
+          copy={copy.ownerProfit}
+          signingIn={signingIn}
+          onStartFree={handleOpenAgreementGate}
+        />
+
         {/* Pricing Section (Live-synced with Admin Dashboard Plan Settings) */}
         <section
           id="pricing"
           className="border-t border-[#E5E3DC] dark:border-white/[0.08] py-16 sm:py-20"
         >
           <div className="max-w-7xl mx-auto px-5 sm:px-8">
-            <div className="max-w-2xl mx-auto text-center mb-12">
+            <div className="max-w-2xl mx-auto text-center mb-8">
               <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-400 mb-2">
                 {copy.pricing.sectionLabel}
               </p>
               <h2 className={`font-display text-2xl sm:text-3xl font-extrabold text-[#141720] dark:text-[#F5F3EE] mb-3 ${h2Typo}`}>
                 {copy.pricing.heading}
               </h2>
-              <p className="text-sm sm:text-base text-[#565A66] dark:text-[#A3A8B5] leading-relaxed">
+              <p className={`text-sm sm:text-base text-[#565A66] dark:text-[#A3A8B5] ${lang === 'my' ? 'leading-[1.85]' : 'leading-relaxed'}`}>
                 {copy.pricing.lead}
               </p>
+            </div>
+
+            {/* Interactive Billing Cycle Switcher */}
+            <div className="flex justify-center mb-8">
+              <div
+                role="tablist"
+                aria-label="Billing cycle"
+                className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveBillingCycle === 'monthly'}
+                  onClick={() => setBillingCycle('monthly')}
+                  className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                    effectiveBillingCycle === 'monthly'
+                      ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
+                      : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                  }`}
+                >
+                  {copy.pricing.cycleMonthly}
+                </button>
+                {proPlan.yearlyPriceMmk > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveBillingCycle === 'yearly'}
+                    onClick={() => setBillingCycle('yearly')}
+                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      effectiveBillingCycle === 'yearly'
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
+                        : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {copy.pricing.cycleYearly}
+                  </button>
+                )}
+                {proPlan.lifetimePriceMmk > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveBillingCycle === 'lifetime'}
+                    onClick={() => setBillingCycle('lifetime')}
+                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                      effectiveBillingCycle === 'lifetime'
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
+                        : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {copy.pricing.cycleLifetime}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Value Anchoring Strip (Traditional Extra Staff Cost vs Table Tap Pro) */}
+            <div className="max-w-4xl mx-auto mb-8 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-11 items-stretch">
+              {/* Left Side: Traditional Extra Staff Cost */}
+              <div className="md:col-span-5 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] p-5 sm:p-6 flex flex-col justify-center gap-1.5">
+                <p className="text-xs font-semibold text-[#565A66] dark:text-[#A3A8B5]">
+                  {copy.pricing.valueAnchor.oldLabel}
+                </p>
+                <p className="font-mono text-base sm:text-lg font-bold text-rose-700 dark:text-rose-400 line-through decoration-rose-500/70 tabular-nums">
+                  {copy.pricing.valueAnchor.oldPrice}
+                </p>
+                <p className={`text-xs text-[#646873] dark:text-[#9499A6] ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
+                  {copy.pricing.valueAnchor.oldNote}
+                </p>
+              </div>
+
+              {/* Center VS Connector */}
+              <div className="md:col-span-1 flex items-center justify-center py-2.5 md:py-0 border-y md:border-y-0 md:border-x border-[#E5E3DC] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#10131A]">
+                <span className="w-8 h-8 rounded-full bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.1] font-mono text-[11px] font-extrabold text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0">
+                  {copy.pricing.valueAnchor.vsLabel}
+                </span>
+              </div>
+
+              {/* Right Side: Table Tap Pro Dynamic Value */}
+              <div className="md:col-span-5 bg-emerald-500/[0.05] dark:bg-emerald-500/[0.07] p-5 sm:p-6 flex flex-col justify-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                  <span className="font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    {copy.pricing.valueAnchor.proLabel}
+                  </span>
+                  <span className="text-[#8C909B] dark:text-[#686E7D]" aria-hidden="true">·</span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    {copy.pricing.valueAnchor.proHighlight}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <span className="font-display text-lg sm:text-xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {`${activeProPriceMmk.toLocaleString('en-US')} MMK`}
+                  </span>
+                  <span className="font-mono text-xs text-[#646873] dark:text-[#9499A6]">
+                    {activeCycleSuffix}
+                  </span>
+                </div>
+                <p className={`text-xs text-[#565A66] dark:text-[#A3A8B5] ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
+                  {copy.pricing.valueAnchor.proNote}
+                </p>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
@@ -641,7 +814,7 @@ export function LandingPage({
                       copy.pricing.freeName
                     )}
                   </h3>
-                  <p className="text-xs text-[#646873] dark:text-[#9499A6] mb-6 leading-relaxed">
+                  <p className={`text-xs text-[#646873] dark:text-[#9499A6] mb-6 ${lang === 'my' ? 'leading-[1.8]' : 'leading-relaxed'}`}>
                     {resolvePlanTagline(
                       freePlan,
                       DEFAULT_PLATFORM_PLANS.free,
@@ -652,20 +825,20 @@ export function LandingPage({
                   <div className="mb-6 pb-6 border-b border-[#E5E3DC] dark:border-white/[0.08]">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-3xl font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
-                        {freePlan.monthlyPriceMmk === 0
+                        {activeFreePriceMmk === 0
                           ? formatKs(0)
-                          : formatKs(freePlan.monthlyPriceMmk)}
+                          : formatKs(activeFreePriceMmk)}
                       </span>
                       <span className="text-xs text-[#646873] dark:text-[#9499A6]">
-                        {copy.pricing.perMonth}
+                        {activeCycleSuffix}
                       </span>
                     </div>
-                    {freePlan.yearlyPriceMmk > 0 && (
+                    {effectiveBillingCycle !== 'yearly' && freePlan.yearlyPriceMmk > 0 && (
                       <p className="text-xs font-mono text-amber-700 dark:text-amber-400 mt-1.5 tabular-nums">
                         {copy.pricing.formatYearly(formatKs(freePlan.yearlyPriceMmk))}
                       </p>
                     )}
-                    {freePlan.lifetimePriceMmk > 0 && (
+                    {effectiveBillingCycle !== 'lifetime' && freePlan.lifetimePriceMmk > 0 && (
                       <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
                         {copy.pricing.formatLifetime(formatKs(freePlan.lifetimePriceMmk))}
                       </p>
@@ -708,14 +881,19 @@ export function LandingPage({
               {/* Pro Plan */}
               <div className="bg-white dark:bg-[#13161D] border border-amber-500/60 dark:border-amber-400/45 rounded-2xl p-7 sm:p-8 flex flex-col justify-between shadow-[0_12px_32px_rgba(245,158,11,0.08)] dark:shadow-none">
                 <div>
-                  <h3 className="font-display text-lg font-bold text-[#141720] dark:text-[#F5F3EE] mb-1">
-                    {resolvePlanDisplayName(
-                      proPlan,
-                      DEFAULT_PLATFORM_PLANS.pro,
-                      copy.pricing.proName
-                    )}
-                  </h3>
-                  <p className="text-xs text-[#646873] dark:text-[#9499A6] mb-6 leading-relaxed">
+                  <div className="flex items-start justify-between gap-3 mb-1">
+                    <h3 className="font-display text-lg font-bold text-[#141720] dark:text-[#F5F3EE]">
+                      {resolvePlanDisplayName(
+                        proPlan,
+                        DEFAULT_PLATFORM_PLANS.pro,
+                        copy.pricing.proName
+                      )}
+                    </h3>
+                    <span className="font-mono text-[11px] font-bold text-amber-700 dark:text-amber-400 shrink-0 whitespace-nowrap pt-0.5">
+                      {copy.pricing.mostPopularBadge}
+                    </span>
+                  </div>
+                  <p className={`text-xs text-[#646873] dark:text-[#9499A6] mb-6 ${lang === 'my' ? 'leading-[1.8]' : 'leading-relaxed'}`}>
                     {resolvePlanTagline(
                       proPlan,
                       DEFAULT_PLATFORM_PLANS.pro,
@@ -726,19 +904,27 @@ export function LandingPage({
                   <div className="mb-6 pb-6 border-b border-[#E5E3DC] dark:border-white/[0.08]">
                     <div className="flex items-baseline gap-2">
                       <span className="font-display text-3xl font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
-                        {formatKs(proPlan.monthlyPriceMmk)}
+                        {formatKs(activeProPriceMmk)}
                       </span>
                       <span className="text-xs text-[#646873] dark:text-[#9499A6]">
-                        {copy.pricing.perMonth}
+                        {activeCycleSuffix}
                       </span>
                     </div>
-                    {proPlan.yearlyPriceMmk > 0 && (
+
+                    {/* Dynamic Per-Day Cost / Lifetime Reassurance */}
+                    <p className="mt-2 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums leading-relaxed">
+                      {proDailyCostMmk !== null
+                        ? copy.pricing.formatDailyCost(proDailyCostMmk.toLocaleString('en-US'))
+                        : copy.pricing.lifetimeZeroFeeNote}
+                    </p>
+
+                    {effectiveBillingCycle !== 'yearly' && proPlan.yearlyPriceMmk > 0 && (
                       <p className="text-xs font-mono text-amber-700 dark:text-amber-400 mt-1.5 tabular-nums">
                         {copy.pricing.formatYearly(formatKs(proPlan.yearlyPriceMmk))}
                       </p>
                     )}
-                    {proPlan.lifetimePriceMmk > 0 && (
-                      <p className="text-xs font-mono text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                    {effectiveBillingCycle !== 'lifetime' && proPlan.lifetimePriceMmk > 0 && (
+                      <p className="text-xs font-mono text-[#565A66] dark:text-[#9499A6] mt-1 tabular-nums">
                         {copy.pricing.formatLifetime(formatKs(proPlan.lifetimePriceMmk))}
                       </p>
                     )}
@@ -777,10 +963,39 @@ export function LandingPage({
                 </button>
               </div>
             </div>
+
+            {/* Risk-Reversal & Reassurance Strip */}
+            <div className="max-w-4xl mx-auto mt-8 pt-6 border-t border-[#E5E3DC] dark:border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-[#565A66] dark:text-[#A3A8B5]">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <span className={lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}>
+                  {copy.pricing.reassuranceItems[0]}
+                </span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <PauseCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span className={lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}>
+                  {copy.pricing.reassuranceItems[1]}
+                </span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span className={lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}>
+                  {copy.pricing.reassuranceItems[2]}
+                </span>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Commercial Operations, Legal Policies & Interactive FAQ */}
+        <FaqSection
+          lang={lang}
+          copy={copy.faq}
+          signingIn={signingIn}
+          onStartFree={handleOpenAgreementGate}
+        />
+
+        {/* Commercial Operations & Legal Policies */}
         <section
           id="about"
           className="border-t border-[#E5E3DC] dark:border-white/[0.08] py-16 sm:py-20"
@@ -879,55 +1094,13 @@ export function LandingPage({
                 })}
               </div>
             </div>
-
-            {/* FAQ Accordion */}
-            <div id="faq" className="pt-12 border-t border-[#E5E3DC] dark:border-white/[0.08]">
-              <div className="max-w-2xl mb-8">
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-400 mb-2">
-                  {copy.faq.sectionLabel}
-                </p>
-                <h2 className={`font-display text-2xl sm:text-3xl font-extrabold text-[#141720] dark:text-[#F5F3EE] ${h2Typo}`}>
-                  {copy.faq.heading}
-                </h2>
-              </div>
-
-              <div className="divide-y divide-[#E5E3DC] dark:divide-white/[0.08] border-y border-[#E5E3DC] dark:border-white/[0.08]">
-                {copy.faq.items.map((item, idx) => {
-                  const isOpen = openFaqIndex === idx;
-                  return (
-                    <div key={item.question}>
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                        className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer group"
-                      >
-                        <span className="font-display text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors leading-[1.6]">
-                          {item.question}
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 shrink-0 text-[#646873] dark:text-[#9499A6] transition-transform duration-200 ${
-                            isOpen ? 'rotate-180 text-amber-600 dark:text-amber-400' : ''
-                          }`}
-                        />
-                      </button>
-                      {isOpen && (
-                        <p className="pb-5 text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.85] max-w-3xl">
-                          {item.answer}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         </section>
       </main>
 
       {/* Quiet Editorial Footer with Policy Links */}
       <footer className="border-t border-[#E5E3DC] dark:border-white/[0.08] py-10">
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col gap-6">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col gap-6 pb-24 md:pb-0">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2.5">
@@ -1262,6 +1435,14 @@ export function LandingPage({
           </>
         )}
       </BottomSheet>
+
+      <MobileStickyCtaBar
+        lang={lang}
+        copy={copy.mobileStickyCta}
+        signingIn={signingIn}
+        suppressed={agreementOpen || activePolicyId !== null}
+        onStartFree={handleOpenAgreementGate}
+      />
     </div>
   );
 }
