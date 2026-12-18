@@ -214,6 +214,46 @@ export function CustomerMenuView({
     fromOwnerApp && currentUserUid && restaurant && restaurant.ownerId === currentUserUid
   );
 
+  const headerRef = useRef<HTMLElement | null>(null);
+  const searchStickyRef = useRef<HTMLElement | null>(null);
+  const [isSearchPinned, setIsSearchPinned] = useState(false);
+
+  useEffect(() => {
+    const headerEl = headerRef.current;
+    if (!headerEl) return;
+
+    const syncHeaderPush = () => {
+      const searchEl = searchStickyRef.current;
+      if (!searchEl || customerTab !== 'menu' || !restaurant?.isActive) {
+        headerEl.style.transform = '';
+        headerEl.style.pointerEvents = '';
+        setIsSearchPinned((prev) => (prev ? false : prev));
+        return;
+      }
+
+      const headerHeight = headerEl.offsetHeight || 56;
+      const stickTop = parseFloat(window.getComputedStyle(searchEl).top) || 0;
+      const barTop = searchEl.getBoundingClientRect().top;
+      const pushRange = Math.max(1, headerHeight - stickTop);
+      const progress = Math.min(1, Math.max(0, (headerHeight - barTop) / pushRange));
+      const translateY = -progress * headerHeight;
+
+      headerEl.style.transform = translateY < -0.5 ? `translate3d(0, ${translateY}px, 0)` : '';
+      headerEl.style.pointerEvents = progress >= 0.98 ? 'none' : '';
+
+      const pinned = barTop <= stickTop + 1;
+      setIsSearchPinned((prev) => (prev !== pinned ? pinned : prev));
+    };
+
+    syncHeaderPush();
+    window.addEventListener('scroll', syncHeaderPush, { passive: true });
+    window.addEventListener('resize', syncHeaderPush, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncHeaderPush);
+      window.removeEventListener('resize', syncHeaderPush);
+    };
+  }, [customerTab, restaurant?.isActive, searchQuery, selectedCategory, menuItems.length]);
+
   useEffect(() => {
     setAllCustomerHistory([]);
     setReceiptOrderId(null);
@@ -934,8 +974,18 @@ export function CustomerMenuView({
           : 'pb-[calc(4.0625rem+max(0.5rem,env(safe-area-inset-bottom)))] sm:pb-[calc(4.3125rem+max(0.5rem,env(safe-area-inset-bottom)))]'
       }`}
     >
+      {isSearchPinned && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 inset-x-0 h-[env(safe-area-inset-top)] z-30 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-md pointer-events-none"
+        />
+      )}
+
       {/* Sticky Frosted Header Bar */}
-      <header className="sticky top-0 z-30 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] pt-safe">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-30 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] pt-safe will-change-transform"
+      >
         <div className="max-w-4xl mx-auto h-14 px-3.5 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 shrink-0">
             {canGoBackToOwner && (
@@ -1660,7 +1710,14 @@ export function CustomerMenuView({
         ) : (
           <>
             {/* Sticky Frosted Search & Swipeable Category Bar */}
-            <section className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 py-2 !mt-1 sm:!mt-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-md space-y-3 border-b border-transparent">
+            <section
+              ref={searchStickyRef}
+              className={`sticky top-[env(safe-area-inset-top)] z-20 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 py-2 !mt-1 sm:!mt-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-md space-y-3 border-b transition-colors ${
+                isSearchPinned
+                  ? 'border-[#E5E3DC] dark:border-white/[0.08] shadow-[0_4px_14px_rgba(20,23,32,0.06)] dark:shadow-none'
+                  : 'border-transparent'
+              }`}
+            >
               <div className="relative">
                 <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
