@@ -160,7 +160,9 @@ body::-webkit-scrollbar,
   .qr-print-area,
   .qr-print-area *,
   .receipt-print-area,
-  .receipt-print-area * {
+  .receipt-print-area *,
+  .policy-print-area,
+  .policy-print-area * {
     visibility: visible !important;
   }
   .qr-print-area {
@@ -181,6 +183,17 @@ body::-webkit-scrollbar,
     background: #ffffff !important;
     color: #000000 !important;
     padding: 0 !important;
+    margin: 0 !important;
+  }
+  .policy-print-area {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #141720 !important;
+    padding: 24px 32px !important;
     margin: 0 !important;
   }
   .no-print {

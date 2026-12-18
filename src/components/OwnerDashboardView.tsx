@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  CURRENT_POLICY_VERSION,
   DEFAULT_PLATFORM_PLANS,
   getAllowedShopIdsByPlan,
   isAdminEmail,
@@ -43,9 +44,10 @@ import {
   type UserSubscription,
 } from '../types';
 import { getServiceTypeLabel, t } from '../i18n';
+import { getInitialLandingLang } from '../landingI18n';
 import {
   buildUnifiedGalleryImages,
-  consumePendingPreAuthPolicyAgreement,
+  consumePendingPreAuthPolicyAgreementDetails,
   createEmptySupportChatMeta,
   ensureOwnerSubscription,
   ensurePlatformConfigShop,
@@ -54,7 +56,8 @@ import {
   fetchOwnerMenuItems,
   fetchOwnerRestaurants,
   fetchOwnerTables,
-  fetchUserPolicyAgreement,
+  fetchUserPolicyAgreementState,
+  getAnyLocalPolicyAgreement,
   getLocalHiddenPresetIds,
   getLocalPolicyAgreement,
   isGalleryOrder,
@@ -155,6 +158,7 @@ export function OwnerDashboardView({
   const [platformPlans, setPlatformPlans] = useState<PlatformPlansConfig>(DEFAULT_PLATFORM_PLANS);
   const [userSubscription, setUserSubscription] = useState<UserSubscription | null>(null);
   const [policyAgreement, setPolicyAgreement] = useState<UserPolicyAgreement | null>(null);
+  const [previousPolicyAgreement, setPreviousPolicyAgreement] = useState<UserPolicyAgreement | null>(null);
   const [checkedAgreementUid, setCheckedAgreementUid] = useState<string | null>(null);
   const [adminMode, setAdminMode] = useState(false);
   const [hasGrantedAdmin, setHasGrantedAdmin] = useState(false);
@@ -326,27 +330,34 @@ export function OwnerDashboardView({
   useEffect(() => {
     if (!authReady || !user) {
       setPolicyAgreement(null);
+      setPreviousPolicyAgreement(null);
       setCheckedAgreementUid(null);
       return;
     }
 
     if (isAdminEmail(user.email)) {
       setPolicyAgreement(getLocalPolicyAgreement(user.uid));
+      setPreviousPolicyAgreement(null);
       setCheckedAgreementUid(user.uid);
       return;
     }
 
     let active = true;
-    const hasPendingPreAuth = consumePendingPreAuthPolicyAgreement();
+    const pendingDetails = consumePendingPreAuthPolicyAgreementDetails();
+    const hasPendingPreAuth = pendingDetails.matched;
     const cachedLocal = getLocalPolicyAgreement(user.uid);
+    const anyLocal = getAnyLocalPolicyAgreement(user.uid);
+    if (anyLocal && anyLocal.version !== CURRENT_POLICY_VERSION) {
+      setPreviousPolicyAgreement(anyLocal);
+    }
 
     if (cachedLocal && !hasPendingPreAuth) {
       setPolicyAgreement(cachedLocal);
       setCheckedAgreementUid(user.uid);
-      void fetchUserPolicyAgreement(user.uid).then((synced) => {
-        if (active && synced) {
-          setPolicyAgreement(synced);
-        }
+      void fetchUserPolicyAgreementState(user.uid).then((state) => {
+        if (!active) return;
+        if (state.current) setPolicyAgreement(state.current);
+        if (state.previous) setPreviousPolicyAgreement(state.previous);
       });
       return () => {
         active = false;
@@ -356,14 +367,19 @@ export function OwnerDashboardView({
     const resolveAgreement = async () => {
       try {
         if (hasPendingPreAuth) {
-          const recorded = await recordUserPolicyAgreement(user);
+          const recorded = await recordUserPolicyAgreement(user, {
+            version: CURRENT_POLICY_VERSION,
+            acceptedLanguage: pendingDetails.language || getInitialLandingLang(),
+            acceptanceSource: 'pre_auth_landing',
+          });
           if (active) {
             setPolicyAgreement(recorded);
           }
         } else {
-          const existing = await fetchUserPolicyAgreement(user.uid);
+          const state = await fetchUserPolicyAgreementState(user.uid);
           if (active) {
-            setPolicyAgreement(existing);
+            setPolicyAgreement(state.current);
+            setPreviousPolicyAgreement(state.previous);
           }
         }
       } catch (err) {
@@ -889,8 +905,10 @@ export function OwnerDashboardView({
     return (
       <PolicyAgreementGate
         user={user}
+        previousAgreement={previousPolicyAgreement}
         onAgreed={(agreed) => {
           setPolicyAgreement(agreed);
+          setPreviousPolicyAgreement(null);
           setCheckedAgreementUid(user.uid);
         }}
         onSignOut={onSignOut}

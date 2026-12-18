@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
+  CURRENT_POLICY_VERSION,
   DEFAULT_PLATFORM_PLANS,
   isAdminEmail,
   type AdminGrantRecord,
@@ -60,6 +61,7 @@ interface AdminDashboardViewProps {
 
 type AdminTab = 'users' | 'plans';
 type UserFilter = 'all' | 'pro' | 'free' | 'admins' | 'suspended';
+type ComplianceFilter = 'all' | 'up_to_date' | 'needs_reconsent';
 
 function formatShortDate(ms: number | null): string {
   if (!ms) return 'No expiry';
@@ -153,6 +155,7 @@ export function AdminDashboardView({
 
   const [search, setSearch] = useState('');
   const [userFilter, setUserFilter] = useState<UserFilter>('all');
+  const [complianceFilter, setComplianceFilter] = useState<ComplianceFilter>('all');
 
   // Dedicated Support Chat Page state (shared across ALL admins)
   const [chatPageOpen, setChatPageOpen] = useState(false);
@@ -314,6 +317,11 @@ export function AdminDashboardView({
       if (userFilter === 'free' && u.effectivePlan !== 'free') return false;
       if (userFilter === 'admins' && !u.hasAdminAccess) return false;
       if (userFilter === 'suspended' && u.status !== 'suspended') return false;
+      const isPolicyUpToDate = Boolean(
+        u.policyAcceptedAtMs && u.policyVersion === CURRENT_POLICY_VERSION
+      );
+      if (complianceFilter === 'up_to_date' && !isPolicyUpToDate) return false;
+      if (complianceFilter === 'needs_reconsent' && isPolicyUpToDate) return false;
       if (!q) return true;
       return (
         u.displayName.toLowerCase().includes(q) ||
@@ -323,7 +331,7 @@ export function AdminDashboardView({
         u.shops.some((s) => s.name.toLowerCase().includes(q))
       );
     });
-  }, [users, search, userFilter]);
+  }, [users, search, userFilter, complianceFilter]);
 
   const plansDirty = useMemo(() => {
     return (
@@ -1373,6 +1381,38 @@ export function AdminDashboardView({
               </div>
             </div>
 
+            {/* Compact Policy Compliance Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="inline-flex items-center gap-1 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-1">
+                <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                  Compliance v{CURRENT_POLICY_VERSION}:
+                </span>
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'up_to_date', label: 'Up-to-date' },
+                    { id: 'needs_reconsent', label: 'Needs Re-consent' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setComplianceFilter(item.id)}
+                    className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                      complianceFilter === item.id
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] font-mono text-[#646873] dark:text-[#9499A6] tabular-nums">
+                Showing {filteredUsers.length} of {users.length}
+              </span>
+            </div>
+
             {filteredUsers.length === 0 ? (
               <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
                 No matching owner accounts found.
@@ -1526,20 +1566,32 @@ export function AdminDashboardView({
 
                                 {u.policyAcceptedAtMs ? (
                                   <span
-                                    title={`Policy Agreed · ${formatShortDate(u.policyAcceptedAtMs)}${u.policyVersion ? ` (v${u.policyVersion})` : ''}`}
-                                    className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0"
+                                    title={`Policy Agreed · ${formatShortDate(u.policyAcceptedAtMs)}${u.policyVersion ? ` (v${u.policyVersion})` : ''}${u.policyLanguage ? ` · ${u.policyLanguage.toUpperCase()}` : ''}`}
+                                    className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
+                                      u.policyVersion === CURRENT_POLICY_VERSION
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-amber-700 dark:text-amber-300'
+                                    }`}
                                   >
-                                    · Policy Agreed
+                                    <span>
+                                      ·{' '}
+                                      {u.policyVersion === CURRENT_POLICY_VERSION
+                                        ? `Policy v${u.policyVersion}`
+                                        : `Needs Re-consent (v${u.policyVersion || 'legacy'})`}
+                                    </span>
+                                    {u.policyLanguage && (
+                                      <span className="px-1 py-0.5 rounded bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6] font-mono text-[9px] font-bold uppercase leading-none">
+                                        {u.policyLanguage}
+                                      </span>
+                                    )}
                                   </span>
                                 ) : (
-                                  u.hasRegisteredSub && (
-                                    <span
-                                      title="Merchant has not confirmed the latest policy agreement yet"
-                                      className="text-[11px] font-medium text-amber-700 dark:text-amber-300 shrink-0"
-                                    >
-                                      · Policy Pending
-                                    </span>
-                                  )
+                                  <span
+                                    title="Merchant has not confirmed the latest policy agreement yet"
+                                    className="text-[11px] font-medium text-amber-700 dark:text-amber-300 shrink-0"
+                                  >
+                                    · Needs Re-consent
+                                  </span>
                                 )}
 
                                 {u.adminNote && (

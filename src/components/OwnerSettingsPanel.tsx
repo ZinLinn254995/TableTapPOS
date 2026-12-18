@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  Printer,
   ShieldCheck,
   Store,
   Trash2,
@@ -31,7 +32,14 @@ import {
   type UserSubscription,
 } from '../types';
 import { t } from '../i18n';
-import { LANDING_COPY, POLICY_ORDER, type PolicyId } from '../landingI18n';
+import {
+  getInitialLandingLang,
+  LANDING_LANGUAGES,
+  POLICY_BUNDLES,
+  POLICY_ORDER,
+  type LandingLang,
+  type PolicyId,
+} from '../landingI18n';
 import {
   deleteRestaurantCompletely,
   updateRestaurantDetails,
@@ -113,6 +121,9 @@ export function OwnerSettingsPanel({
 
   const [isActive, setIsActive] = useState(activeShop.isActive);
   const [policyReaderId, setPolicyReaderId] = useState<PolicyId | null>(null);
+  const [policyReaderLang, setPolicyReaderLang] = useState<LandingLang>(
+    () => policyAgreement?.acceptedLanguage || getInitialLandingLang()
+  );
   const [togglingStatus, setTogglingStatus] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -612,25 +623,46 @@ export function OwnerSettingsPanel({
             />
           </div>
 
-          {/* Platform Policies & Agreement Row */}
+          {/* Platform Policies & Agreement Proof Row */}
           <button
             type="button"
-            onClick={() => setPolicyReaderId('privacy')}
+            onClick={() => {
+              if (policyAgreement?.acceptedLanguage) {
+                setPolicyReaderLang(policyAgreement.acceptedLanguage);
+              }
+              setPolicyReaderId('privacy');
+            }}
             className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <FileText className="w-4 h-4 text-[#646873] dark:text-[#9499A6] shrink-0" />
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] truncate">
-                  Policies &amp; Agreement
-                </p>
-                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
+                    Policies &amp; Agreement
+                  </p>
+                  {policyAgreement && (
+                    <>
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-mono text-[10px] font-bold leading-none">
+                        v{policyAgreement.version}
+                      </span>
+                      {policyAgreement.acceptedLanguage && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] font-mono text-[10px] font-bold uppercase leading-none">
+                          {policyAgreement.acceptedLanguage}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate tabular-nums">
                   {policyAgreement
-                    ? `Agreed ${new Date(policyAgreement.acceptedAtMs).toLocaleDateString('en-US', {
+                    ? `Agreed ${new Date(policyAgreement.acceptedAtMs).toLocaleString('en-US', {
                         month: 'short',
                         day: 'numeric',
                         year: 'numeric',
-                      })} · v${policyAgreement.version}`
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}`
                     : `Platform policies · v${CURRENT_POLICY_VERSION}`}
                 </p>
               </div>
@@ -930,7 +962,7 @@ export function OwnerSettingsPanel({
         handleStyle="bar"
         ariaLabel={
           policyReaderId
-            ? LANDING_COPY.en.policiesSection.documents[policyReaderId].title
+            ? POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].title
             : 'Platform Policies'
         }
       >
@@ -938,11 +970,11 @@ export function OwnerSettingsPanel({
           <>
             <div
               data-sheet-drag-handle="true"
-              className="px-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="no-print px-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
               <div className="min-w-0">
                 <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
-                  {LANDING_COPY.en.policiesSection.documents[policyReaderId].effectiveLabel}
+                  {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].effectiveLabel}
                   {policyAgreement
                     ? ` · Agreed ${new Date(policyAgreement.acceptedAtMs).toLocaleDateString(
                         'en-US',
@@ -951,7 +983,7 @@ export function OwnerSettingsPanel({
                     : ''}
                 </p>
                 <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-snug">
-                  {LANDING_COPY.en.policiesSection.documents[policyReaderId].title}
+                  {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].title}
                 </h3>
               </div>
 
@@ -965,40 +997,93 @@ export function OwnerSettingsPanel({
               </button>
             </div>
 
-            <div className="px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11]/60 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
-              {POLICY_ORDER.map((id) => {
-                const selected = id === policyReaderId;
-                return (
+            <div className="no-print px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11]/60 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0">
+                {POLICY_ORDER.map((id) => {
+                  const selected = id === policyReaderId;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPolicyReaderId(id)}
+                      className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs'
+                          : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                      }`}
+                    >
+                      {POLICY_BUNDLES[policyReaderLang].documents[id].title}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg p-0.5 shrink-0">
+                {LANDING_LANGUAGES.map((item) => (
                   <button
-                    key={id}
+                    key={item.code}
                     type="button"
-                    onClick={() => setPolicyReaderId(id)}
-                    className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      selected
-                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs'
-                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    onClick={() => setPolicyReaderLang(item.code)}
+                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors cursor-pointer uppercase ${
+                      policyReaderLang === item.code
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                        : 'text-[#646873] dark:text-[#9499A6]'
                     }`}
                   >
-                    {LANDING_COPY.en.policiesSection.documents[id].title}
+                    {item.code}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
 
             <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1">
-              {LANDING_COPY.en.policiesSection.documents[policyReaderId].clauses.map((clause) => (
+              {policyAgreement && (
+                <div className="rounded-xl bg-emerald-500/[0.06] dark:bg-emerald-400/[0.07] border border-emerald-500/20 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-semibold">
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>Consent Proof Verified</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#565A66] dark:text-[#9499A6] tabular-nums">
+                    <span>v{policyAgreement.version}</span>
+                    {policyAgreement.acceptedLanguage && (
+                      <span>· {policyAgreement.acceptedLanguage.toUpperCase()}</span>
+                    )}
+                    <span>
+                      ·{' '}
+                      {new Date(policyAgreement.acceptedAtMs).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].clauses.map((clause) => (
                 <div key={clause.heading} className="space-y-1.5">
                   <h4 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
                     {clause.heading}
                   </h4>
-                  <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-relaxed">
+                  <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.8]">
                     {clause.body}
                   </p>
                 </div>
               ))}
             </div>
 
-            <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] flex justify-end shrink-0">
+            <div className="no-print px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-between gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.1] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] rounded-xl transition-colors cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span>Print / Save Policy PDF</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setPolicyReaderId(null)}
@@ -1010,6 +1095,43 @@ export function OwnerSettingsPanel({
           </>
         )}
       </BottomSheet>
+
+      {/* Dedicated Printable Policy & Consent Proof Document (rendered only for window.print) */}
+      {policyReaderId && (
+        <div className="hidden policy-print-area space-y-5">
+          <div className="border-b border-[#E5E3DC] pb-4 space-y-1">
+            <p className="font-mono text-xs font-semibold text-[#646873] uppercase tracking-wider">
+              {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].effectiveLabel}
+            </p>
+            <h1 className="text-xl font-extrabold text-[#141720]">
+              {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].title}
+            </h1>
+            {policyAgreement && (
+              <p className="text-xs text-[#4A4E59] font-mono pt-1">
+                Merchant: {user.email || user.uid} · Agreed v{policyAgreement.version} ·{' '}
+                {policyAgreement.acceptedLanguage
+                  ? `Lang ${policyAgreement.acceptedLanguage.toUpperCase()} · `
+                  : ''}
+                {new Date(policyAgreement.acceptedAtMs).toLocaleString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </p>
+            )}
+          </div>
+          <div className="space-y-4">
+            {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].clauses.map((clause) => (
+              <div key={clause.heading} className="space-y-1">
+                <h2 className="text-sm font-bold text-[#141720]">{clause.heading}</h2>
+                <p className="text-xs text-[#3A3E48] leading-relaxed">{clause.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

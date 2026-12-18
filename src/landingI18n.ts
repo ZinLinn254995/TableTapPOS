@@ -12,7 +12,45 @@ export interface PolicyDocument {
   title: string;
   shortSummary: string;
   effectiveLabel: string;
-  clauses: PolicyClause[];
+  clauses: [PolicyClause, PolicyClause, PolicyClause, ...PolicyClause[]];
+}
+
+export interface PolicyPlainSummary {
+  title: string;
+  subtitle: string;
+  promises: [string, string, string];
+}
+
+export interface PolicyChangeHighlights {
+  title: string;
+  bullets: [string, string, string];
+}
+
+export interface PolicyReconsentBanner {
+  badge: string;
+  title: string;
+  description: string;
+  previousLabel: string;
+  newLabel: string;
+}
+
+export interface GuestOrderNoticeCopy {
+  footerPrefix: string;
+  termsLink: string;
+  andWord: string;
+  privacyLink: string;
+  footerSuffix: string;
+  sheetTitle: string;
+  sheetSubtitle: string;
+  closeLabel: string;
+}
+
+export interface PolicyBundle {
+  plainSummary: PolicyPlainSummary;
+  changeHighlights: PolicyChangeHighlights;
+  reconsentBanner: PolicyReconsentBanner;
+  guestOrderNotice: GuestOrderNoticeCopy;
+  documents: Record<PolicyId, PolicyDocument>;
 }
 
 export interface LandingCopy {
@@ -207,6 +245,423 @@ export const LANDING_LANGUAGES: Array<{ code: LandingLang; label: string }> = [
 ];
 
 export const POLICY_ORDER: PolicyId[] = ['privacy', 'terms', 'billing', 'acceptableUse'];
+
+export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
+  my: {
+    plainSummary: {
+      title: 'အမြန်အနှစ်ချုပ် — အဓိက ကတိကဝတ် ၃ ချက်',
+      subtitle: 'စတင်အသုံးမပြုမီ သိထားသင့်သည့် အရေးကြီးဆုံးအချက်များ',
+      promises: [
+        'သင့်ဆိုင်ဒေတာကို သင်သာပိုင်ဆိုင်သည် — မည်သည့်ပြင်ပကြော်ငြာသမားထံမျှ မရောင်းချပါ၊ အချိန်မရွေး Export/Delete တောင်းဆိုနိုင်ပါသည်။',
+        'Pro သက်တမ်းကုန်လျှင် Graceful Pause ဖြင့် Menu နှင့် ဒေတာများကို အနည်းဆုံး ၁၂ လ လုံခြုံစွာ ထိန်းသိမ်းပေးထားပါမည်။',
+        'ဧည့်သည်များ App ဒေါင်းရန်၊ Login ဝင်ရန် မလိုဘဲ QR စကင်န်ဖတ်ရုံဖြင့် စက္ကန့်ပိုင်းအတွင်း မှာယူနိုင်ပါသည်။',
+      ],
+    },
+    changeHighlights: {
+      title: 'ယခုဗားရှင်းတွင် အဓိက တိုးမြှင့်ထားသော အချက်များ',
+      bullets: [
+        'Pro သက်တမ်းကုန်ပြီးနောက် Graceful Pause တွင် ဒေတာ အနည်းဆုံး ၁၂ လ ထိန်းသိမ်းမှုနှင့် ကြိုတင်အသိပေး Archive မူဝါဒ ထည့်သွင်းထားပါသည်။',
+        'MMK ငွေပေးချေမှုအတွက် စနစ်ချို့ယွင်းမှု ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းပေးမည့် Refund စည်းမျဉ်းကို တိကျစွာ ဖော်ပြထားပါသည်။',
+        'PDPA နှင့်အညီ Support Chat မှတစ်ဆင့် ရက် ၃၀ အတွင်း Data Export နှင့် အကောင့်အပြီးဖျက်သိမ်းခွင့် ထည့်သွင်းထားပါသည်။',
+      ],
+    },
+    reconsentBanner: {
+      badge: 'မူဝါဒ အသစ်ပြင်ဆင်ချက်',
+      title: 'စည်းမျဉ်းနှင့် မူဝါဒများ အဆင့်မြှင့်တင်ထားပါသည်',
+      description: 'သင့်ဆိုင်ဝန်ဆောင်မှု ဆက်လက်အသုံးပြုနိုင်ရန် အောက်ပါ မူဝါဒအသစ်များကို စစ်ဆေးပြီး ထပ်မံအတည်ပြုပေးပါ။',
+      previousLabel: 'ယခင်လက်ခံခဲ့သည့်ဗားရှင်း',
+      newLabel: 'ဗားရှင်းအသစ်',
+    },
+    guestOrderNotice: {
+      footerPrefix: 'အော်ဒါတင်ခြင်းဖြင့် Table Tap ၏',
+      termsLink: 'ဝန်ဆောင်မှုစည်းကမ်း',
+      andWord: 'နှင့်',
+      privacyLink: 'ကိုယ်ရေးအချက်အလက်မူဝါဒ',
+      footerSuffix: 'တို့ကို သဘောတူပြီးဖြစ်ပါသည်။',
+      sheetTitle: 'ဧည့်သည်များအတွက် စည်းကမ်းနှင့် ကိုယ်ရေးအချက်အလက်',
+      sheetSubtitle: 'Table Tap QR Ordering · Simple Way Technology Company Limited',
+      closeLabel: 'ပိတ်မည်',
+    },
+    documents: {
+      privacy: {
+        id: 'privacy',
+        title: 'ကိုယ်ရေးအချက်အလက် မူဝါဒ (Privacy Policy)',
+        shortSummary: 'ဆိုင်ရှင် Google အကောင့်ဒေတာနှင့် ဧည့်သည်အော်ဒါအချက်အလက်များကို လုံခြုံစွာ ထိန်းသိမ်းပုံ',
+        effectiveLabel: 'Simple Way Technology Company Limited · Privacy Policy',
+        clauses: [
+          {
+            heading: '၁။ စုဆောင်းသော အချက်အလက်များ',
+            body: 'ဆိုင်ရှင်များအနေဖြင့် Google Sign-In ဖြင့် ဝင်ရောက်သည့်အခါ အမည်နှင့် အီးမေးလ်လိပ်စာတို့ကို အကောင့်အတည်ပြုရန်နှင့် ဆိုင်စီမံခန့်ခွဲရန်အတွက်သာ သိမ်းဆည်းပါသည်။ ဧည့်သည်များသည် QR စကင်န်ဖတ်၍ မှာယူရာတွင် ကိုယ်ရေးအကောင့်ဖွင့်ရန် မလိုအပ်ဘဲ မှာယူသည့် ဟင်းပွဲနှင့် စားပွဲနံပါတ်ကိုသာ သက်ဆိုင်ရာဆိုင်၏ မီးဖိုချောင်သို့ ပေးပို့ပါသည်။',
+          },
+          {
+            heading: '၂။ ဒေတာအသုံးပြုမှုနှင့် ပြင်ပသို့ မမျှဝေခြင်း',
+            body: 'စုဆောင်းထားသော ဆိုင်မီနူး၊ အော်ဒါမှတ်တမ်းနှင့် Support Chat အချက်အလက်များကို ဝန်ဆောင်မှုပေးရန်နှင့် နည်းပညာပံ့ပိုးမှုပေးရန်အတွက်သာ အသုံးပြုပါသည်။ မည်သည့် ပြင်ပကြော်ငြာကုမ္ပဏီ သို့မဟုတ် တတိယအဖွဲ့အစည်းထံသို့မျှ ရောင်းချခြင်း၊ ငှားရမ်းခြင်း မပြုပါ။',
+          },
+          {
+            heading: '၃။ ဒေတာပိုင်ဆိုင်မှုနှင့် ဖျက်ပစ်ပိုင်ခွင့်',
+            body: 'ဆိုင်ရှင်များသည် မိမိတို့ထည့်သွင်းထားသော ဆိုင်အချက်အလက်၊ မီနူးနှင့် စားပွဲဒေတာများကို အပြည့်အဝ ပိုင်ဆိုင်ပါသည်။ Settings > My Restaurants မှတစ်ဆင့် မလိုအပ်တော့သော ဆိုင်နှင့် ယင်းဆိုင်အောက်ရှိ ဒေတာအားလုံးကို အချိန်မရွေး အပြီးတိုင် ဖျက်ပစ်နိုင်ပါသည်။',
+          },
+          {
+            heading: '၄။ လုံခြုံရေးနှင့် Browser Local Storage',
+            body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ Landing Page ဘာသာစကားရွေးချယ်မှု၊ Theme နှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် ယာယီသိမ်းဆည်းပါသည်။',
+          },
+          {
+            heading: '၅။ ဒေတာပြန်လည်တောင်းယူခွင့်နှင့် အကောင့်အပြီးဖျက်သိမ်းခွင့် (PDPA)',
+            body: 'ဆိုင်ရှင်များသည် မိမိတို့ဆိုင်၏ ဒေတာများကို ပြန်လည်တောင်းယူခြင်း (Data Export) သို့မဟုတ် အကောင့်နှင့်တကွ ဒေတာအားလုံး အပြီးတိုင်ဖျက်သိမ်းပေးရန် App အတွင်းရှိ Support Chat မှတစ်ဆင့် တောင်းဆိုနိုင်ပြီး ရက်ပေါင်း ၃၀ အတွင်း အပြီးသတ် ဆောင်ရွက်ပေးပါမည်။',
+          },
+        ],
+      },
+      terms: {
+        id: 'terms',
+        title: 'ဝန်ဆောင်မှု စည်းကမ်းသတ်မှတ်ချက်များ (Terms of Service)',
+        shortSummary: 'စီးပွားဖြစ် Table Tap SaaS အသုံးပြုခွင့်လိုင်စင်နှင့် ဆိုင်ရှင်၏ တာဝန်ဝတ္တရားများ',
+        effectiveLabel: 'Simple Way Technology Company Limited · Terms of Service',
+        clauses: [
+          {
+            heading: '၁။ စီးပွားဖြစ် အသုံးပြုခွင့်လိုင်စင်',
+            body: 'Simple Way Technology Company Limited သည် စာရင်းသွင်းအသုံးပြုသူ ဆိုင်ရှင်များအား ရွေးချယ်ထားသော Free သို့မဟုတ် Pro Plan ကန့်သတ်ချက်များအတွင်း Table Tap စနစ်ကို စီးပွားဖြစ် ဆိုင်လုပ်ငန်းများတွင် အသုံးပြုခွင့် ပေးအပ်ပါသည်။ Application စနစ်မျက်နှာပြင်တစ်ခုလုံးကို English Default ဘာသာစကားဖြင့် တည်ဆောက်ထားပြီး ဆိုင်ရှင်များအနေဖြင့် မီနူးအမည်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။',
+          },
+          {
+            heading: '၂။ ဆိုင်ရှင်၏ တာဝန်ဝတ္တရားများ',
+            body: 'ဆိုင်ရှင်သည် မီနူးပါ အစားအသောက်အမည်များ၊ ဈေးနှုန်းများ၊ ဓာတ်ပုံမူပိုင်ခွင့်များ၊ အစားအသောက်ဘေးကင်းရေးနှင့် သက်ဆိုင်ရာ အခွန်အခဥပဒေများကို လိုက်နာဆောင်ရွက်ရန် တာဝန်ရှိပါသည်။ မိမိ Google အကောင့်လုံခြုံရေးကိုလည်း ကိုယ်တိုင်ထိန်းသိမ်းရပါမည်။',
+          },
+          {
+            heading: '၃။ စနစ်အဆင့်မြှင့်တင်မှုနှင့် ဝန်ဆောင်မှုရပ်ဆိုင်းခြင်း',
+            body: 'ကုမ္ပဏီသည် စနစ်ပိုင်းဆိုင်ရာ တိုးတက်ကောင်းမွန်စေရန် အဆင့်မြှင့်တင်မှုများ ပြုလုပ်ပိုင်ခွင့်ရှိပါသည်။ စည်းကမ်းချက် ချိုးဖောက်မှု သို့မဟုတ် တရားမဝင်လုပ်ငန်းများတွင် အသုံးပြုကြောင်း တွေ့ရှိပါက အသုံးပြုခွင့်ကို ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းနိုင်ပါသည်။',
+          },
+          {
+            heading: '၄။ မူပိုင်ခွင့်နှင့် တာဝန်ခံမှုကန့်သတ်ချက်',
+            body: 'Table Tap ဆော့ဖ်ဝဲလ်၊ ဒီဇိုင်းနှင့် စနစ်နည်းပညာများ၏ မူပိုင်ခွင့်အားလုံးကို Simple Way Technology Company Limited က ပိုင်ဆိုင်ပါသည်။ စနစ်အသုံးပြုမှုကြောင့် ဖြစ်ပေါ်လာနိုင်သည့် မမျှော်မှန်းနိုင်သော ဆုံးရှုံးမှုများအတွက် တာဝန်ခံမှုသည် လက်ရှိသက်တမ်းအတွင်း ပေးချေထားသော ဝန်ဆောင်မှုကြေး ပမာဏထက် မကျော်လွန်စေရပါ။',
+          },
+          {
+            heading: '၅။ ဝန်ဆောင်မှုတည်ငြိမ်မှုနှင့် ငွေရှင်းမှုတိကျခြင်း',
+            body: 'Cloud စနစ်ကို ၂၄ နာရီ တည်ငြိမ်စွာ အသုံးပြုနိုင်ရန် အကောင်းဆုံး ထိန်းသိမ်းပေးထားသော်လည်း ဆိုင်တွင်း Wi-Fi/အင်တာနက်ပြတ်တောက်မှု သို့မဟုတ် Thermal Printer စက်ချို့ယွင်းမှုများအတွက် ကုမ္ပဏီမှ တာဝန်မယူပါ။ ဧည့်သည်နှင့် ငွေရှင်းခြင်းဆိုင်ရာ အခွန်နှင့် ဈေးနှုန်းတိကျမှုကို ဆိုင်ရှင်မှသာ အတည်ပြုစီမံရပါမည်။',
+          },
+        ],
+      },
+      billing: {
+        id: 'billing',
+        title: 'ငွေပေးချေမှုနှင့် ပြန်အမ်းငွေ မူဝါဒ (Billing & Refund Policy)',
+        shortSummary: 'Free/Pro Plan စျေးနှုန်း၊ သက်တမ်းတိုးခြင်း၊ သက်တမ်းကုန်ဆုံးခြင်းနှင့် ငွေပြန်အမ်းခြင်း',
+        effectiveLabel: 'Simple Way Technology Company Limited · Billing & Refund Policy',
+        clauses: [
+          {
+            heading: '၁။ Plan စျေးနှုန်းနှင့် စာရင်းသွင်းခြင်း',
+            body: 'Free နှင့် Pro Plan တို့၏ လစဉ်၊ နှစ်စဉ်နှင့် တစ်သက်တာ (Lifetime) ဈေးနှုန်းများအပြင် ကန့်သတ်ချက်များကို Admin Plan Settings မှ သတ်မှတ်ထားသည့်အတိုင်း Landing Page နှင့် Settings တို့တွင် ပွင့်လင်းမြင်သာစွာ ဖော်ပြထားပါသည်။',
+          },
+          {
+            heading: '၂။ Pro Plan ဖွင့်လှစ်ခြင်းနှင့် သက်တမ်းကုန်ဆုံးခြင်း',
+            body: 'Pro Plan (လစဉ် / နှစ်စဉ် / Lifetime) အသုံးပြုလိုပါက Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် ငွေပေးချေမှုအတည်ပြုပြီး ချက်ချင်းဖွင့်လှစ်နိုင်ပါသည်။ လစဉ် သို့မဟုတ် နှစ်စဉ် Pro သက်တမ်းကုန်ဆုံးသည့်အခါ ထည့်သွင်းထားသော ဆိုင်၊ စားပွဲနှင့် ဟင်းပွဲဒေတာများကို မဖျက်ပစ်ဘဲ Free Plan ကန့်သတ်ချက်အတွင်းသာ ဆက်လက်ဖွင့်လှစ်ပေးပြီး ကျော်လွန်နေသော အပိုဆိုင်/စားပွဲ/ဟင်းပွဲများကို သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။',
+          },
+          {
+            heading: '၃။ ပယ်ဖျက်ခြင်းနှင့် ငွေပြန်အမ်းခြင်း စည်းမျဉ်း',
+            body: 'နောက်လ/နောက်နှစ် သက်တမ်းတိုးခြင်းကို အချိန်မရွေး ရပ်နားနိုင်ပါသည်။ စနစ်ချို့ယွင်းချက်ကြောင့် ဝန်ဆောင်မှုကို အသုံးမပြုနိုင်သည့် ကိစ္စရပ်များတွင် ငွေပေးချေပြီး ၇ ရက်အတွင်း Admin Support Chat မှတစ်ဆင့် ငွေပြန်အမ်းရန် တောင်းဆိုစစ်ဆေးနိုင်ပါသည်။ ဝန်ဆောင်မှု စတင်အသုံးပြုပြီးနောက် စိတ်ပြောင်း၍ ပယ်ဖျက်ခြင်းအတွက် ကျန်ရှိရက်များကို ငွေပြန်အမ်းမည် မဟုတ်ပါ။',
+          },
+          {
+            heading: '၄။ Graceful Pause ဒေတာထိန်းသိမ်းမှုနှင့် MMK ပြန်အမ်းငွေ ရှင်းလင်းချက်',
+            body: 'Pro Plan သက်တမ်းကုန်ဆုံးပြီးနောက် Graceful Pause အခြေအနေတွင် ဆိုင်၏ Menu နှင့် ဒေတာများကို အနည်းဆုံး ၁၂ လတိတိ လုံခြုံစွာ ထိန်းသိမ်းထားပေးပါမည်။ ၁၂ လကျော်လွန်သည်အထိ အသုံးပြုခြင်းမရှိသော အကောင့်များကို ကြိုတင်အသိပေးပြီးမှသာ Archive ပြုလုပ်နိုင်ပါသည်။ MMK ဖြင့် ပေးသွင်းပြီးသား သက်တမ်းတိုးကြေးများကို ဝန်ဆောင်မှုစတင်ဖွင့်လှစ်ပြီးနောက် ပြန်အမ်းငွေ (Refund) မပေးသော်လည်း စနစ်ချို့ယွင်းမှုကြောင့် ဖြစ်ပေါ်သော ကိစ္စရပ်များကို ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းပေးပါမည်။',
+          },
+        ],
+      },
+      acceptableUse: {
+        id: 'acceptableUse',
+        title: 'သင့်လျော်စွာ အသုံးပြုမှုနှင့် ပံ့ပိုးမှု မူဝါဒ (Acceptable Use & Support)',
+        shortSummary: 'တရားဝင် ဆိုင်လုပ်ငန်းသုံး စည်းကမ်းနှင့် Admin Support ဝန်ဆောင်မှု စံနှုန်းများ',
+        effectiveLabel: 'Simple Way Technology Company Limited · Acceptable Use & Support',
+        clauses: [
+          {
+            heading: '၁။ ခွင့်ပြုထားသော စီးပွားရေးလုပ်ငန်းများ',
+            body: 'Table Tap ကို တရားဝင် စားသောက်ဆိုင်များ၊ ကော်ဖီဆိုင်များ၊ လက်ဖက်ရည်ဆိုင်များ၊ Bar နှင့် Food Court လုပ်ငန်းများတွင် ဧည့်သည်မီနူးနှင့် အော်ဒါစီမံခန့်ခွဲမှုအတွက် အသုံးပြုရန် ရည်ရွယ်ပါသည်။',
+          },
+          {
+            heading: '၂။ တားမြစ်ထားသော လုပ်ဆောင်ချက်များ',
+            body: 'တရားမဝင် ပစ္စည်းများ ရောင်းချခြင်း၊ မသင့်တော်သော ဓာတ်ပုံ/စာသားများ တင်ခြင်း၊ Plan ကန့်သတ်ချက်များကို နည်းပညာဖြင့် ကျော်လွှားရန် ကြိုးပမ်းခြင်းနှင့် Server ဝန်ပိစေမည့် Spam အော်ဒါပို့ခြင်းများကို တင်းကျပ်စွာ တားမြစ်ပါသည်။',
+          },
+          {
+            heading: '၃။ စီးပွားဖြစ် နည်းပညာပံ့ပိုးမှု',
+            body: 'ဆိုင်အသစ်ဖွင့်လှစ်ခြင်း၊ QR ပရင့်ထုတ်ခြင်း၊ Plan အဆင့်မြှင့်ခြင်းနှင့် အသုံးပြုပုံ မေးမြန်းလိုသည်များအတွက် Dashboard အတွင်းရှိ တိုက်ရိုက် Admin Support Chat မှတစ်ဆင့် ဆက်သွယ်အကူအညီ ရယူနိုင်ပါသည်။',
+          },
+        ],
+      },
+    },
+  },
+  en: {
+    plainSummary: {
+      title: 'Quick Summary — 3 Key Promises',
+      subtitle: 'What matters most before you open your Table Tap shop',
+      promises: [
+        'You own your restaurant data — we never sell it to advertisers, and you can request export or deletion anytime.',
+        'If Pro expires, your menu and shop records remain safely kept in Graceful Pause for at least 12 months.',
+        'Diners scan and order in seconds with zero app downloads, zero guest logins, and no extra friction.',
+      ],
+    },
+    changeHighlights: {
+      title: 'What changed in this policy update',
+      bullets: [
+        'Added explicit 12-month Graceful Pause data retention guarantee with prior notice before archiving inactive accounts.',
+        'Clarified MMK billing rules: non-refundable once activated, with 7-day verification for billing or critical technical errors.',
+        'Added PDPA-aligned Data Export and permanent account deletion requests fulfilled within 30 calendar days via Support Chat.',
+      ],
+    },
+    reconsentBanner: {
+      badge: 'Policy Updated',
+      title: 'Updated Commercial Policies Ready for Review',
+      description: 'We clarified retention, refund protection, and data deletion rights. Please review and re-confirm to keep managing your restaurant.',
+      previousLabel: 'Previous version',
+      newLabel: 'Current version',
+    },
+    guestOrderNotice: {
+      footerPrefix: 'By placing an order, you agree to Table Tap’s',
+      termsLink: 'Terms of Service',
+      andWord: 'and',
+      privacyLink: 'Privacy Policy',
+      footerSuffix: '.',
+      sheetTitle: 'Guest Terms & Privacy Notice',
+      sheetSubtitle: 'Table Tap QR Ordering · Simple Way Technology Company Limited',
+      closeLabel: 'Close',
+    },
+    documents: {
+      privacy: {
+        id: 'privacy',
+        title: 'Privacy Policy',
+        shortSummary: 'How we protect owner account credentials, shop catalogs, and accountless guest orders.',
+        effectiveLabel: 'Simple Way Technology Company Limited · Privacy Policy',
+        clauses: [
+          {
+            heading: '1. Information We Collect',
+            body: 'When shop owners sign in via Google Authentication, we store their verified name and email address solely for account identity, multi-branch ownership, and subscription management. Dining guests do not create accounts; only table codes, ordered items, and optional kitchen notes are transmitted to the restaurant.',
+          },
+          {
+            heading: '2. Purpose & Non-Disclosure',
+            body: 'Merchant menus, order tickets, and support conversations are used strictly to operate Table Tap services and provide customer support. Simple Way Technology Company Limited never sells, rents, or brokers merchant or diner data to third-party advertisers.',
+          },
+          {
+            heading: '3. Data Ownership & Permanent Deletion',
+            body: 'Merchants retain full ownership of their restaurant profiles, menus, and operational order records. Owners can permanently delete any restaurant and its associated subcollections (menu items, tables, orders, service requests, and customer history) at any time from Settings > My Restaurants.',
+          },
+          {
+            heading: '4. Encryption & Local Storage',
+            body: 'All traffic uses HTTPS encryption with server-forced Firestore security rules. Browser localStorage is used strictly for landing page language selection, interface theme preferences, and temporary guest receipt tracking.',
+          },
+          {
+            heading: '5. Data Export & Account Deletion Rights (PDPA Alignment)',
+            body: 'Merchants may request a structured export of their shop data or permanent deletion of their account and all associated records at any time via In-App Support Chat; verified requests are completed within 30 calendar days.',
+          },
+        ],
+      },
+      terms: {
+        id: 'terms',
+        title: 'Terms of Service',
+        shortSummary: 'Commercial SaaS license scope, merchant responsibilities, and intellectual property.',
+        effectiveLabel: 'Simple Way Technology Company Limited · Terms of Service',
+        clauses: [
+          {
+            heading: '1. Commercial License Grant',
+            body: 'Simple Way Technology Company Limited grants subscribing merchants a non-exclusive, non-transferable license to use the Table Tap web application across the number of shops, tables, menu items, and features permitted by their active Free or Pro plan. The application interface operates in English by default, while merchants may enter menu items and notes in any Unicode script.',
+          },
+          {
+            heading: '2. Merchant Obligations',
+            body: 'Merchants are solely responsible for menu item accuracy, displayed pricing, local tax compliance, food safety disclosures, and ensuring they hold rights to uploaded food photography. Owners are responsible for securing access to their Google sign-in credentials.',
+          },
+          {
+            heading: '3. Service Updates & Account Enforcement',
+            body: 'We continuously maintain and improve platform reliability. Simple Way Technology Company Limited reserves the right to suspend or terminate accounts engaged in unlawful commerce, fraud, or attempts to circumvent plan limits or security controls.',
+          },
+          {
+            heading: '4. Intellectual Property & Limitation of Liability',
+            body: 'All platform software, interface systems, and trademarks belong to Simple Way Technology Company Limited. To the maximum extent permitted by law, total aggregate liability for any claim arising out of commercial service use shall not exceed the subscription fees paid during the active billing cycle.',
+          },
+          {
+            heading: '5. Platform Availability & Merchant Pricing Accuracy',
+            body: 'While we maintain high-availability cloud hosting, Simple Way Technology Company Limited is not liable for dining room Wi-Fi outages, local ISP disruptions, or third-party thermal printer hardware faults. Merchants remain responsible for verifying order totals, tax rules, and final payment collection at the table.',
+          },
+        ],
+      },
+      billing: {
+        id: 'billing',
+        title: 'Billing & Refund Policy',
+        shortSummary: 'Transparent pricing sync, manual admin upgrade verification, expiry behavior, and refund rules.',
+        effectiveLabel: 'Simple Way Technology Company Limited · Billing & Refund Policy',
+        clauses: [
+          {
+            heading: '1. Live Pricing & Plan Quotas',
+            body: 'Monthly, yearly, and one-time Lifetime pricing in MMK, along with shop, table, menu item, and gallery quotas, reflect the active rates published in the platform Admin Plan Settings.',
+          },
+          {
+            heading: '2. Activation, Renewal & Expiry',
+            body: 'Pro plan upgrades (Monthly, Yearly, or Lifetime) are confirmed directly through the in-dashboard Admin Support Chat. If a timed paid period expires without renewal, all existing restaurant records stay safely preserved while guest ordering stays within Free plan limits and excess shops, tables, or dishes remain temporarily paused until renewal.',
+          },
+          {
+            heading: '3. Cancellation & Refunds',
+            body: 'Merchants may choose not to renew at the end of any billing cycle. Refund requests are honored within 7 calendar days of activation if a verified platform defect prevents core ordering functionality. Change-of-mind cancellations after commercial service activation are non-refundable for the current cycle.',
+          },
+          {
+            heading: '4. Graceful Pause Retention & MMK Refund Clarity',
+            body: 'Upon Pro Plan expiration, your shop menu and records remain safely preserved in Graceful Pause for at least 12 months. Accounts inactive beyond 12 months may be archived only after prior notice. Activated MMK subscription fees are non-refundable for partial periods, except verified billing or critical technical errors reported within 7 days.',
+          },
+        ],
+      },
+      acceptableUse: {
+        id: 'acceptableUse',
+        title: 'Acceptable Use & Support Policy',
+        shortSummary: 'Permitted hospitality operations, prohibited abuse, and direct commercial support channels.',
+        effectiveLabel: 'Simple Way Technology Company Limited · Acceptable Use & Support',
+        clauses: [
+          {
+            heading: '1. Permitted Hospitality Operations',
+            body: 'Table Tap is designed exclusively for legitimate restaurants, cafes, teahouses, bars, bakeries, and food courts operating dine-in or pickup QR ordering.',
+          },
+          {
+            heading: '2. Prohibited Conduct',
+            body: 'Users must not list prohibited or illegal goods, upload abusive media, conduct automated scraping, generate fake spam orders, or attempt unauthorized access to another merchant’s tenant data.',
+          },
+          {
+            heading: '3. Commercial Merchant Support',
+            body: 'Signed-in merchants receive direct onboarding assistance, plan upgrade processing, and technical issue resolution via the built-in Support Chat inside the Owner Dashboard.',
+          },
+        ],
+      },
+    },
+  },
+  th: {
+    plainSummary: {
+      title: 'สรุปย่อ — 3 คำมั่นสัญญาหลัก',
+      subtitle: 'สิ่งสำคัญที่เจ้าของร้านควรรู้ก่อนเริ่มใช้งาน Table Tap',
+      promises: [
+        'ข้อมูลร้านค้าเป็นของคุณ 100% — เราไม่ขายข้อมูลให้ผู้ลงโฆษณา และคุณสามารถขอส่งออกหรือลบข้อมูลได้ตลอดเวลา',
+        'เมื่อแพ็กเกจ Pro หมดอายุ เมนูและข้อมูลร้านจะถูกเก็บรักษาไว้อย่างปลอดภัยในสถานะ Graceful Pause อย่างน้อย 12 เดือน',
+        'ลูกค้าสแกน QR สั่งอาหารได้ทันทีในไม่กี่วินาที ไม่ต้องโหลดแอปและไม่ต้องสมัครบัญชี',
+      ],
+    },
+    changeHighlights: {
+      title: 'สรุปการอัปเดตในนโยบายฉบับนี้',
+      bullets: [
+        'เพิ่มการรับประกันเก็บข้อมูลในสถานะ Graceful Pause อย่างน้อย 12 เดือน พร้อมแจ้งเตือนล่วงหน้าก่อนจัดเก็บถาวร',
+        'ระบุความชัดเจนเรื่องค่าบริการ MMK ที่เปิดใช้งานแล้ว และสิทธิ์ตรวจสอบกรณีระบบขัดข้องหรือเรียกเก็บผิดพลาดภายใน 7 วัน',
+        'เพิ่มสิทธิ์การขอส่งออกข้อมูล (Data Export) และการลบบัญชีถาวรตามแนวทาง PDPA ผ่าน Support Chat ภายใน 30 วัน',
+      ],
+    },
+    reconsentBanner: {
+      badge: 'อัปเดตนโยบาย',
+      title: 'นโยบายและข้อกำหนดมีการปรับปรุงใหม่',
+      description: 'เราได้เพิ่มความชัดเจนเรื่องการเก็บรักษาข้อมูล สิทธิ์การลบข้อมูล และการคืนเงิน โปรดตรวจสอบและยืนยันอีกครั้งเพื่อใช้งานต่อ',
+      previousLabel: 'เวอร์ชันเดิมที่ยอมรับ',
+      newLabel: 'เวอร์ชันล่าสุด',
+    },
+    guestOrderNotice: {
+      footerPrefix: 'การส่งคำสั่งซื้อถือว่าคุณยอมรับ',
+      termsLink: 'ข้อกำหนดการใช้งาน',
+      andWord: 'และ',
+      privacyLink: 'นโยบายความเป็นส่วนตัว',
+      footerSuffix: 'ของ Table Tap',
+      sheetTitle: 'ข้อกำหนดและความเป็นส่วนตัวสำหรับลูกค้า',
+      sheetSubtitle: 'Table Tap QR Ordering · Simple Way Technology Company Limited',
+      closeLabel: 'ปิด',
+    },
+    documents: {
+      privacy: {
+        id: 'privacy',
+        title: 'นโยบายความเป็นส่วนตัว (Privacy Policy)',
+        shortSummary: 'การปกป้องข้อมูลบัญชีเจ้าของร้าน รายการเมนู และข้อมูลคำสั่งซื้อของลูกค้า',
+        effectiveLabel: 'Simple Way Technology Company Limited · Privacy Policy',
+        clauses: [
+          {
+            heading: '1. ข้อมูลที่เราจัดเก็บ',
+            body: 'เมื่อเจ้าของร้านเข้าสู่ระบบด้วย Google ระบบจะจัดเก็บชื่อและอีเมลเพื่อยืนยันตัวตนและจัดการสิทธิ์ร้านค้าเท่านั้น สำหรับลูกค้าที่สแกน QR บนโต๊ะไม่จำเป็นต้องสมัครบัญชี ระบบส่งเฉพาะหมายเลขโต๊ะ รายการอาหาร และหมายเหตุถึงห้องครัวของร้านนั้นๆ',
+          },
+          {
+            heading: '2. วัตถุประสงค์และการไม่เปิดเผยข้อมูล',
+            body: 'ข้อมูลเมนู ออเดอร์ และแชตช่วยเหลือใช้เพื่อการให้บริการและสนับสนุนการใช้งาน Table Tap เท่านั้น Simple Way Technology Company Limited จะไม่จำหน่าย ให้เช่า หรือเผยแพร่ข้อมูลแก่ผู้ลงโฆษณาภายนอก',
+          },
+          {
+            heading: '3. กรรมสิทธิ์และสิทธิ์ในการลบข้อมูล',
+            body: 'เจ้าของร้านเป็นเจ้าของข้อมูลร้าน เมนู และประวัติออเดอร์ทั้งหมด สามารถลบข้อมูลร้านและรายการย่อยทั้งหมดออกจากระบบได้ถาวรทุกเมื่อผ่านเมนู Settings > My Restaurants',
+          },
+          {
+            heading: '4. การเข้ารหัสและการจัดเก็บในเบราว์เซอร์',
+            body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษาของหน้าแรก ธีมสี และใบเสร็จออเดอร์ชั่วคราวของลูกค้า',
+          },
+          {
+            heading: '5. สิทธิ์ในการขอรับข้อมูลและการลบบัญชีถาวร (PDPA)',
+            body: 'เจ้าของร้านสามารถขอส่งออกข้อมูลร้านค้า (Data Export) หรือขอลบบัญชีและข้อมูลทั้งหมดอย่างถาวรได้ทุกเมื่อผ่าน Support Chat ภายในแอป โดยคำขอที่ยืนยันตัวตนแล้วจะดำเนินการให้แล้วเสร็จภายใน 30 วัน',
+          },
+        ],
+      },
+      terms: {
+        id: 'terms',
+        title: 'ข้อกำหนดการใช้งาน (Terms of Service)',
+        shortSummary: 'สิทธิ์การใช้งานเชิงพาณิชย์ ความรับผิดชอบของร้านค้า และทรัพย์สินทางปัญญา',
+        effectiveLabel: 'Simple Way Technology Company Limited · Terms of Service',
+        clauses: [
+          {
+            heading: '1. สิทธิ์การใช้งานเชิงพาณิชย์',
+            body: 'Simple Way Technology Company Limited มอบสิทธิ์การใช้งานระบบ Table Tap แก่เจ้าของร้านตามขอบเขตจำนวนร้าน โต๊ะ รายการอาหาร และฟีเจอร์ของแพ็กเกจ Free หรือ Pro ที่ใช้งานอยู่ โดยอินเทอร์เฟซของแอปพลิเคชันใช้ภาษาอังกฤษเป็นค่าเริ่มต้น และร้านค้าสามารถกรอกชื่อเมนูหรือหมายเหตุเป็นภาษาใดก็ได้',
+          },
+          {
+            heading: '2. ความรับผิดชอบของผู้ประกอบการ',
+            body: 'เจ้าของร้านรับผิดชอบความถูกต้องของรายการอาหาร ราคา ภาษีอากร มาตรฐานสุขอนามัย รวมถึงลิขสิทธิ์ภาพอาหารที่อัปโหลด และต้องดูแลความปลอดภัยของบัญชี Google ที่ใช้เข้าสู่ระบบ',
+          },
+          {
+            heading: '3. การอัปเดตระบบและการระงับบัญชี',
+            body: 'บริษัทมีสิทธิ์ปรับปรุงและอัปเดตระบบอย่างต่อเนื่อง และขอสงวนสิทธิ์ในการระงับหรือยกเลิกบัญชีหากพบการใช้งานที่ผิดกฎหมาย ฉ้อโกง หรือพยายามหลีกเลี่ยงข้อจำกัดของแพ็กเกจ',
+          },
+          {
+            heading: '4. ทรัพย์สินทางปัญญาและข้อจำกัดความรับผิด',
+            body: 'ซอฟต์แวร์ ระบบงาน และเครื่องหมายการค้าทั้งหมดเป็นทรัพย์สินของ Simple Way Technology Company Limited ความรับผิดชอบสูงสุดต่อความเสียหายใดๆ จะไม่เกินยอดค่าบริการที่ชำระจริงในรอบบิลปัจจุบัน',
+          },
+          {
+            heading: '5. ความเสถียรของระบบและความถูกต้องในการคิดเงิน',
+            body: 'บริษัทดูแลระบบคลาวด์ให้พร้อมใช้งานอย่างเต็มความสามารถ แต่ไม่รับผิดชอบต่อปัญหาอินเทอร์เน็ตภายในร้านหรือความขัดข้องของเครื่องพิมพ์ความร้อนของร้านค้า เจ้าของร้านเป็นผู้ตรวจสอบความถูกต้องของยอดบิล ภาษี และการรับชำระเงินจากลูกค้าโดยตรง',
+          },
+        ],
+      },
+      billing: {
+        id: 'billing',
+        title: 'นโยบายการชำระเงินและการคืนเงิน (Billing & Refund Policy)',
+        shortSummary: 'อัตราค่าบริการแบบเรียลไทม์ การเปิดใช้งาน การหมดอายุ และการขอคืนเงิน',
+        effectiveLabel: 'Simple Way Technology Company Limited · Billing & Refund Policy',
+        clauses: [
+          {
+            heading: '1. อัตราค่าบริการและโควตาแพ็กเกจ',
+            body: 'ราคาแพ็กเกจแบบรายเดือน รายปี และตลอดชีพ (Lifetime) ในสกุลเงิน MMK รวมถึงโควตาจำนวนร้าน โต๊ะ เมนู และภาพถ่าย แสดงผลตรงตามค่าที่กำหนดล่าสุดในระบบ Admin Plan Settings',
+          },
+          {
+            heading: '2. การเปิดใช้งานและการหมดอายุ',
+            body: 'การอัปเกรดหรือต่ออายุ Pro Plan (รายเดือน / รายปี / ตลอดชีพ) ดำเนินการผ่าน Admin Support Chat ภายในแดชบอร์ด หากแพ็กเกจแบบมีกำหนดระยะเวลาหมดอายุ ข้อมูลร้านและเมนูเดิมจะไม่ถูกลบ แต่สิทธิ์การใช้งานจะถูกจำกัดให้อยู่ภายใต้โควตาของ Free Plan โดยร้าน โต๊ะ หรือรายการอาหารที่เกินโควตาจะถูกพักการใช้งานชั่วคราวจนกว่าจะต่ออายุ',
+          },
+          {
+            heading: '3. การยกเลิกและการคืนเงิน',
+            body: 'ร้านค้าสามารถหยุดต่ออายุในรอบถัดไปได้ทุกเมื่อ หากเกิดข้อผิดพลาดทางเทคนิคของระบบจนไม่สามารถใช้งานได้ สามารถแจ้งตรวจสอบเพื่อขอคืนเงินภายใน 7 วันนับจากวันที่เปิดใช้งาน ส่วนกรณีเปลี่ยนใจหลังเปิดใช้งานแล้วจะไม่สามารถขอคืนเงินสำหรับรอบบิลปัจจุบันได้',
+          },
+          {
+            heading: '4. การเก็บรักษาข้อมูล Graceful Pause และการคืนเงิน MMK',
+            body: 'เมื่อแพ็กเกจ Pro หมดอายุ ข้อมูลเมนูและร้านค้าของคุณจะถูกเก็บรักษาไว้อย่างปลอดภัยในสถานะ Graceful Pause อย่างน้อย 12 เดือน บัญชีที่ไม่มีการใช้งานเกิน 12 เดือนอาจถูกจัดเก็บถาวรหลังจากแจ้งเตือนล่วงหน้า ค่าบริการที่เปิดใช้งานแล้วไม่สามารถขอคืนเงินบางส่วนได้ ยกเว้นกรณีระบบขัดข้องหรือเรียกเก็บเงินผิดพลาดที่แจ้งภายใน 7 วัน',
+          },
+        ],
+      },
+      acceptableUse: {
+        id: 'acceptableUse',
+        title: 'นโยบายการใช้งานที่เหมาะสมและการสนับสนุน (Acceptable Use)',
+        shortSummary: 'ประเภทธุรกิจที่อนุญาต ข้อห้ามด้านการใช้งาน และช่องทางช่วยเหลือร้านค้า',
+        effectiveLabel: 'Simple Way Technology Company Limited · Acceptable Use & Support',
+        clauses: [
+          {
+            heading: '1. ธุรกิจที่รองรับ',
+            body: 'Table Tap ออกแบบมาสำหรับร้านอาหาร คาเฟ่ ร้านน้ำชา เบเกอรี่ บาร์ และศูนย์อาหารที่ให้บริการสั่งอาหารผ่าน QR อย่างถูกกฎหมาย',
+          },
+          {
+            heading: '2. พฤติกรรมต้องห้าม',
+            body: 'ห้ามจำหน่ายสินค้าผิดกฎหมาย อัปโหลดสื่อที่ไม่เหมาะสม ใช้บอตดูดข้อมูล สร้างออเดอร์สแปม หรือพยายามเข้าถึงข้อมูลของร้านค้าอื่นโดยไม่ได้รับอนุญาต',
+          },
+          {
+            heading: '3. การสนับสนุนลูกค้าธุรกิจ',
+            body: 'เจ้าของร้านที่เข้าสู่ระบบแล้วสามารถติดต่อทีม Admin ผ่าน Live Support Chat ในแดชบอร์ดเพื่อขอคำแนะนำการตั้งค่า การอัปเกรด และแก้ไขปัญหาทางเทคนิค',
+          },
+        ],
+      },
+    },
+  },
+};
 
 export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
   my: {
@@ -500,96 +955,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       lead: 'ဝန်ဆောင်မှု အသုံးပြုသူ ဆိုင်ရှင်များနှင့် ဧည့်သည်များအတွက် ဒေတာလုံခြုံရေး၊ စည်းကမ်းသတ်မှတ်ချက်၊ ငွေပေးချေမှုနှင့် ပြန်အမ်းငွေ မူဝါဒများကို အပြည့်အစုံ ဖတ်ရှုနိုင်ပါသည်။',
       readAction: 'အပြည့်အစုံ ဖတ်ရှုရန်',
       closeLabel: 'ပိတ်မည်',
-      documents: {
-        privacy: {
-          id: 'privacy',
-          title: 'ကိုယ်ရေးအချက်အလက် မူဝါဒ (Privacy Policy)',
-          shortSummary: 'ဆိုင်ရှင် Google အကောင့်ဒေတာနှင့် ဧည့်သည်အော်ဒါအချက်အလက်များကို လုံခြုံစွာ ထိန်းသိမ်းပုံ',
-          effectiveLabel: 'Simple Way Technology Company Limited · Privacy Policy',
-          clauses: [
-            {
-              heading: '၁။ စုဆောင်းသော အချက်အလက်များ',
-              body: 'ဆိုင်ရှင်များအနေဖြင့် Google Sign-In ဖြင့် ဝင်ရောက်သည့်အခါ အမည်နှင့် အီးမေးလ်လိပ်စာတို့ကို အကောင့်အတည်ပြုရန်နှင့် ဆိုင်စီမံခန့်ခွဲရန်အတွက်သာ သိမ်းဆည်းပါသည်။ ဧည့်သည်များသည် QR စကင်န်ဖတ်၍ မှာယူရာတွင် ကိုယ်ရေးအကောင့်ဖွင့်ရန် မလိုအပ်ဘဲ မှာယူသည့် ဟင်းပွဲနှင့် စားပွဲနံပါတ်ကိုသာ သက်ဆိုင်ရာဆိုင်၏ မီးဖိုချောင်သို့ ပေးပို့ပါသည်။',
-            },
-            {
-              heading: '၂။ ဒေတာအသုံးပြုမှုနှင့် ပြင်ပသို့ မမျှဝေခြင်း',
-              body: 'စုဆောင်းထားသော ဆိုင်မီနူး၊ အော်ဒါမှတ်တမ်းနှင့် Support Chat အချက်အလက်များကို ဝန်ဆောင်မှုပေးရန်နှင့် နည်းပညာပံ့ပိုးမှုပေးရန်အတွက်သာ အသုံးပြုပါသည်။ မည်သည့် ပြင်ပကြော်ငြာကုမ္ပဏီ သို့မဟုတ် တတိယအဖွဲ့အစည်းထံသို့မျှ ရောင်းချခြင်း၊ ငှားရမ်းခြင်း မပြုပါ။',
-            },
-            {
-              heading: '၃။ ဒေတာပိုင်ဆိုင်မှုနှင့် ဖျက်ပစ်ပိုင်ခွင့်',
-              body: 'ဆိုင်ရှင်များသည် မိမိတို့ထည့်သွင်းထားသော ဆိုင်အချက်အလက်၊ မီနူးနှင့် စားပွဲဒေတာများကို အပြည့်အဝ ပိုင်ဆိုင်ပါသည်။ Settings > My Restaurants မှတစ်ဆင့် မလိုအပ်တော့သော ဆိုင်နှင့် ယင်းဆိုင်အောက်ရှိ ဒေတာအားလုံးကို အချိန်မရွေး အပြီးတိုင် ဖျက်ပစ်နိုင်ပါသည်။',
-            },
-            {
-              heading: '၄။ လုံခြုံရေးနှင့် Browser Local Storage',
-              body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ Landing Page ဘာသာစကားရွေးချယ်မှု၊ Theme နှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် ယာယီသိမ်းဆည်းပါသည်။',
-            },
-          ],
-        },
-        terms: {
-          id: 'terms',
-          title: 'ဝန်ဆောင်မှု စည်းကမ်းသတ်မှတ်ချက်များ (Terms of Service)',
-          shortSummary: 'စီးပွားဖြစ် Table Tap SaaS အသုံးပြုခွင့်လိုင်စင်နှင့် ဆိုင်ရှင်၏ တာဝန်ဝတ္တရားများ',
-          effectiveLabel: 'Simple Way Technology Company Limited · Terms of Service',
-          clauses: [
-            {
-              heading: '၁။ စီးပွားဖြစ် အသုံးပြုခွင့်လိုင်စင်',
-              body: 'Simple Way Technology Company Limited သည် စာရင်းသွင်းအသုံးပြုသူ ဆိုင်ရှင်များအား ရွေးချယ်ထားသော Free သို့မဟုတ် Pro Plan ကန့်သတ်ချက်များအတွင်း Table Tap စနစ်ကို စီးပွားဖြစ် ဆိုင်လုပ်ငန်းများတွင် အသုံးပြုခွင့် ပေးအပ်ပါသည်။ Application စနစ်မျက်နှာပြင်တစ်ခုလုံးကို English Default ဘာသာစကားဖြင့် တည်ဆောက်ထားပြီး ဆိုင်ရှင်များအနေဖြင့် မီနူးအမည်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။',
-            },
-            {
-              heading: '၂။ ဆိုင်ရှင်၏ တာဝန်ဝတ္တရားများ',
-              body: 'ဆိုင်ရှင်သည် မီနူးပါ အစားအသောက်အမည်များ၊ ဈေးနှုန်းများ၊ ဓာတ်ပုံမူပိုင်ခွင့်များ၊ အစားအသောက်ဘေးကင်းရေးနှင့် သက်ဆိုင်ရာ အခွန်အခဥပဒေများကို လိုက်နာဆောင်ရွက်ရန် တာဝန်ရှိပါသည်။ မိမိ Google အကောင့်လုံခြုံရေးကိုလည်း ကိုယ်တိုင်ထိန်းသိမ်းရပါမည်။',
-            },
-            {
-              heading: '၃။ စနစ်အဆင့်မြှင့်တင်မှုနှင့် ဝန်ဆောင်မှုရပ်ဆိုင်းခြင်း',
-              body: 'ကုမ္ပဏီသည် စနစ်ပိုင်းဆိုင်ရာ တိုးတက်ကောင်းမွန်စေရန် အဆင့်မြှင့်တင်မှုများ ပြုလုပ်ပိုင်ခွင့်ရှိပါသည်။ စည်းကမ်းချက် ချိုးဖောက်မှု သို့မဟုတ် တရားမဝင်လုပ်ငန်းများတွင် အသုံးပြုကြောင်း တွေ့ရှိပါက အသုံးပြုခွင့်ကို ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းနိုင်ပါသည်။',
-            },
-            {
-              heading: '၄။ မူပိုင်ခွင့်နှင့် တာဝန်ခံမှုကန့်သတ်ချက်',
-              body: 'Table Tap ဆော့ဖ်ဝဲလ်၊ ဒီဇိုင်းနှင့် စနစ်နည်းပညာများ၏ မူပိုင်ခွင့်အားလုံးကို Simple Way Technology Company Limited က ပိုင်ဆိုင်ပါသည်။ စနစ်အသုံးပြုမှုကြောင့် ဖြစ်ပေါ်လာနိုင်သည့် မမျှော်မှန်းနိုင်သော ဆုံးရှုံးမှုများအတွက် တာဝန်ခံမှုသည် လက်ရှိသက်တမ်းအတွင်း ပေးချေထားသော ဝန်ဆောင်မှုကြေး ပမာဏထက် မကျော်လွန်စေရပါ။',
-            },
-          ],
-        },
-        billing: {
-          id: 'billing',
-          title: 'ငွေပေးချေမှုနှင့် ပြန်အမ်းငွေ မူဝါဒ (Billing & Refund Policy)',
-          shortSummary: 'Free/Pro Plan စျေးနှုန်း၊ သက်တမ်းတိုးခြင်း၊ သက်တမ်းကုန်ဆုံးခြင်းနှင့် ငွေပြန်အမ်းခြင်း',
-          effectiveLabel: 'Simple Way Technology Company Limited · Billing & Refund Policy',
-          clauses: [
-            {
-              heading: '၁။ Plan စျေးနှုန်းနှင့် စာရင်းသွင်းခြင်း',
-              body: 'Free နှင့် Pro Plan တို့၏ လစဉ်၊ နှစ်စဉ်နှင့် တစ်သက်တာ (Lifetime) ဈေးနှုန်းများအပြင် ကန့်သတ်ချက်များကို Admin Plan Settings မှ သတ်မှတ်ထားသည့်အတိုင်း Landing Page နှင့် Settings တို့တွင် ပွင့်လင်းမြင်သာစွာ ဖော်ပြထားပါသည်။',
-            },
-            {
-              heading: '၂။ Pro Plan ဖွင့်လှစ်ခြင်းနှင့် သက်တမ်းကုန်ဆုံးခြင်း',
-              body: 'Pro Plan (လစဉ် / နှစ်စဉ် / Lifetime) အသုံးပြုလိုပါက Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် ငွေပေးချေမှုအတည်ပြုပြီး ချက်ချင်းဖွင့်လှစ်နိုင်ပါသည်။ လစဉ် သို့မဟုတ် နှစ်စဉ် Pro သက်တမ်းကုန်ဆုံးသည့်အခါ ထည့်သွင်းထားသော ဆိုင်၊ စားပွဲနှင့် ဟင်းပွဲဒေတာများကို မဖျက်ပစ်ဘဲ Free Plan ကန့်သတ်ချက်အတွင်းသာ ဆက်လက်ဖွင့်လှစ်ပေးပြီး ကျော်လွန်နေသော အပိုဆိုင်/စားပွဲ/ဟင်းပွဲများကို သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။',
-            },
-            {
-              heading: '၃။ ပယ်ဖျက်ခြင်းနှင့် ငွေပြန်အမ်းခြင်း စည်းမျဉ်း',
-              body: 'နောက်လ/နောက်နှစ် သက်တမ်းတိုးခြင်းကို အချိန်မရွေး ရပ်နားနိုင်ပါသည်။ စနစ်ချို့ယွင်းချက်ကြောင့် ဝန်ဆောင်မှုကို အသုံးမပြုနိုင်သည့် ကိစ္စရပ်များတွင် ငွေပေးချေပြီး ၇ ရက်အတွင်း Admin Support Chat မှတစ်ဆင့် ငွေပြန်အမ်းရန် တောင်းဆိုစစ်ဆေးနိုင်ပါသည်။ ဝန်ဆောင်မှု စတင်အသုံးပြုပြီးနောက် စိတ်ပြောင်း၍ ပယ်ဖျက်ခြင်းအတွက် ကျန်ရှိရက်များကို ငွေပြန်အမ်းမည် မဟုတ်ပါ။',
-            },
-          ],
-        },
-        acceptableUse: {
-          id: 'acceptableUse',
-          title: 'သင့်လျော်စွာ အသုံးပြုမှုနှင့် ပံ့ပိုးမှု မူဝါဒ (Acceptable Use & Support)',
-          shortSummary: 'တရားဝင် ဆိုင်လုပ်ငန်းသုံး စည်းကမ်းနှင့် Admin Support ဝန်ဆောင်မှု စံနှုန်းများ',
-          effectiveLabel: 'Simple Way Technology Company Limited · Acceptable Use & Support',
-          clauses: [
-            {
-              heading: '၁။ ခွင့်ပြုထားသော စီးပွားရေးလုပ်ငန်းများ',
-              body: 'Table Tap ကို တရားဝင် စားသောက်ဆိုင်များ၊ ကော်ဖီဆိုင်များ၊ လက်ဖက်ရည်ဆိုင်များ၊ Bar နှင့် Food Court လုပ်ငန်းများတွင် ဧည့်သည်မီနူးနှင့် အော်ဒါစီမံခန့်ခွဲမှုအတွက် အသုံးပြုရန် ရည်ရွယ်ပါသည်။',
-            },
-            {
-              heading: '၂။ တားမြစ်ထားသော လုပ်ဆောင်ချက်များ',
-              body: 'တရားမဝင် ပစ္စည်းများ ရောင်းချခြင်း၊ မသင့်တော်သော ဓာတ်ပုံ/စာသားများ တင်ခြင်း၊ Plan ကန့်သတ်ချက်များကို နည်းပညာဖြင့် ကျော်လွှားရန် ကြိုးပမ်းခြင်းနှင့် Server ဝန်ပိစေမည့် Spam အော်ဒါပို့ခြင်းများကို တင်းကျပ်စွာ တားမြစ်ပါသည်။',
-            },
-            {
-              heading: '၃။ စီးပွားဖြစ် နည်းပညာပံ့ပိုးမှု',
-              body: 'ဆိုင်အသစ်ဖွင့်လှစ်ခြင်း၊ QR ပရင့်ထုတ်ခြင်း၊ Plan အဆင့်မြှင့်ခြင်းနှင့် အသုံးပြုပုံ မေးမြန်းလိုသည်များအတွက် Dashboard အတွင်းရှိ တိုက်ရိုက် Admin Support Chat မှတစ်ဆင့် ဆက်သွယ်အကူအညီ ရယူနိုင်ပါသည်။',
-            },
-          ],
-        },
-      },
+      documents: POLICY_BUNDLES.my.documents,
     },
     faq: {
       badge: 'ဆိုင်ရှင်များ မေးလေ့ရှိသော မေးခွန်းများ',
@@ -946,96 +1312,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       lead: 'Review our complete Privacy Policy, Terms of Service, Billing & Refund Policy, and Acceptable Use standards before deploying across your dining rooms.',
       readAction: 'Read Policy',
       closeLabel: 'Close',
-      documents: {
-        privacy: {
-          id: 'privacy',
-          title: 'Privacy Policy',
-          shortSummary: 'How we protect owner account credentials, shop catalogs, and accountless guest orders.',
-          effectiveLabel: 'Simple Way Technology Company Limited · Privacy Policy',
-          clauses: [
-            {
-              heading: '1. Information We Collect',
-              body: 'When shop owners sign in via Google Authentication, we store their verified name and email address solely for account identity, multi-branch ownership, and subscription management. Dining guests do not create accounts; only table codes, ordered items, and optional kitchen notes are transmitted to the restaurant.',
-            },
-            {
-              heading: '2. Purpose & Non-Disclosure',
-              body: 'Merchant menus, order tickets, and support conversations are used strictly to operate Table Tap services and provide customer support. Simple Way Technology Company Limited never sells, rents, or brokers merchant or diner data to third-party advertisers.',
-            },
-            {
-              heading: '3. Data Ownership & Permanent Deletion',
-              body: 'Merchants retain full ownership of their restaurant profiles, menus, and operational order records. Owners can permanently delete any restaurant and its associated subcollections (menu items, tables, orders, service requests, and customer history) at any time from Settings > My Restaurants.',
-            },
-            {
-              heading: '4. Encryption & Local Storage',
-              body: 'All traffic uses HTTPS encryption with server-enforced Firestore security rules. Browser localStorage is used strictly for landing page language selection, interface theme preferences, and temporary guest receipt tracking.',
-            },
-          ],
-        },
-        terms: {
-          id: 'terms',
-          title: 'Terms of Service',
-          shortSummary: 'Commercial SaaS license scope, merchant responsibilities, and intellectual property.',
-          effectiveLabel: 'Simple Way Technology Company Limited · Terms of Service',
-          clauses: [
-            {
-              heading: '1. Commercial License Grant',
-              body: 'Simple Way Technology Company Limited grants subscribing merchants a non-exclusive, non-transferable license to use the Table Tap web application across the number of shops, tables, menu items, and features permitted by their active Free or Pro plan. The application interface operates in English by default, while merchants may enter menu items and notes in any Unicode script.',
-            },
-            {
-              heading: '2. Merchant Obligations',
-              body: 'Merchants are solely responsible for menu item accuracy, displayed pricing, local tax compliance, food safety disclosures, and ensuring they hold rights to uploaded food photography. Owners are responsible for securing access to their Google sign-in credentials.',
-            },
-            {
-              heading: '3. Service Updates & Account Enforcement',
-              body: 'We continuously maintain and improve platform reliability. Simple Way Technology Company Limited reserves the right to suspend or terminate accounts engaged in unlawful commerce, fraud, or attempts to circumvent plan limits or security controls.',
-            },
-            {
-              heading: '4. Intellectual Property & Limitation of Liability',
-              body: 'All platform software, interface systems, and trademarks belong to Simple Way Technology Company Limited. To the maximum extent permitted by law, total aggregate liability for any claim arising out of commercial service use shall not exceed the subscription fees paid during the active billing cycle.',
-            },
-          ],
-        },
-        billing: {
-          id: 'billing',
-          title: 'Billing & Refund Policy',
-          shortSummary: 'Transparent pricing sync, manual admin upgrade verification, expiry behavior, and refund rules.',
-          effectiveLabel: 'Simple Way Technology Company Limited · Billing & Refund Policy',
-          clauses: [
-            {
-              heading: '1. Live Pricing & Plan Quotas',
-              body: 'Monthly, yearly, and one-time Lifetime pricing in MMK, along with shop, table, menu item, and gallery quotas, reflect the active rates published in the platform Admin Plan Settings.',
-            },
-            {
-              heading: '2. Activation, Renewal & Expiry',
-              body: 'Pro plan upgrades (Monthly, Yearly, or Lifetime) are confirmed directly through the in-dashboard Admin Support Chat. If a timed paid period expires without renewal, all existing restaurant records stay safely preserved while guest ordering stays within Free plan limits and excess shops, tables, or dishes remain temporarily paused until renewal.',
-            },
-            {
-              heading: '3. Cancellation & Refunds',
-              body: 'Merchants may choose not to renew at the end of any billing cycle. Refund requests are honored within 7 calendar days of activation if a verified platform defect prevents core ordering functionality. Change-of-mind cancellations after commercial service activation are non-refundable for the current cycle.',
-            },
-          ],
-        },
-        acceptableUse: {
-          id: 'acceptableUse',
-          title: 'Acceptable Use & Support Policy',
-          shortSummary: 'Permitted hospitality operations, prohibited abuse, and direct commercial support channels.',
-          effectiveLabel: 'Simple Way Technology Company Limited · Acceptable Use & Support',
-          clauses: [
-            {
-              heading: '1. Permitted Hospitality Operations',
-              body: 'Table Tap is designed exclusively for legitimate restaurants, cafes, teahouses, bars, bakeries, and food courts operating dine-in or pickup QR ordering.',
-            },
-            {
-              heading: '2. Prohibited Conduct',
-              body: 'Users must not list prohibited or illegal goods, upload abusive media, conduct automated scraping, generate fake spam orders, or attempt unauthorized access to another merchant’s tenant data.',
-            },
-            {
-              heading: '3. Commercial Merchant Support',
-              body: 'Signed-in merchants receive direct onboarding assistance, plan upgrade processing, and technical issue resolution via the built-in Support Chat inside the Owner Dashboard.',
-            },
-          ],
-        },
-      },
+      documents: POLICY_BUNDLES.en.documents,
     },
     faq: {
       badge: 'COMMON QUESTIONS',
@@ -1386,96 +1663,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       lead: 'ศึกษาข้อมูลครบถ้วนเกี่ยวกับนโยบายความเป็นส่วนตัว ข้อกำหนดการใช้งาน การชำระเงินและการคืนเงิน รวมถึงแนวทางการใช้งานที่เหมาะสม',
       readAction: 'อ่านรายละเอียด',
       closeLabel: 'ปิด',
-      documents: {
-        privacy: {
-          id: 'privacy',
-          title: 'นโยบายความเป็นส่วนตัว (Privacy Policy)',
-          shortSummary: 'การปกป้องข้อมูลบัญชีเจ้าของร้าน รายการเมนู และข้อมูลคำสั่งซื้อของลูกค้า',
-          effectiveLabel: 'Simple Way Technology Company Limited · Privacy Policy',
-          clauses: [
-            {
-              heading: '1. ข้อมูลที่เราจัดเก็บ',
-              body: 'เมื่อเจ้าของร้านเข้าสู่ระบบด้วย Google ระบบจะจัดเก็บชื่อและอีเมลเพื่อยืนยันตัวตนและจัดการสิทธิ์ร้านค้าเท่านั้น สำหรับลูกค้าที่สแกน QR บนโต๊ะไม่จำเป็นต้องสมัครบัญชี ระบบส่งเฉพาะหมายเลขโต๊ะ รายการอาหาร และหมายเหตุถึงห้องครัวของร้านนั้นๆ',
-            },
-            {
-              heading: '2. วัตถุประสงค์และการไม่เปิดเผยข้อมูล',
-              body: 'ข้อมูลเมนู ออเดอร์ และแชตช่วยเหลือใช้เพื่อการให้บริการและสนับสนุนการใช้งาน Table Tap เท่านั้น Simple Way Technology Company Limited จะไม่จำหน่าย ให้เช่า หรือเผยแพร่ข้อมูลแก่ผู้ลงโฆษณาภายนอก',
-            },
-            {
-              heading: '3. กรรมสิทธิ์และสิทธิ์ในการลบข้อมูล',
-              body: 'เจ้าของร้านเป็นเจ้าของข้อมูลร้าน เมนู และประวัติออเดอร์ทั้งหมด สามารถลบข้อมูลร้านและรายการย่อยทั้งหมดออกจากระบบได้ถาวรทุกเมื่อผ่านเมนู Settings > My Restaurants',
-            },
-            {
-              heading: '4. การเข้ารหัสและการจัดเก็บในเบราว์เซอร์',
-              body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษาของหน้าแรก ธีมสี และใบเสร็จออเดอร์ชั่วคราวของลูกค้า',
-            },
-          ],
-        },
-        terms: {
-          id: 'terms',
-          title: 'ข้อกำหนดการใช้งาน (Terms of Service)',
-          shortSummary: 'สิทธิ์การใช้งานเชิงพาณิชย์ ความรับผิดชอบของร้านค้า และทรัพย์สินทางปัญญา',
-          effectiveLabel: 'Simple Way Technology Company Limited · Terms of Service',
-          clauses: [
-            {
-              heading: '1. สิทธิ์การใช้งานเชิงพาณิชย์',
-              body: 'Simple Way Technology Company Limited มอบสิทธิ์การใช้งานระบบ Table Tap แก่เจ้าของร้านตามขอบเขตจำนวนร้าน โต๊ะ รายการอาหาร และฟีเจอร์ของแพ็กเกจ Free หรือ Pro ที่ใช้งานอยู่ โดยอินเทอร์เฟซของแอปพลิเคชันใช้ภาษาอังกฤษเป็นค่าเริ่มต้น และร้านค้าสามารถกรอกชื่อเมนูหรือหมายเหตุเป็นภาษาใดก็ได้',
-            },
-            {
-              heading: '2. ความรับผิดชอบของผู้ประกอบการ',
-              body: 'เจ้าของร้านรับผิดชอบความถูกต้องของรายการอาหาร ราคา ภาษีอากร มาตรฐานสุขอนามัย รวมถึงลิขสิทธิ์ภาพอาหารที่อัปโหลด และต้องดูแลความปลอดภัยของบัญชี Google ที่ใช้เข้าสู่ระบบ',
-            },
-            {
-              heading: '3. การอัปเดตระบบและการระงับบัญชี',
-              body: 'บริษัทมีสิทธิ์ปรับปรุงและอัปเดตระบบอย่างต่อเนื่อง และขอสงวนสิทธิ์ในการระงับหรือยกเลิกบัญชีหากพบการใช้งานที่ผิดกฎหมาย ฉ้อโกง หรือพยายามหลีกเลี่ยงข้อจำกัดของแพ็กเกจ',
-            },
-            {
-              heading: '4. ทรัพย์สินทางปัญญาและข้อจำกัดความรับผิด',
-              body: 'ซอฟต์แวร์ ระบบงาน และเครื่องหมายการค้าทั้งหมดเป็นทรัพย์สินของ Simple Way Technology Company Limited ความรับผิดชอบสูงสุดต่อความเสียหายใดๆ จะไม่เกินยอดค่าบริการที่ชำระจริงในรอบบิลปัจจุบัน',
-            },
-          ],
-        },
-        billing: {
-          id: 'billing',
-          title: 'นโยบายการชำระเงินและการคืนเงิน (Billing & Refund Policy)',
-          shortSummary: 'อัตราค่าบริการแบบเรียลไทม์ การเปิดใช้งาน การหมดอายุ และการขอคืนเงิน',
-          effectiveLabel: 'Simple Way Technology Company Limited · Billing & Refund Policy',
-          clauses: [
-            {
-              heading: '1. อัตราค่าบริการและโควตาแพ็กเกจ',
-              body: 'ราคาแพ็กเกจแบบรายเดือน รายปี และตลอดชีพ (Lifetime) ในสกุลเงิน MMK รวมถึงโควตาจำนวนร้าน โต๊ะ เมนู และภาพถ่าย แสดงผลตรงตามค่าที่กำหนดล่าสุดในระบบ Admin Plan Settings',
-            },
-            {
-              heading: '2. การเปิดใช้งานและการหมดอายุ',
-              body: 'การอัปเกรดหรือต่ออายุ Pro Plan (รายเดือน / รายปี / ตลอดชีพ) ดำเนินการผ่าน Admin Support Chat ภายในแดชบอร์ด หากแพ็กเกจแบบมีกำหนดระยะเวลาหมดอายุ ข้อมูลร้านและเมนูเดิมจะไม่ถูกลบ แต่สิทธิ์การใช้งานจะถูกจำกัดให้อยู่ภายใต้โควตาของ Free Plan โดยร้าน โต๊ะ หรือรายการอาหารที่เกินโควตาจะถูกพักการใช้งานชั่วคราวจนกว่าจะต่ออายุ',
-            },
-            {
-              heading: '3. การยกเลิกและการคืนเงิน',
-              body: 'ร้านค้าสามารถหยุดต่ออายุในรอบถัดไปได้ทุกเมื่อ หากเกิดข้อผิดพลาดทางเทคนิคของระบบจนไม่สามารถใช้งานได้ สามารถแจ้งตรวจสอบเพื่อขอคืนเงินภายใน 7 วันนับจากวันที่เปิดใช้งาน ส่วนกรณีเปลี่ยนใจหลังเปิดใช้งานแล้วจะไม่สามารถขอคืนเงินสำหรับรอบบิลปัจจุบันได้',
-            },
-          ],
-        },
-        acceptableUse: {
-          id: 'acceptableUse',
-          title: 'นโยบายการใช้งานที่เหมาะสมและการสนับสนุน (Acceptable Use)',
-          shortSummary: 'ประเภทธุรกิจที่อนุญาต ข้อห้ามด้านการใช้งาน และช่องทางช่วยเหลือร้านค้า',
-          effectiveLabel: 'Simple Way Technology Company Limited · Acceptable Use & Support',
-          clauses: [
-            {
-              heading: '1. ธุรกิจที่รองรับ',
-              body: 'Table Tap ออกแบบมาสำหรับร้านอาหาร คาเฟ่ ร้านน้ำชา เบเกอรี่ บาร์ และศูนย์อาหารที่ให้บริการสั่งอาหารผ่าน QR อย่างถูกกฎหมาย',
-            },
-            {
-              heading: '2. พฤติกรรมต้องห้าม',
-              body: 'ห้ามจำหน่ายสินค้าผิดกฎหมาย อัปโหลดสื่อที่ไม่เหมาะสม ใช้บอตดูดข้อมูล สร้างออเดอร์สแปม หรือพยายามเข้าถึงข้อมูลของร้านค้าอื่นโดยไม่ได้รับอนุญาต',
-            },
-            {
-              heading: '3. การสนับสนุนลูกค้าธุรกิจ',
-              body: 'เจ้าของร้านที่เข้าสู่ระบบแล้วสามารถติดต่อทีม Admin ผ่าน Live Support Chat ในแดชบอร์ดเพื่อขอคำแนะนำการตั้งค่า การอัปเกรด และแก้ไขปัญหาทางเทคนิค',
-            },
-          ],
-        },
-      },
+      documents: POLICY_BUNDLES.th.documents,
     },
     faq: {
       badge: 'คำถามที่เจ้าของร้านพบบ่อย',

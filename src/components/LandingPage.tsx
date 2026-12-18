@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  CURRENT_POLICY_VERSION,
   DEFAULT_PLATFORM_PLANS,
   GENERATED_ASSETS,
   type PlanConfig,
@@ -33,6 +34,7 @@ import { t } from '../i18n';
 import {
   LANDING_COPY,
   LANDING_LANGUAGES,
+  POLICY_BUNDLES,
   POLICY_ORDER,
   getInitialLandingLang,
   saveLandingLang,
@@ -155,7 +157,7 @@ export function LandingPage({
 
   function handleAgreeAndContinueSignIn() {
     if (!agreementChecked || signingIn) return;
-    markPendingPreAuthPolicyAgreement();
+    markPendingPreAuthPolicyAgreement(CURRENT_POLICY_VERSION, lang);
     setAgreementOpen(false);
     onSignIn();
   }
@@ -1370,6 +1372,29 @@ export function LandingPage({
               <p className="text-xs sm:text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.75]">
                 {copy.agreementModal.intro}
               </p>
+
+              {/* Quick Summary — 3 Key Promises */}
+              <div className="rounded-2xl bg-emerald-500/[0.06] dark:bg-emerald-400/[0.07] border border-emerald-500/20 p-4 space-y-2.5">
+                <div>
+                  <p className="text-xs sm:text-[13px] font-bold text-emerald-800 dark:text-emerald-300 leading-snug">
+                    {POLICY_BUNDLES[lang].plainSummary.title}
+                  </p>
+                  <p className="text-[11px] text-[#565A66] dark:text-[#9499A6] mt-0.5 leading-relaxed">
+                    {POLICY_BUNDLES[lang].plainSummary.subtitle}
+                  </p>
+                </div>
+                <ul className="space-y-2">
+                  {POLICY_BUNDLES[lang].plainSummary.promises.map((promise) => (
+                    <li
+                      key={promise}
+                      className="flex items-start gap-2 text-xs text-[#141720] dark:text-[#E7E4DC] leading-[1.65]"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1" />
+                      <span>{promise}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
               <div className="bg-[#FAF9F6] dark:bg-[#0B0D11]/60 border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#E5E3DC] dark:divide-white/[0.06]">
                 {POLICY_ORDER.map((id) => {

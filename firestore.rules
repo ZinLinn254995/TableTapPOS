@@ -224,6 +224,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPolicyConsentLog(data) {
+      return isSignedIn()
+        && data.keys().hasAll([
+          'uid', 'policyVersion', 'policies', 'acceptedLanguage',
+          'acceptanceSource', 'userAgent', 'policyAcceptedAtMs', 'acceptedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'policyVersion', 'policies', 'acceptedLanguage',
+          'acceptanceSource', 'userAgent', 'policyAcceptedAtMs', 'acceptedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.policyVersion is string && data.policyVersion.size() >= 1 && data.policyVersion.size() <= 32
+        && data.policies is list
+        && data.policies.size() >= 1
+        && data.policies.size() <= 4
+        && data.policies[0] is string
+        && data.policies.hasOnly(['privacy', 'terms', 'billing', 'acceptableUse'])
+        && data.acceptedLanguage is string && data.acceptedLanguage in ['my', 'en', 'th']
+        && data.acceptanceSource is string && data.acceptanceSource in ['pre_auth_landing', 'post_auth_gate', 'reconsent_update']
+        && data.userAgent is string && data.userAgent.size() <= 200
+        && data.policyAcceptedAtMs is number && data.policyAcceptedAtMs >= 0
+        && data.acceptedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. Private Shop Owner Profiles (Strict PII Isolation)
@@ -575,6 +600,22 @@ service cloud.firestore {
       allow delete: if isVerified()
         && isValidId(imageId)
         && existing().ownerId == request.auth.uid;
+    }
+
+    // 9. Immutable Policy & Legal Consent Audit Trail (Append-only, server-timestamped)
+    match /policyConsentLogs/{logId} {
+      allow get: if isValidId(logId)
+        && isSignedIn()
+        && ((resource != null && existing().uid == request.auth.uid) || isAdmin());
+      allow list: if isSignedIn()
+        && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if request.auth != null
+        && isValidId(logId)
+        && isValidPolicyConsentLog(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().policyVersion is string
+        && incoming().acceptedAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

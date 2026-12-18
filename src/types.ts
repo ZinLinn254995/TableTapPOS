@@ -305,11 +305,18 @@ export interface UserSubscription {
 
 export const CURRENT_POLICY_VERSION = '2026-12';
 
+export type PolicyLanguage = 'my' | 'en' | 'th';
+export type PolicyAcceptanceSource = 'pre_auth_landing' | 'post_auth_gate' | 'reconsent_update';
+export type PolicyConsentId = 'privacy' | 'terms' | 'billing' | 'acceptableUse';
+
 export interface UserPolicyAgreement {
   uid: string;
   version: string;
   acceptedAtMs: number;
-  policies: Array<'privacy' | 'terms' | 'billing' | 'acceptableUse'>;
+  policies: PolicyConsentId[];
+  acceptedLanguage?: PolicyLanguage;
+  acceptanceSource?: PolicyAcceptanceSource;
+  userAgent?: string;
 }
 
 export interface AdminGrantRecord {
@@ -340,6 +347,8 @@ export interface AdminUserSummary {
   adminGrantDocId?: string;
   policyAcceptedAtMs?: number | null;
   policyVersion?: string | null;
+  policyLanguage?: PolicyLanguage | null;
+  policyAcceptanceSource?: PolicyAcceptanceSource | null;
   shops: Restaurant[];
 }
 

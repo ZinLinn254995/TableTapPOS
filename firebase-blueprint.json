@@ -469,6 +469,69 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PolicyConsentLog": {
+      "title": "PolicyConsentLog",
+      "description": "Immutable append-only audit log recording a merchant's policy & legal terms acceptance with authoritative server timestamp.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the consenting owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "policyVersion": {
+          "type": "string",
+          "description": "Version identifier of the accepted legal policy bundle.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "policies": {
+          "type": "array",
+          "description": "List of accepted policy document identifiers.",
+          "items": {
+            "type": "string",
+            "enum": ["privacy", "terms", "billing", "acceptableUse"]
+          }
+        },
+        "acceptedLanguage": {
+          "type": "string",
+          "description": "Active UI language at the time of consent.",
+          "enum": ["my", "en", "th"]
+        },
+        "acceptanceSource": {
+          "type": "string",
+          "description": "Flow where the consent was captured.",
+          "enum": ["pre_auth_landing", "post_auth_gate", "reconsent_update"]
+        },
+        "userAgent": {
+          "type": "string",
+          "description": "Truncated client browser User-Agent string (<= 200 chars).",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "policyAcceptedAtMs": {
+          "type": "number",
+          "description": "Client fallback display timestamp in milliseconds."
+        },
+        "acceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Authoritative Firestore server timestamp of consent."
+        }
+      },
+      "required": [
+        "uid",
+        "policyVersion",
+        "policies",
+        "acceptedLanguage",
+        "acceptanceSource",
+        "userAgent",
+        "policyAcceptedAtMs",
+        "acceptedAt"
+      ]
     }
   },
   "firestore": {
@@ -503,6 +566,10 @@
     "/galleryImages/{imageId}": {
       "schema": { "$ref": "#/entities/GalleryImage" },
       "description": "Reusable owner-uploaded dish and cover photos referenced by gallery://{imageId} across menus and shop profiles."
+    },
+    "/policyConsentLogs/{logId}": {
+      "schema": { "$ref": "#/entities/PolicyConsentLog" },
+      "description": "Immutable append-only server-timestamped policy consent audit trail."
     }
   }
 }

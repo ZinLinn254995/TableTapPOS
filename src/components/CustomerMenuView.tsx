@@ -40,6 +40,12 @@ import {
 } from '../types';
 import { getServiceTypeLabel, getStatusLabel, t } from '../i18n';
 import {
+  getInitialLandingLang,
+  LANDING_LANGUAGES,
+  POLICY_BUNDLES,
+  type LandingLang,
+} from '../landingI18n';
+import {
   clearCustomerHistoryBatch,
   createServiceRequest,
   deleteCustomerHistoryOrder,
@@ -215,6 +221,8 @@ export function CustomerMenuView({
     maxMenuItemsPerShop: -1,
     isShopAllowedByPlan: true,
   });
+  const [guestLegalDoc, setGuestLegalDoc] = useState<'terms' | 'privacy' | null>(null);
+  const [guestLegalLang, setGuestLegalLang] = useState<LandingLang>(() => getInitialLandingLang());
 
   const isOwnerSession = Boolean(
     fromOwnerApp && currentUserUid && restaurant && restaurant.ownerId === currentUserUid
@@ -2099,6 +2107,29 @@ export function CustomerMenuView({
                 ))}
               </div>
             )}
+
+            {/* Unobtrusive Guest Legal Notice Footer */}
+            <footer className="pt-6 pb-2 text-center">
+              <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] leading-relaxed">
+                {POLICY_BUNDLES.en.guestOrderNotice.footerPrefix}{' '}
+                <button
+                  type="button"
+                  onClick={() => setGuestLegalDoc('terms')}
+                  className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer"
+                >
+                  {POLICY_BUNDLES.en.guestOrderNotice.termsLink}
+                </button>{' '}
+                {POLICY_BUNDLES.en.guestOrderNotice.andWord}{' '}
+                <button
+                  type="button"
+                  onClick={() => setGuestLegalDoc('privacy')}
+                  className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer"
+                >
+                  {POLICY_BUNDLES.en.guestOrderNotice.privacyLink}
+                </button>
+                {POLICY_BUNDLES.en.guestOrderNotice.footerSuffix}
+              </p>
+            </footer>
           </>
         )}
       </div>
@@ -2482,6 +2513,25 @@ export function CustomerMenuView({
             >
               {submitting ? t.placingOrder : t.placeOrderBtn}
             </button>
+            <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] text-center leading-relaxed">
+              {POLICY_BUNDLES.en.guestOrderNotice.footerPrefix}{' '}
+              <button
+                type="button"
+                onClick={() => setGuestLegalDoc('terms')}
+                className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer"
+              >
+                {POLICY_BUNDLES.en.guestOrderNotice.termsLink}
+              </button>{' '}
+              {POLICY_BUNDLES.en.guestOrderNotice.andWord}{' '}
+              <button
+                type="button"
+                onClick={() => setGuestLegalDoc('privacy')}
+                className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer"
+              >
+                {POLICY_BUNDLES.en.guestOrderNotice.privacyLink}
+              </button>
+              {POLICY_BUNDLES.en.guestOrderNotice.footerSuffix}
+            </p>
           </div>
         </form>
       </BottomSheet>
@@ -2781,6 +2831,102 @@ export function CustomerMenuView({
             <span>{sendingService ? t.sendingService : t.sendServiceBtn}</span>
           </button>
         </form>
+      </BottomSheet>
+
+      {/* Read-Only Guest Terms & Privacy Notice BottomSheet */}
+      <BottomSheet
+        open={guestLegalDoc !== null}
+        onClose={() => setGuestLegalDoc(null)}
+        maxWidthClass="sm:max-w-lg"
+        handleStyle="bar"
+        ariaLabel={POLICY_BUNDLES[guestLegalLang].guestOrderNotice.sheetTitle}
+      >
+        {guestLegalDoc && (
+          <>
+            <div
+              data-sheet-drag-handle="true"
+              className="px-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
+                  {POLICY_BUNDLES[guestLegalLang].guestOrderNotice.sheetSubtitle}
+                </p>
+                <h2 className="font-display text-base font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-snug">
+                  {POLICY_BUNDLES[guestLegalLang].documents[guestLegalDoc].title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label={t.close}
+                onClick={() => setGuestLegalDoc(null)}
+                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-80 text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer shrink-0 transition-opacity"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11]/60 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-1.5">
+                {(['terms', 'privacy'] as const).map((docKey) => (
+                  <button
+                    key={docKey}
+                    type="button"
+                    onClick={() => setGuestLegalDoc(docKey)}
+                    className={`min-h-[32px] px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      guestLegalDoc === docKey
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs'
+                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {docKey === 'terms'
+                      ? POLICY_BUNDLES[guestLegalLang].guestOrderNotice.termsLink
+                      : POLICY_BUNDLES[guestLegalLang].guestOrderNotice.privacyLink}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg p-0.5 shrink-0">
+                {LANDING_LANGUAGES.map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => setGuestLegalLang(item.code)}
+                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition-colors cursor-pointer uppercase ${
+                      guestLegalLang === item.code
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                        : 'text-[#646873] dark:text-[#9499A6]'
+                    }`}
+                  >
+                    {item.code}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-5 overflow-y-auto overscroll-contain space-y-4 flex-1">
+              {POLICY_BUNDLES[guestLegalLang].documents[guestLegalDoc].clauses.map((clause) => (
+                <div key={clause.heading} className="space-y-1">
+                  <h3 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    {clause.heading}
+                  </h3>
+                  <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.8]">
+                    {clause.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setGuestLegalDoc(null)}
+                className="min-h-[42px] px-5 py-2 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
+              >
+                {POLICY_BUNDLES[guestLegalLang].guestOrderNotice.closeLabel}
+              </button>
+            </div>
+          </>
+        )}
       </BottomSheet>
     </div>
   );
