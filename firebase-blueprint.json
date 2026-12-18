@@ -158,7 +158,11 @@
         },
         "price": {
           "type": "number",
-          "description": "Menu price in the restaurant's currency (0 to 10,000,000)."
+          "description": "Regular menu price in the restaurant's currency (0 to 10,000,000)."
+        },
+        "promoPrice": {
+          "type": ["number", "null"],
+          "description": "Optional promotional sale price strictly lower than regular price (0 to 10,000,000), or null when inactive."
         },
         "imageUrl": {
           "type": "string",
@@ -314,7 +318,7 @@
         },
         "items": {
           "type": "array",
-          "description": "Bounded list (1 to 30) of ordered dish objects with itemId, name, price, quantity, and note."
+          "description": "Bounded list (1 to 30) of ordered dish objects with itemId, name, price, optional originalPrice, quantity, and note."
         },
         "totalAmount": {
           "type": "number",

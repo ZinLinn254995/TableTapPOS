@@ -1,4 +1,9 @@
-import { formatCurrency, type Order, type Restaurant } from '../types';
+import {
+  formatCurrency,
+  getOrderDiscountSummary,
+  type Order,
+  type Restaurant,
+} from '../types';
 import { getStatusLabel } from '../i18n';
 
 export type ThermalPaperWidth = '80mm' | '58mm';
@@ -357,8 +362,13 @@ export function renderReceiptToCanvas(
       y += itemLH;
     });
 
-    if (item.quantity > 1) {
-      const unitStr = `@ ${formatCurrency(item.price, order.currency)}`;
+    const hasItemPromo =
+      typeof item.originalPrice === 'number' && item.originalPrice > item.price;
+    if (item.quantity > 1 || hasItemPromo) {
+      const unitStr =
+        hasItemPromo && item.originalPrice !== undefined
+          ? `@ ${formatCurrency(item.price, order.currency)} (Reg ${formatCurrency(item.originalPrice, order.currency)})`
+          : `@ ${formatCurrency(item.price, order.currency)}`;
       const drawY = y - 2;
       ops.push((ctx) => {
         ctx.font = `500 ${smallSize}px ${monoFont}`;
@@ -408,7 +418,7 @@ export function renderReceiptToCanvas(
 
   addSolidRule();
 
-  // Item count + Total
+  // Item count + Subtotal/Promo Discount + Total
   {
     const drawY = y;
     ops.push((ctx) => {
@@ -422,6 +432,14 @@ export function renderReceiptToCanvas(
       ctx.fillText(String(totalQty), width - padX, drawY);
     });
     y += metaLH;
+  }
+
+  {
+    const { originalSubtotal, discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+    if (hasDiscount) {
+      addMetaRow('Subtotal', formatCurrency(originalSubtotal, order.currency), false);
+      addMetaRow('Promo Discount', `-${formatCurrency(discountTotal, order.currency)}`, true);
+    }
   }
 
   {
@@ -619,6 +637,17 @@ export function buildEscPosTextBytes(
   }
 
   pushText(`${divider}\n`);
+  {
+    const { originalSubtotal, discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+    if (hasDiscount) {
+      pushText(
+        `${padTwoColumns('Subtotal', formatCurrency(originalSubtotal, order.currency), cols)}\n`
+      );
+      pushText(
+        `${padTwoColumns('Promo Discount', `-${formatCurrency(discountTotal, order.currency)}`, cols)}\n`
+      );
+    }
+  }
   chunks.push(new Uint8Array([0x1b, 0x45, 0x01, 0x1d, 0x21, 0x01]));
   pushText(`${padTwoColumns('TOTAL', formatCurrency(order.totalAmount, order.currency), cols)}\n`);
   chunks.push(new Uint8Array([0x1d, 0x21, 0x00, 0x1b, 0x45, 0x00]));

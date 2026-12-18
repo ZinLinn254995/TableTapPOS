@@ -605,10 +605,18 @@ export interface MenuItemFormInput {
   description: string;
   category: string;
   price: number;
+  promoPrice?: number | null;
   imageUrl: string;
   isAvailable: boolean;
   isPopular: boolean;
   sortOrder: number;
+}
+
+function sanitizePromoPrice(rawPromo: number | null | undefined, safePrice: number): number | null {
+  if (rawPromo === null || rawPromo === undefined) return null;
+  const num = Number(rawPromo);
+  if (!Number.isFinite(num) || num < 0 || num >= safePrice) return null;
+  return Math.max(0, Math.min(BLUEPRINT_LIMITS.PRICE_MAX, num));
 }
 
 export async function createMenuItem(
@@ -619,6 +627,7 @@ export async function createMenuItem(
   const itemId = generateSafeId('item');
   const path = `restaurants/${restaurantId}/menuItems/${itemId}`;
   const safePrice = Math.max(0, Math.min(BLUEPRINT_LIMITS.PRICE_MAX, Number(input.price) || 0));
+  const safePromoPrice = sanitizePromoPrice(input.promoPrice, safePrice);
   const safeSort = Math.max(0, Math.min(BLUEPRINT_LIMITS.SORT_ORDER_MAX, Math.round(Number(input.sortOrder) || 0)));
 
   const payload = {
@@ -629,6 +638,7 @@ export async function createMenuItem(
     description: clampString(input.description, BLUEPRINT_LIMITS.ITEM_DESC_MAX),
     category: clampString(input.category, BLUEPRINT_LIMITS.CATEGORY_MAX) || 'Main',
     price: safePrice,
+    promoPrice: safePromoPrice,
     imageUrl: clampString(input.imageUrl, BLUEPRINT_LIMITS.IMAGE_URL_MAX),
     isAvailable: Boolean(input.isAvailable),
     isPopular: Boolean(input.isPopular),
@@ -649,6 +659,7 @@ export async function createMenuItem(
       description: payload.description,
       category: payload.category,
       price: payload.price,
+      promoPrice: payload.promoPrice,
       imageUrl: payload.imageUrl,
       isAvailable: payload.isAvailable,
       isPopular: payload.isPopular,
@@ -668,6 +679,7 @@ export async function updateMenuItem(
 ): Promise<void> {
   const path = `restaurants/${restaurantId}/menuItems/${itemId}`;
   const safePrice = Math.max(0, Math.min(BLUEPRINT_LIMITS.PRICE_MAX, Number(input.price) || 0));
+  const safePromoPrice = sanitizePromoPrice(input.promoPrice, safePrice);
   const safeSort = Math.max(0, Math.min(BLUEPRINT_LIMITS.SORT_ORDER_MAX, Math.round(Number(input.sortOrder) || 0)));
   try {
     await updateDoc(doc(db, 'restaurants', restaurantId, 'menuItems', itemId), {
@@ -676,6 +688,7 @@ export async function updateMenuItem(
       description: clampString(input.description, BLUEPRINT_LIMITS.ITEM_DESC_MAX),
       category: clampString(input.category, BLUEPRINT_LIMITS.CATEGORY_MAX) || 'Main',
       price: safePrice,
+      promoPrice: safePromoPrice,
       imageUrl: clampString(input.imageUrl, BLUEPRINT_LIMITS.IMAGE_URL_MAX),
       isAvailable: Boolean(input.isAvailable),
       isPopular: Boolean(input.isPopular),
@@ -934,13 +947,24 @@ export async function placeGuestOrder(input: {
   const orderNumber = generateOrderNumber();
   const path = `restaurants/${input.restaurantId}/orders/${orderId}`;
 
-  const sanitizedItems: OrderItem[] = input.items.slice(0, BLUEPRINT_LIMITS.ORDER_ITEMS_MAX).map((item) => ({
-    itemId: sanitizeCode(item.itemId, 'item-0', BLUEPRINT_LIMITS.ID_MAX),
-    name: clampString(item.name, BLUEPRINT_LIMITS.ITEM_NAME_MAX) || 'Dish',
-    price: Math.max(0, Math.min(BLUEPRINT_LIMITS.PRICE_MAX, Number(item.price) || 0)),
-    quantity: Math.max(1, Math.min(BLUEPRINT_LIMITS.ITEM_QTY_MAX, Math.round(Number(item.quantity) || 1))),
-    note: clampString(item.note, BLUEPRINT_LIMITS.ITEM_NOTE_MAX),
-  }));
+  const sanitizedItems: OrderItem[] = input.items.slice(0, BLUEPRINT_LIMITS.ORDER_ITEMS_MAX).map((item) => {
+    const safePrice = Math.max(0, Math.min(BLUEPRINT_LIMITS.PRICE_MAX, Number(item.price) || 0));
+    const rawOriginal =
+      typeof item.originalPrice === 'number' && Number.isFinite(item.originalPrice)
+        ? Math.max(0, Math.min(BLUEPRINT_LIMITS.PRICE_MAX, Number(item.originalPrice)))
+        : null;
+    const sanitized: OrderItem = {
+      itemId: sanitizeCode(item.itemId, 'item-0', BLUEPRINT_LIMITS.ID_MAX),
+      name: clampString(item.name, BLUEPRINT_LIMITS.ITEM_NAME_MAX) || 'Dish',
+      price: safePrice,
+      quantity: Math.max(1, Math.min(BLUEPRINT_LIMITS.ITEM_QTY_MAX, Math.round(Number(item.quantity) || 1))),
+      note: clampString(item.note, BLUEPRINT_LIMITS.ITEM_NOTE_MAX),
+    };
+    if (rawOriginal !== null && rawOriginal > safePrice) {
+      sanitized.originalPrice = rawOriginal;
+    }
+    return sanitized;
+  });
 
   if (sanitizedItems.length === 0) {
     throw new Error('Order must contain at least one item.');

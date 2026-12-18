@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   formatCurrency,
+  getOrderDiscountSummary,
   type CurrencyCode,
   type DiningTable,
   type MenuItem,
@@ -255,6 +256,7 @@ export function OwnerAnalyticsPanel({
 
   const kpis = useMemo(() => {
     let paidRevenue = 0;
+    let paidDiscountGiven = 0;
     let paidCount = 0;
     let paidItemsQty = 0;
     let openBillsAmount = 0;
@@ -264,6 +266,7 @@ export function OwnerAnalyticsPanel({
     for (const o of filteredOrders) {
       if (o.status === 'paid') {
         paidRevenue += o.totalAmount;
+        paidDiscountGiven += getOrderDiscountSummary(o).discountTotal;
         paidCount += 1;
         for (const item of o.items) {
           paidItemsQty += item.quantity;
@@ -275,6 +278,7 @@ export function OwnerAnalyticsPanel({
         openBillsAmount += o.totalAmount;
       }
     }
+    paidDiscountGiven = Math.round(paidDiscountGiven * 100) / 100;
 
     let prevPaidRevenue = 0;
     let prevPaidCount = 0;
@@ -293,6 +297,7 @@ export function OwnerAnalyticsPanel({
 
     return {
       paidRevenue,
+      paidDiscountGiven,
       paidCount,
       paidItemsQty,
       openBillsAmount,
@@ -684,6 +689,8 @@ export function OwnerAnalyticsPanel({
       'Status',
       'Items',
       'Items Count',
+      'Original Amount',
+      'Promo Discount',
       'Total Amount',
       'Currency',
     ];
@@ -699,6 +706,7 @@ export function OwnerAnalyticsPanel({
           .map((item) => `${item.quantity}x ${item.name}`)
           .join('; ');
         const itemsCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+        const { originalSubtotal, discountTotal } = getOrderDiscountSummary(order);
         return [
           formatDateKey(dt),
           dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -708,6 +716,8 @@ export function OwnerAnalyticsPanel({
           order.status,
           itemsSummary,
           itemsCount,
+          originalSubtotal,
+          discountTotal,
           order.totalAmount,
           order.currency,
         ]
@@ -893,13 +903,18 @@ export function OwnerAnalyticsPanel({
           <p className="font-mono text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums text-[#141720] dark:text-[#F5F3EE] truncate">
             {formatCurrency(kpis.paidRevenue, restaurant.currency)}
           </p>
-          <div className="flex flex-wrap items-center justify-between gap-1 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-0.5">
             {kpis.openBillsAmount > 0 ? (
               <span className="text-[11px] font-mono font-medium tabular-nums text-amber-700 dark:text-amber-300">
                 Open: {formatCurrency(kpis.openBillsAmount, restaurant.currency)}
               </span>
             ) : (
               renderDeltaBadge(kpis.revenueDeltaPct)
+            )}
+            {kpis.paidDiscountGiven > 0 && (
+              <span className="text-[11px] font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                Promo: -{formatCurrency(kpis.paidDiscountGiven, restaurant.currency)}
+              </span>
             )}
           </div>
         </div>

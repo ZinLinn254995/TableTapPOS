@@ -75,6 +75,7 @@ export interface MenuItem {
   description: string;
   category: string;
   price: number;
+  promoPrice?: number | null;
   imageUrl: string;
   isAvailable: boolean;
   isPopular: boolean;
@@ -100,6 +101,7 @@ export interface OrderItem {
   itemId: string;
   name: string;
   price: number;
+  originalPrice?: number;
   quantity: number;
   note: string;
 }
@@ -251,6 +253,70 @@ export function formatCurrency(amount: number, currency: CurrencyCode): string {
     return `฿${safeAmount.toLocaleString('en-US')}`;
   }
   return `$${safeAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function hasValidPromoPrice(
+  price: number,
+  promoPrice?: number | null
+): promoPrice is number {
+  return (
+    typeof promoPrice === 'number' &&
+    Number.isFinite(promoPrice) &&
+    promoPrice >= 0 &&
+    Number.isFinite(price) &&
+    promoPrice < price
+  );
+}
+
+export function getEffectiveItemPrice(
+  item: Pick<MenuItem, 'price' | 'promoPrice'>
+): number {
+  return hasValidPromoPrice(item.price, item.promoPrice) ? item.promoPrice : item.price;
+}
+
+export function getItemDiscountPercent(
+  originalPrice: number,
+  effectivePrice?: number | null
+): number {
+  if (
+    typeof effectivePrice !== 'number' ||
+    !Number.isFinite(effectivePrice) ||
+    !Number.isFinite(originalPrice) ||
+    originalPrice <= 0 ||
+    effectivePrice < 0 ||
+    effectivePrice >= originalPrice
+  ) {
+    return 0;
+  }
+  const pct = Math.round(((originalPrice - effectivePrice) / originalPrice) * 100);
+  return Math.max(1, Math.min(99, pct));
+}
+
+export function getOrderDiscountSummary(
+  order: Pick<Order, 'items' | 'totalAmount'>
+): {
+  originalSubtotal: number;
+  discountTotal: number;
+  hasDiscount: boolean;
+} {
+  let discountTotal = 0;
+  for (const item of order.items) {
+    if (
+      typeof item.originalPrice === 'number' &&
+      Number.isFinite(item.originalPrice) &&
+      item.originalPrice > item.price
+    ) {
+      discountTotal += (item.originalPrice - item.price) * item.quantity;
+    }
+  }
+  const roundedDiscount = Math.max(0, Math.round(discountTotal * 100) / 100);
+  const netTotal = Number.isFinite(order.totalAmount) ? order.totalAmount : 0;
+  const originalSubtotal = Math.round((netTotal + roundedDiscount) * 100) / 100;
+  return {
+    originalSubtotal,
+    discountTotal: roundedDiscount,
+    hasDiscount: roundedDiscount > 0,
+  };
 }
 
 // --- SaaS 2-Plan System (Strictly Free Plan & Pro Plan, dynamically adjustable by Admin) ---

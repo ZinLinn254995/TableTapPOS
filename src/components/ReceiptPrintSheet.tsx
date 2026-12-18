@@ -9,7 +9,12 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { formatCurrency, type Order, type Restaurant } from '../types';
+import {
+  formatCurrency,
+  getOrderDiscountSummary,
+  type Order,
+  type Restaurant,
+} from '../types';
 import { getStatusLabel, t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
 import {
@@ -276,28 +281,37 @@ export function ReceiptPrintSheet({
 
         {/* Line Items */}
         <div className="py-2 space-y-1.5">
-          {receiptOrder.items.map((item, idx) => (
-            <div key={`${item.itemId}-${idx}`} className="space-y-0.5">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-semibold break-words min-w-0">
-                  {item.quantity}× {item.name}
-                </span>
-                <span className="font-mono font-bold tabular-nums whitespace-nowrap shrink-0">
-                  {formatCurrency(item.price * item.quantity, receiptOrder.currency)}
-                </span>
+          {receiptOrder.items.map((item, idx) => {
+            const hasItemPromo =
+              typeof item.originalPrice === 'number' && item.originalPrice > item.price;
+            return (
+              <div key={`${item.itemId}-${idx}`} className="space-y-0.5">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-semibold break-words min-w-0">
+                    {item.quantity}× {item.name}
+                  </span>
+                  <span className="font-mono font-bold tabular-nums whitespace-nowrap shrink-0">
+                    {formatCurrency(item.price * item.quantity, receiptOrder.currency)}
+                  </span>
+                </div>
+                {(item.quantity > 1 || hasItemPromo) && (
+                  <p className="font-mono text-[10px] text-[#4A4E59] pl-3">
+                    @ {formatCurrency(item.price, receiptOrder.currency)}
+                    {hasItemPromo && item.originalPrice !== undefined && (
+                      <span className="line-through ml-1.5 opacity-75">
+                        {formatCurrency(item.originalPrice, receiptOrder.currency)}
+                      </span>
+                    )}
+                  </p>
+                )}
+                {settings.showItemNotes && item.note?.trim() && (
+                  <p className="text-[10px] text-[#2A2D35] pl-3 italic break-words">
+                    Note: {item.note.trim()}
+                  </p>
+                )}
               </div>
-              {item.quantity > 1 && (
-                <p className="font-mono text-[10px] text-[#4A4E59] pl-3">
-                  @ {formatCurrency(item.price, receiptOrder.currency)}
-                </p>
-              )}
-              {settings.showItemNotes && item.note?.trim() && (
-                <p className="text-[10px] text-[#2A2D35] pl-3 italic break-words">
-                  Note: {item.note.trim()}
-                </p>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {settings.showItemNotes && receiptOrder.note?.trim() && (
@@ -307,20 +321,42 @@ export function ReceiptPrintSheet({
         )}
 
         {/* Total */}
-        <div className="pt-2 pb-2 border-t-2 border-b border-[#0B0D11] space-y-1">
-          <div className="flex items-center justify-between text-[10px] text-[#33363F]">
-            <span>Items</span>
-            <span className="font-mono font-semibold tabular-nums">{totalItemsQty}</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className={`${is58 ? 'text-xs' : 'text-sm'} font-extrabold tracking-tight`}>
-              TOTAL
-            </span>
-            <span className={`${is58 ? 'text-sm' : 'text-base'} font-mono font-extrabold tabular-nums`}>
-              {formatCurrency(receiptOrder.totalAmount, receiptOrder.currency)}
-            </span>
-          </div>
-        </div>
+        {(() => {
+          const { originalSubtotal, discountTotal, hasDiscount } =
+            getOrderDiscountSummary(receiptOrder);
+          return (
+            <div className="pt-2 pb-2 border-t-2 border-b border-[#0B0D11] space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-[#33363F]">
+                <span>Items</span>
+                <span className="font-mono font-semibold tabular-nums">{totalItemsQty}</span>
+              </div>
+              {hasDiscount && (
+                <>
+                  <div className="flex items-center justify-between text-[10px] text-[#33363F]">
+                    <span>Subtotal</span>
+                    <span className="font-mono font-semibold tabular-nums">
+                      {formatCurrency(originalSubtotal, receiptOrder.currency)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-bold text-[#0B0D11]">
+                    <span>Promo Discount</span>
+                    <span className="font-mono font-bold tabular-nums">
+                      -{formatCurrency(discountTotal, receiptOrder.currency)}
+                    </span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className={`${is58 ? 'text-xs' : 'text-sm'} font-extrabold tracking-tight`}>
+                  TOTAL
+                </span>
+                <span className={`${is58 ? 'text-sm' : 'text-base'} font-mono font-extrabold tabular-nums`}>
+                  {formatCurrency(receiptOrder.totalAmount, receiptOrder.currency)}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Footer */}
         <div className="pt-2.5 text-center space-y-1">

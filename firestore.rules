@@ -110,7 +110,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'restaurantId', 'ownerId', 'name', 'nameEn', 'description',
-          'category', 'price', 'imageUrl', 'isAvailable', 'isPopular',
+          'category', 'price', 'promoPrice', 'imageUrl', 'isAvailable', 'isPopular',
           'sortOrder', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.restaurantId)
@@ -121,6 +121,7 @@ service cloud.firestore {
         && data.description is string && data.description.size() <= 240
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
         && data.price is number && data.price >= 0 && data.price <= 10000000
+        && (!('promoPrice' in data) || data.promoPrice == null || (data.promoPrice is number && data.promoPrice >= 0 && data.promoPrice <= 10000000 && data.promoPrice < data.price))
         && data.imageUrl is string && data.imageUrl.size() <= 300
         && data.isAvailable is bool
         && data.isPopular is bool
@@ -154,10 +155,11 @@ service cloud.firestore {
     function isValidOrderItem(item) {
       return item is map
         && item.keys().hasAll(['itemId', 'name', 'price', 'quantity', 'note'])
-        && item.keys().hasOnly(['itemId', 'name', 'price', 'quantity', 'note'])
+        && item.keys().hasOnly(['itemId', 'name', 'price', 'quantity', 'note', 'originalPrice'])
         && isValidId(item.itemId)
         && item.name is string && item.name.size() >= 1 && item.name.size() <= 80
         && item.price is number && item.price >= 0 && item.price <= 10000000
+        && (!('originalPrice' in item) || (item.originalPrice is number && item.originalPrice >= item.price && item.originalPrice <= 10000000))
         && item.quantity is number && item.quantity >= 1 && item.quantity <= 50
         && item.note is string && item.note.size() <= 120;
     }
@@ -340,7 +342,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['isAvailable', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly(['isPopular', 'updatedAt'])
             || incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'nameEn', 'description', 'category', 'price',
+              'name', 'nameEn', 'description', 'category', 'price', 'promoPrice',
               'imageUrl', 'isAvailable', 'isPopular', 'sortOrder', 'updatedAt'
             ])
           );

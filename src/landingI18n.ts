@@ -989,6 +989,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'မပျက်သွားပါ။ Pro Plan သက်တမ်းကုန်ဆုံးသည့်အခါ သင့်ဆိုင်ဒေတာ၊ Order History နှင့် ယခင်ရောင်းအား Analytics မှတ်တမ်းအားလုံးကို လုံခြုံစွာ သိမ်းဆည်းပေးထားပါသည်။ Free Plan ကန့်သတ်ချက်အတွင်းရှိ စားပွဲ၊ ဟင်းပွဲနှင့် Today Live Analytics ကို ဆက်လက်သုံးနိုင်ပြီး 7D/30D/All-Time Analytics၊ CSV Export နှင့် ကျော်လွန်နေသော အပိုင်းများကိုသာ သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။ Monthly, Yearly သို့မဟုတ် Lifetime Plan ဖြင့် အချိန်မရွေး ပြန်ဖွင့်နိုင်ပါသည်။',
         },
         {
+          question: 'Sales Analytics နှင့် Order History Archive လုပ်ခြင်းက ဘယ်လိုအလုပ်လုပ်ပါသလဲ။',
+          answer:
+            'Free Plan တွင် ယနေ့ (Today) တိုက်ရိုက်ရောင်းအားနှင့် လူကြိုက်အများဆုံး ဟင်းပွဲများကို ကြည့်နိုင်ပြီး Pro Plan တွင် 7D, 30D, All-Time ဇယားများ၊ နေ့စဉ်ဝင်ငွေစာရင်းနှင့် CSV Export တို့ပါ ရရှိပါမည်။ Order History တွင် ဘောက်ချာအဟောင်းများ များလာပါက Safe Archive ဖြင့် History စာရင်းမှ ဖွက်ထားနိုင်ပြီး Analytics ရောင်းအားကိန်းဂဏန်းများကို ၁၀၀% မထိခိုက်စေဘဲ ထိန်းသိမ်းပေးထားပါသည်။',
+        },
+        {
           question: 'Landing Page နှင့် App စနစ်တွင် မည်သည့် ဘာသာစကားကို အသုံးပြုထားပါသလဲ။',
           answer:
             'ဤ Landing Page ကို မြန်မာ၊ English နှင့် ထိုင်း (ไทย) ဘာသာစကား ၃ မျိုးဖြင့် ဖတ်ရှုနိုင်ပြီး Dashboard နှင့် ဧည့်သည်မီနူး Interface ကိုမူ ရှင်းလင်းသော English Default စနစ်ဖြင့် တည်ဆောက်ထားပါသည်။ ဟင်းပွဲအမည်၊ အမျိုးအစား၊ ဖော်ပြချက်နှင့် အော်ဒါမှတ်ချက်များကိုမူ မြန်မာ၊ English၊ ထိုင်း စသည့် Unicode ဘာသာစကားအားလုံးဖြင့် စိတ်ကြိုက်ရေးသားနိုင်ပါသည်။',
@@ -997,11 +1002,6 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           question: 'မည်သည့်ကုမ္ပဏီမှ ဝန်ဆောင်မှုပေးပြီး ဆိုင်ခွဲများနှင့် အကူအညီလိုလျှင် ဘယ်လိုဆက်သွယ်ရမလဲ။',
           answer:
             'Table Tap ကို Simple Way Technology Company Limited မှ စီးပွားဖြစ် ဝန်ဆောင်မှုပေးထားပြီး မူဝါဒ ၄ ခုလုံးကို ဤစာမျက်နှာတွင် ဖတ်ရှုနိုင်ပါသည်။ Pro Plan တွင် ဆိုင်ခွဲအများအပြားကို အကောင့်တစ်ခုတည်းဖြင့် စီမံနိုင်ပြီး Dashboard အတွင်းရှိ Support Chat မှတစ်ဆင့် Admin အဖွဲ့ထံ တိုက်ရိုက်ဆက်သွယ်နိုင်ပါသည်။',
-        },
-        {
-          question: 'Sales Analytics နှင့် Order History Archive လုပ်ခြင်းက ဘယ်လိုအလုပ်လုပ်ပါသလဲ။',
-          answer:
-            'Free Plan တွင် ယနေ့ (Today) တိုက်ရိုက်ရောင်းအားနှင့် လူကြိုက်အများဆုံး ဟင်းပွဲများကို ကြည့်နိုင်ပြီး Pro Plan တွင် 7D, 30D, All-Time ဇယားများ၊ နေ့စဉ်ဝင်ငွေစာရင်းနှင့် CSV Export တို့ပါ ရရှိပါမည်။ Order History တွင် ဘောက်ချာအဟောင်းများ များလာပါက Safe Archive ဖြင့် History စာရင်းမှ ဖွက်ထားနိုင်ပြီး Analytics ရောင်းအားကိန်းဂဏန်းများကို ၁၀၀% မထိခိုက်စေဘဲ ထိန်းသိမ်းပေးထားပါသည်။',
         },
       ],
       reassuranceText: 'သင့်ဆိုင်နှင့် ကိုက်ညီမှုရှိမရှိ Free Plan ဖြင့် အခမဲ့ စမ်းသပ်ကြည့်နိုင်ပါပြီ။',
@@ -1355,6 +1355,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'Your shop data, order history, and historical sales analytics stay completely safe. When a Pro Plan expires, tables and dishes within the Free quota plus Today live analytics remain active, while 7D/30D/All-Time analytics, CSV export, and excess branches, tables, or dishes gracefully pause without deletion until you renew.',
         },
         {
+          question: 'How do Sales Analytics and Safe History Archiving work together?',
+          answer:
+            'Free includes live Today revenue, order totals, and top-dish metrics; Pro unlocks 7D, 30D, and All-Time trends, daily summary rollups, and 1-click CSV export. When your Order History grows large, Safe Archive hides older receipts from the History tab while preserving 100% of your Sales Analytics figures—whereas Permanent Delete removes records from both.',
+        },
+        {
           question: 'Which languages are used on the landing page versus inside the app?',
           answer:
             'This overview landing page supports Myanmar (မြန်မာ), English, and Thai (ไทย). Inside the app, the Owner Dashboard, Kitchen Board, and guest interface buttons use clean English by default, while all dish names, categories, descriptions, and customer order notes support full Unicode text in any language.',
@@ -1363,11 +1368,6 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           question: 'Who operates Table Tap, and can we manage multiple branches with live support?',
           answer:
             'Table Tap is operated commercially by Simple Way Technology Company Limited with all four platform policies available directly on this page. Pro accounts support multiple shop branches under one login, and every owner has direct access to Support Chat inside the Owner Dashboard.',
-        },
-        {
-          question: 'How do Sales Analytics and Safe History Archiving work together?',
-          answer:
-            'Free includes live Today revenue, order totals, and top-dish metrics; Pro unlocks 7D, 30D, and All-Time trends, daily summary rollups, and 1-click CSV export. When your Order History grows large, Safe Archive hides older receipts from the History tab while preserving 100% of your Sales Analytics figures—whereas Permanent Delete removes records from both.',
         },
       ],
       reassuranceText: 'Still weighing it up? Create your Free shop in minutes with zero commitment.',
@@ -1715,6 +1715,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'ข้อมูลร้านค้า ประวัติออเดอร์ และสถิติยอดขาย Analytics เดิมจะไม่สูญหายครับ เมื่อแพ็กเกจ Pro หมดอายุ โต๊ะ เมนูในโควตา Free และ Analytics วันนี้แบบเรียลไทม์ยังใช้งานได้ตามปกติ ส่วนรายงาน 7D/30D/All-Time, CSV Export และรายการที่เกินโควตา Free จะถูกพักชั่วคราวโดยไม่ถูกลบจนกว่าจะต่ออายุ',
         },
         {
+          question: 'ระบบ Sales Analytics และการจัดเก็บประวัติออเดอร์ (Safe Archive) ทำงานอย่างไร',
+          answer:
+            'แพ็กเกจ Free ดูยอดขายและเมนูขายดีของวันนี้ (Today) ได้แบบเรียลไทม์ ส่วน Pro ปลดล็อกกราฟ 7D, 30D, All-Time สรุปยอดรายวัน และส่งออก CSV ในคลิกเดียว ในหน้า Order History เจ้าของร้านสามารถใช้ Safe Archive เพื่อซ่อนบิลเก่าให้หน้าจอดูสะอาดตาโดยไม่กระทบตัวเลขยอดขายใน Analytics เลย (ส่วน Permanent Delete จะลบออกจากทั้งสองหน้า)',
+        },
+        {
           question: 'หน้าแรกและตัวแอปพลิเคชันใช้งานภาษาใด และพิมพ์เมนูเป็นภาษาไทยได้หรือไม่',
           answer:
             'หน้า Landing Page นี้รองรับ 3 ภาษา ได้แก่ เมียนมา (မြန်မာ) อังกฤษ และไทย ส่วนแดชบอร์ดร้านค้าและหน้าสั่งอาหารใช้ภาษาอังกฤษเป็นค่าเริ่มต้น โดยร้านค้าสามารถพิมพ์ชื่อเมนู หมวดหมู่ และข้อความหมายเหตุเป็นภาษาไทย เมียนมา หรืออังกฤษได้อย่างอิสระ',
@@ -1723,11 +1728,6 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           question: 'บริษัทใดเป็นผู้ให้บริการ และรองรับการขยายสาขาหรือติดต่อทีมช่วยเหลืออย่างไร',
           answer:
             'ให้บริการเชิงพาณิชย์โดย Simple Way Technology Company Limited พร้อมนโยบายครบทั้ง 4 ฉบับบนหน้านี้ แพ็กเกจ Pro รองรับการบริหารหลายสาขาในบัญชีเดียว และเจ้าของร้านทุกคนสามารถแชตติดต่อทีมงานได้โดยตรงผ่าน Support Chat ภายในแดชบอร์ด',
-        },
-        {
-          question: 'ระบบ Sales Analytics และการจัดเก็บประวัติออเดอร์ (Safe Archive) ทำงานอย่างไร',
-          answer:
-            'แพ็กเกจ Free ดูยอดขายและเมนูขายดีของวันนี้ (Today) ได้แบบเรียลไทม์ ส่วน Pro ปลดล็อกกราฟ 7D, 30D, All-Time สรุปยอดรายวัน และส่งออก CSV ในคลิกเดียว ในหน้า Order History เจ้าของร้านสามารถใช้ Safe Archive เพื่อซ่อนบิลเก่าให้หน้าจอดูสะอาดตาโดยไม่กระทบตัวเลขยอดขายใน Analytics เลย (ส่วน Permanent Delete จะลบออกจากทั้งสองหน้า)',
         },
       ],
       reassuranceText: 'ยังตัดสินใจอยู่ใช่ไหม? ทดลองเปิดร้านแบบ Free ได้ทันทีโดยไม่มีค่าใช้จ่าย',

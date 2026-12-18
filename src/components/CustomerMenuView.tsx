@@ -29,6 +29,10 @@ import {
   GENERATED_ASSETS,
   getAllowedMenuItemIdsByPlan,
   getAllowedTableIdsByPlan,
+  getEffectiveItemPrice,
+  getItemDiscountPercent,
+  getOrderDiscountSummary,
+  hasValidPromoPrice,
   type CartEntry,
   type DiningTable,
   type MenuItem,
@@ -626,10 +630,21 @@ export function CustomerMenuView({
     return Array.from(set);
   }, [allowedMenuItems]);
 
+  const promoCount = useMemo(
+    () =>
+      allowedMenuItems.filter((item) => hasValidPromoPrice(item.price, item.promoPrice)).length,
+    [allowedMenuItems]
+  );
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allowedMenuItems.filter((item) => {
-      const catMatch = selectedCategory === 'ALL' || item.category === selectedCategory;
+      const catMatch =
+        selectedCategory === 'ALL'
+          ? true
+          : selectedCategory === 'PROMO'
+            ? hasValidPromoPrice(item.price, item.promoPrice)
+            : item.category === selectedCategory;
       if (!catMatch) return false;
       if (!q) return true;
       return (
@@ -656,8 +671,22 @@ export function CustomerMenuView({
   );
 
   const cartSubtotal = useMemo(
+    () =>
+      cart.reduce(
+        (sum, entry) => sum + getEffectiveItemPrice(entry.item) * entry.quantity,
+        0
+      ),
+    [cart]
+  );
+
+  const cartOriginalSubtotal = useMemo(
     () => cart.reduce((sum, entry) => sum + entry.item.price * entry.quantity, 0),
     [cart]
+  );
+
+  const cartSavings = Math.max(
+    0,
+    Math.round((cartOriginalSubtotal - cartSubtotal) * 100) / 100
   );
 
   function addToCart(item: MenuItem, quantity = 1, note = '') {
@@ -737,13 +766,17 @@ export function CustomerMenuView({
         guestLabel: guestName,
         note: orderNote,
         currency: restaurant.currency,
-        items: cart.map((entry) => ({
-          itemId: entry.item.id,
-          name: entry.item.name,
-          price: entry.item.price,
-          quantity: entry.quantity,
-          note: entry.note,
-        })),
+        items: cart.map((entry) => {
+          const effectivePrice = getEffectiveItemPrice(entry.item);
+          return {
+            itemId: entry.item.id,
+            name: entry.item.name,
+            price: effectivePrice,
+            ...(effectivePrice < entry.item.price ? { originalPrice: entry.item.price } : {}),
+            quantity: entry.quantity,
+            note: entry.note,
+          };
+        }),
       });
       setReceiptOrderId(result.id);
       setCart([]);
@@ -1522,31 +1555,46 @@ export function CustomerMenuView({
 
                             {/* Itemized Dishes (Read-Only) */}
                             <ul className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2 text-xs">
-                              {order.items.map((item, idx) => (
-                                <li
-                                  key={`${item.itemId}-${idx}`}
-                                  className="flex items-start justify-between gap-2.5"
-                                >
-                                  <div className="flex items-start gap-2 min-w-0">
-                                    <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] tabular-nums shrink-0">
-                                      {item.quantity}×
-                                    </span>
-                                    <div className="min-w-0 pt-0.5">
-                                      <span className="text-[#141720] dark:text-[#F5F3EE] font-semibold">
-                                        {item.name}
+                              {order.items.map((item, idx) => {
+                                const hasItemPromo =
+                                  typeof item.originalPrice === 'number' &&
+                                  item.originalPrice > item.price;
+                                return (
+                                  <li
+                                    key={`${item.itemId}-${idx}`}
+                                    className="flex items-start justify-between gap-2.5"
+                                  >
+                                    <div className="flex items-start gap-2 min-w-0">
+                                      <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] tabular-nums shrink-0">
+                                        {item.quantity}×
                                       </span>
-                                      {item.note && (
-                                        <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
-                                          {item.note}
-                                        </p>
+                                      <div className="min-w-0 pt-0.5">
+                                        <span className="text-[#141720] dark:text-[#F5F3EE] font-semibold">
+                                          {item.name}
+                                        </span>
+                                        {item.note && (
+                                          <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
+                                            {item.note}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <div className="text-right shrink-0 pt-0.5">
+                                      <span className="font-mono text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums">
+                                        {formatCurrency(item.price * item.quantity, order.currency)}
+                                      </span>
+                                      {hasItemPromo && item.originalPrice !== undefined && (
+                                        <span className="block font-mono text-[10px] line-through text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                                          {formatCurrency(
+                                            item.originalPrice * item.quantity,
+                                            order.currency
+                                          )}
+                                        </span>
                                       )}
                                     </div>
-                                  </div>
-                                  <span className="font-mono text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums shrink-0 pt-0.5">
-                                    {formatCurrency(item.price * item.quantity, order.currency)}
-                                  </span>
-                                </li>
-                              ))}
+                                  </li>
+                                );
+                              })}
                             </ul>
 
                             {order.note && (
@@ -1556,12 +1604,29 @@ export function CustomerMenuView({
                               </p>
                             )}
 
-                            <div className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2 text-xs font-semibold">
-                              <span className="text-[#646873] dark:text-[#9499A6]">{t.totalLabel}</span>
-                              <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
-                                {formatCurrency(order.totalAmount, order.currency)}
-                              </span>
-                            </div>
+                            {(() => {
+                              const { discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+                              return (
+                                <div className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1">
+                                  {hasDiscount && (
+                                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                                      <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                                        Promo Discount
+                                      </span>
+                                      <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                                        -{formatCurrency(discountTotal, order.currency)}
+                                      </span>
+                                    </div>
+                                  )}
+                                  <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                                    <span className="text-[#646873] dark:text-[#9499A6]">{t.totalLabel}</span>
+                                    <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
+                                      {formatCurrency(order.totalAmount, order.currency)}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
                             {/* Owner-Only Per-Order Customer History Removal (Preserves Owner History) */}
                             {isOwnerSession && (
@@ -1666,32 +1731,64 @@ export function CustomerMenuView({
                             </div>
 
                             <ul className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1.5 text-xs">
-                              {order.items.map((item, idx) => (
-                                <li
-                                  key={`${item.itemId}-${idx}`}
-                                  className="flex items-start justify-between gap-2.5"
-                                >
-                                  <div className="min-w-0 text-[#4A4E59] dark:text-[#C8CCD6]">
-                                    <span className="font-mono text-[#7C808B] dark:text-[#7A808E] mr-1.5 tabular-nums">
-                                      {item.quantity}×
-                                    </span>
-                                    <span>{item.name}</span>
-                                  </div>
-                                  <span className="font-mono text-[#646873] dark:text-[#9499A6] tabular-nums shrink-0">
-                                    {formatCurrency(item.price * item.quantity, order.currency)}
-                                  </span>
-                                </li>
-                              ))}
+                              {order.items.map((item, idx) => {
+                                const hasItemPromo =
+                                  typeof item.originalPrice === 'number' &&
+                                  item.originalPrice > item.price;
+                                return (
+                                  <li
+                                    key={`${item.itemId}-${idx}`}
+                                    className="flex items-start justify-between gap-2.5"
+                                  >
+                                    <div className="min-w-0 text-[#4A4E59] dark:text-[#C8CCD6]">
+                                      <span className="font-mono text-[#7C808B] dark:text-[#7A808E] mr-1.5 tabular-nums">
+                                        {item.quantity}×
+                                      </span>
+                                      <span>{item.name}</span>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                      <span className="font-mono text-[#646873] dark:text-[#9499A6] tabular-nums">
+                                        {formatCurrency(item.price * item.quantity, order.currency)}
+                                      </span>
+                                      {hasItemPromo && item.originalPrice !== undefined && (
+                                        <span className="ml-1.5 font-mono text-[10px] line-through text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                                          {formatCurrency(
+                                            item.originalPrice * item.quantity,
+                                            order.currency
+                                          )}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
                             </ul>
 
-                            <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between text-xs">
-                              <span className="text-[#7C808B] dark:text-[#7A808E]">
-                                {isCancelled ? t.totalLabel : 'Total Paid'}
-                              </span>
-                              <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
-                                {formatCurrency(order.totalAmount, order.currency)}
-                              </span>
-                            </div>
+                            {(() => {
+                              const { discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+                              return (
+                                <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1">
+                                  {hasDiscount && (
+                                    <div className="flex items-center justify-between text-[11px]">
+                                      <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                                        Promo Saved
+                                      </span>
+                                      <span className="font-mono font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                                        -{formatCurrency(discountTotal, order.currency)}
+                                      </span>
+                                    </div>
+                                  )}
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="text-[#7C808B] dark:text-[#7A808E]">
+                                      {isCancelled ? t.totalLabel : 'Total Paid'}
+                                    </span>
+                                    <span className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
+                                      {formatCurrency(order.totalAmount, order.currency)}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
                             {/* Owner-Only Per-Order Customer History Removal */}
                             {isOwnerSession && (
@@ -1834,6 +1931,22 @@ export function CustomerMenuView({
                   >
                     {t.allCategories}
                   </button>
+                  {promoCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory('PROMO')}
+                      className={`min-h-[36px] px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] inline-flex items-center gap-1.5 ${
+                        selectedCategory === 'PROMO'
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15'
+                      }`}
+                    >
+                      <span>Promo</span>
+                      <span className="font-mono text-[11px] tabular-nums opacity-90">
+                        {promoCount}
+                      </span>
+                    </button>
+                  )}
                   {categories.map((cat) => (
                     <button
                       key={cat}
@@ -1941,9 +2054,23 @@ export function CustomerMenuView({
 
                             {/* Sleek Bottom Action Row: Monospace Price + Tactile Stepper / Add Button */}
                             <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3">
-                              <span className="font-mono text-[15px] font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap leading-none">
-                                {formatCurrency(item.price, restaurant.currency)}
-                              </span>
+                              {hasValidPromoPrice(item.price, item.promoPrice) ? (
+                                <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
+                                  <span className="font-mono text-[15px] font-extrabold tabular-nums text-amber-700 dark:text-amber-400 whitespace-nowrap leading-none">
+                                    {formatCurrency(item.promoPrice, restaurant.currency)}
+                                  </span>
+                                  <span className="font-mono text-xs line-through tabular-nums text-[#7C808B] dark:text-[#7A808E] whitespace-nowrap leading-none">
+                                    {formatCurrency(item.price, restaurant.currency)}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-mono text-[10px] font-bold tabular-nums leading-none">
+                                    -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="font-mono text-[15px] font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap leading-none">
+                                  {formatCurrency(item.price, restaurant.currency)}
+                                </span>
+                              )}
 
                               {item.isAvailable ? (
                                 qtyInCart > 0 ? (
@@ -2055,9 +2182,23 @@ export function CustomerMenuView({
                               </button>
 
                               <div className="mt-4 pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2">
-                                <span className="font-mono text-sm font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
-                                  {formatCurrency(item.price, restaurant.currency)}
-                                </span>
+                                {hasValidPromoPrice(item.price, item.promoPrice) ? (
+                                  <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
+                                    <span className="font-mono text-sm font-extrabold tabular-nums text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                                      {formatCurrency(item.promoPrice, restaurant.currency)}
+                                    </span>
+                                    <span className="font-mono text-[11px] line-through tabular-nums text-[#7C808B] dark:text-[#7A808E] whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-mono text-[10px] font-bold tabular-nums leading-none">
+                                      -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="font-mono text-sm font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+                                    {formatCurrency(item.price, restaurant.currency)}
+                                  </span>
+                                )}
 
                                 {item.isAvailable ? (
                                   qtyInCart > 0 ? (
@@ -2279,6 +2420,23 @@ export function CustomerMenuView({
                     {activeDish.nameEn}
                   </p>
                 )}
+                {hasValidPromoPrice(activeDish.price, activeDish.promoPrice) ? (
+                  <div className="flex flex-wrap items-baseline gap-2 mt-2">
+                    <span className="font-mono text-base font-extrabold tabular-nums text-amber-700 dark:text-amber-400">
+                      {formatCurrency(activeDish.promoPrice, restaurant.currency)}
+                    </span>
+                    <span className="font-mono text-xs line-through tabular-nums text-[#7C808B] dark:text-[#7A808E]">
+                      {formatCurrency(activeDish.price, restaurant.currency)}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-mono text-[11px] font-bold tabular-nums">
+                      -{getItemDiscountPercent(activeDish.price, activeDish.promoPrice)}% OFF
+                    </span>
+                  </div>
+                ) : (
+                  <p className="font-mono text-base font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] mt-2">
+                    {formatCurrency(activeDish.price, restaurant.currency)}
+                  </p>
+                )}
                 {activeDish.description && (
                   <p className="text-sm text-[#4A4E59] dark:text-[#C8CCD6] mt-2 leading-relaxed whitespace-pre-wrap break-words">
                     {activeDish.description}
@@ -2333,7 +2491,10 @@ export function CustomerMenuView({
                 >
                   {t.addToCartConfirm} ·{' '}
                   <span className="font-mono tabular-nums">
-                    {formatCurrency(activeDish.price * dishQty, restaurant.currency)}
+                    {formatCurrency(
+                      getEffectiveItemPrice(activeDish) * dishQty,
+                      restaurant.currency
+                    )}
                   </span>
                 </button>
               </div>
@@ -2395,12 +2556,22 @@ export function CustomerMenuView({
                               {entry.note}
                             </p>
                           )}
-                          <p className="font-mono text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums mt-1">
-                            {formatCurrency(
-                              entry.item.price * entry.quantity,
-                              restaurant.currency
+                          <div className="flex flex-wrap items-baseline gap-1.5 mt-1">
+                            <span className="font-mono text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums">
+                              {formatCurrency(
+                                getEffectiveItemPrice(entry.item) * entry.quantity,
+                                restaurant.currency
+                              )}
+                            </span>
+                            {hasValidPromoPrice(entry.item.price, entry.item.promoPrice) && (
+                              <span className="font-mono text-[11px] line-through text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                                {formatCurrency(
+                                  entry.item.price * entry.quantity,
+                                  restaurant.currency
+                                )}
+                              </span>
                             )}
-                          </p>
+                          </div>
                         </div>
                         <div className="inline-flex items-center bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-0.5 shrink-0">
                           <button
@@ -2500,6 +2671,22 @@ export function CustomerMenuView({
           </div>
 
           <div className="p-5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] space-y-3 shrink-0">
+            {cartSavings > 0 && (
+              <div className="space-y-1 text-xs">
+                <div className="flex items-center justify-between text-[#646873] dark:text-[#9499A6]">
+                  <span>Subtotal</span>
+                  <span className="font-mono tabular-nums">
+                    {formatCurrency(cartOriginalSubtotal, restaurant.currency)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-semibold">
+                  <span>Promo Savings</span>
+                  <span className="font-mono tabular-nums">
+                    -{formatCurrency(cartSavings, restaurant.currency)}
+                  </span>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-[#4A4E59] dark:text-[#C8CCD6]">{t.totalLabel}</span>
               <span className="font-mono text-base font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
@@ -2630,37 +2817,76 @@ export function CustomerMenuView({
 
               <div className="border-t border-[#EFECE6] dark:border-white/[0.06] pt-4">
                 <ul className="space-y-2 text-sm">
-                  {receiptOrder.items.map((item, idx) => (
-                    <li
-                      key={`${item.itemId}-${idx}`}
-                      className="flex items-start justify-between gap-3"
-                    >
-                      <div>
-                        <span className="font-mono text-xs font-semibold text-[#646873] dark:text-[#9499A6] mr-2">
-                          {item.quantity}×
-                        </span>
-                        <span className="text-[#141720] dark:text-[#F5F3EE] font-medium">
-                          {item.name}
-                        </span>
-                        {item.note && (
-                          <p className="text-xs text-[#646873] dark:text-[#9499A6] ml-6">
-                            {item.note}
-                          </p>
-                        )}
-                      </div>
-                      <span className="font-mono text-xs tabular-nums text-[#4A4E59] dark:text-[#C8CCD6] shrink-0">
-                        {formatCurrency(item.price * item.quantity, receiptOrder.currency)}
-                      </span>
-                    </li>
-                  ))}
+                  {receiptOrder.items.map((item, idx) => {
+                    const hasItemPromo =
+                      typeof item.originalPrice === 'number' &&
+                      item.originalPrice > item.price;
+                    return (
+                      <li
+                        key={`${item.itemId}-${idx}`}
+                        className="flex items-start justify-between gap-3"
+                      >
+                        <div>
+                          <span className="font-mono text-xs font-semibold text-[#646873] dark:text-[#9499A6] mr-2">
+                            {item.quantity}×
+                          </span>
+                          <span className="text-[#141720] dark:text-[#F5F3EE] font-medium">
+                            {item.name}
+                          </span>
+                          {item.note && (
+                            <p className="text-xs text-[#646873] dark:text-[#9499A6] ml-6">
+                              {item.note}
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="font-mono text-xs tabular-nums text-[#4A4E59] dark:text-[#C8CCD6]">
+                            {formatCurrency(item.price * item.quantity, receiptOrder.currency)}
+                          </span>
+                          {hasItemPromo && item.originalPrice !== undefined && (
+                            <span className="block font-mono text-[10px] line-through text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                              {formatCurrency(
+                                item.originalPrice * item.quantity,
+                                receiptOrder.currency
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
 
-                <div className="mt-4 pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between font-bold text-sm text-[#141720] dark:text-[#F5F3EE]">
-                  <span>{t.totalLabel}</span>
-                  <span className="font-mono tabular-nums">
-                    {formatCurrency(receiptOrder.totalAmount, receiptOrder.currency)}
-                  </span>
-                </div>
+                {(() => {
+                  const { originalSubtotal, discountTotal, hasDiscount } =
+                    getOrderDiscountSummary(receiptOrder);
+                  return (
+                    <div className="mt-4 pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1.5">
+                      {hasDiscount && (
+                        <>
+                          <div className="flex items-center justify-between text-xs text-[#646873] dark:text-[#9499A6]">
+                            <span>Subtotal</span>
+                            <span className="font-mono tabular-nums">
+                              {formatCurrency(originalSubtotal, receiptOrder.currency)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-xs font-semibold text-rose-600 dark:text-rose-400">
+                            <span>Promo Discount</span>
+                            <span className="font-mono tabular-nums">
+                              -{formatCurrency(discountTotal, receiptOrder.currency)}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                      <div className="flex items-center justify-between font-bold text-sm text-[#141720] dark:text-[#F5F3EE]">
+                        <span>{t.totalLabel}</span>
+                        <span className="font-mono tabular-nums">
+                          {formatCurrency(receiptOrder.totalAmount, receiptOrder.currency)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">

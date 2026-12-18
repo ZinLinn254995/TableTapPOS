@@ -19,6 +19,7 @@ import {
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   formatCurrency,
+  getOrderDiscountSummary,
   type Order,
   type OrderStatus,
   type Restaurant,
@@ -709,31 +710,42 @@ export function OwnerOrdersPanel({
 
           {/* Kitchen Dish Checklist */}
           <ul className="py-2.5 space-y-2">
-            {order.items.map((item, idx) => (
-              <li
-                key={`${item.itemId}-${idx}`}
-                className="flex items-start justify-between gap-2"
-              >
-                <div className="flex items-start gap-2 min-w-0">
-                  <span className="w-6 h-6 rounded-md bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] text-[#141720] dark:text-[#F5F3EE] font-mono text-[11px] font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5">
-                    {item.quantity}×
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-snug">
-                      {item.name}
-                    </p>
-                    {item.note && (
-                      <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                        Note: {item.note}
+            {order.items.map((item, idx) => {
+              const hasItemPromo =
+                typeof item.originalPrice === 'number' && item.originalPrice > item.price;
+              return (
+                <li
+                  key={`${item.itemId}-${idx}`}
+                  className="flex items-start justify-between gap-2"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-md bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.06] text-[#141720] dark:text-[#F5F3EE] font-mono text-[11px] font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5">
+                      {item.quantity}×
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-snug">
+                        {item.name}
                       </p>
+                      {item.note && (
+                        <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                          Note: {item.note}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0 pt-1">
+                    <span className="font-mono text-xs font-medium tabular-nums text-[#646873] dark:text-[#9499A6]">
+                      {formatCurrency(item.price * item.quantity, order.currency)}
+                    </span>
+                    {hasItemPromo && item.originalPrice !== undefined && (
+                      <span className="block font-mono text-[10px] line-through tabular-nums text-[#7C808B] dark:text-[#7A808E]">
+                        {formatCurrency(item.originalPrice * item.quantity, order.currency)}
+                      </span>
                     )}
                   </div>
-                </div>
-                <span className="font-mono text-xs font-medium tabular-nums text-[#646873] dark:text-[#9499A6] shrink-0 pt-1">
-                  {formatCurrency(item.price * item.quantity, order.currency)}
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
 
           {order.note && (
@@ -745,12 +757,29 @@ export function OwnerOrdersPanel({
 
         {/* Action Footer */}
         <div className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6]">{t.totalLabel}</span>
-            <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
-              {formatCurrency(order.totalAmount, order.currency)}
-            </span>
-          </div>
+          {(() => {
+            const { discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+            return (
+              <div className="space-y-1">
+                {hasDiscount && (
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                      Promo Discount
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                      -{formatCurrency(discountTotal, order.currency)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6]">{t.totalLabel}</span>
+                  <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
+                    {formatCurrency(order.totalAmount, order.currency)}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
           {isConfirmingCancel ? (
             <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-2">
@@ -1284,6 +1313,14 @@ export function OwnerOrdersPanel({
                                 <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
                                   {formatCurrency(order.totalAmount, order.currency)}
                                 </span>
+                                {(() => {
+                                  const { discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+                                  return hasDiscount ? (
+                                    <span className="block font-mono text-[10px] font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                                      Promo -{formatCurrency(discountTotal, order.currency)}
+                                    </span>
+                                  ) : null;
+                                })()}
                               </div>
                               <div className="flex items-center gap-1">
                                 <button
@@ -1390,7 +1427,15 @@ export function OwnerOrdersPanel({
                                   </span>
                                 </td>
                                 <td className="py-3 px-4 text-right font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
-                                  {formatCurrency(order.totalAmount, order.currency)}
+                                  <span>{formatCurrency(order.totalAmount, order.currency)}</span>
+                                  {(() => {
+                                    const { discountTotal, hasDiscount } = getOrderDiscountSummary(order);
+                                    return hasDiscount ? (
+                                      <span className="block text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                                        -{formatCurrency(discountTotal, order.currency)} promo
+                                      </span>
+                                    ) : null;
+                                  })()}
                                 </td>
                                 <td className="py-3 px-4 text-right whitespace-nowrap">
                                   {confirming ? (

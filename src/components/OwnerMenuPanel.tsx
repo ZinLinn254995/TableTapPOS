@@ -6,6 +6,8 @@ import {
   formatCurrency,
   GENERATED_ASSETS,
   getAllowedMenuItemIdsByPlan,
+  getItemDiscountPercent,
+  hasValidPromoPrice,
   type GalleryImage,
   type MenuItem,
   type PlanConfig,
@@ -65,6 +67,7 @@ export function OwnerMenuPanel({
   const descriptionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [category, setCategory] = useState<string>(DEFAULT_CATEGORIES[0]);
   const [price, setPrice] = useState('4500');
+  const [promoPrice, setPromoPrice] = useState('');
   const [imageUrl, setImageUrl] = useState<string>(GENERATED_ASSETS.mohinga);
   const [isAvailable, setIsAvailable] = useState(true);
   const [isPopular, setIsPopular] = useState(false);
@@ -117,6 +120,7 @@ export function OwnerMenuPanel({
     setDescription('');
     setCategory(categories[0] || DEFAULT_CATEGORIES[0]);
     setPrice('4500');
+    setPromoPrice('');
     setImageUrl(galleryImages[0] ? getGalleryItemRef(galleryImages[0]) : GENERATED_ASSETS.mohinga);
     setIsAvailable(true);
     setIsPopular(false);
@@ -131,6 +135,9 @@ export function OwnerMenuPanel({
     setDescription(item.description);
     setCategory(item.category);
     setPrice(String(item.price));
+    setPromoPrice(
+      hasValidPromoPrice(item.price, item.promoPrice) ? String(item.promoPrice) : ''
+    );
     setImageUrl(item.imageUrl);
     setIsAvailable(item.isAvailable);
     setIsPopular(item.isPopular);
@@ -144,10 +151,19 @@ export function OwnerMenuPanel({
     return Array.from(set);
   }, [items]);
 
+  const promoCount = useMemo(
+    () => items.filter((item) => hasValidPromoPrice(item.price, item.promoPrice)).length,
+    [items]
+  );
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (categoryFilter !== 'ALL' && item.category !== categoryFilter) return false;
+      if (categoryFilter === 'PROMO') {
+        if (!hasValidPromoPrice(item.price, item.promoPrice)) return false;
+      } else if (categoryFilter !== 'ALL' && item.category !== categoryFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -168,9 +184,36 @@ export function OwnerMenuPanel({
     return Array.from(map.entries()).map(([cat, list]) => ({ category: cat, items: list }));
   }, [filteredItems]);
 
+  function applyQuickDiscountPercent(pct: number) {
+    const base = Number(price);
+    if (!Number.isFinite(base) || base <= 0) return;
+    const raw = base * (1 - pct / 100);
+    const computed =
+      restaurant.currency === 'USD'
+        ? Math.round(raw * 100) / 100
+        : Math.round(raw);
+    const clamped = Math.max(
+      0,
+      computed >= base ? Math.max(0, base - (restaurant.currency === 'USD' ? 0.01 : 1)) : computed
+    );
+    setPromoPrice(String(clamped));
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || saving) return;
+    const numericPrice = Number(price) || 0;
+    const trimmedPromo = promoPrice.trim();
+    let parsedPromo: number | null = null;
+    if (trimmedPromo !== '') {
+      const numericPromo = Number(trimmedPromo);
+      if (!Number.isFinite(numericPromo) || numericPromo < 0 || numericPromo >= numericPrice) {
+        setError('Promo price must be 0 or higher and strictly lower than the regular price.');
+        return;
+      }
+      parsedPromo = numericPromo;
+    }
+
     setSaving(true);
     setError(null);
     try {
@@ -179,7 +222,8 @@ export function OwnerMenuPanel({
         nameEn,
         description,
         category,
-        price: Number(price) || 0,
+        price: numericPrice,
+        promoPrice: parsedPromo,
         imageUrl,
         isAvailable,
         isPopular,
@@ -298,6 +342,22 @@ export function OwnerMenuPanel({
                 {items.length}
               </span>
             </button>
+            {promoCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('PROMO')}
+                className={`h-8 px-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  categoryFilter === 'PROMO'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'
+                }`}
+              >
+                Promo{' '}
+                <span className="font-mono ml-0.5 tabular-nums opacity-90">
+                  {promoCount}
+                </span>
+              </button>
+            )}
             {categories.map((cat) => (
               <button
                 key={cat}
@@ -463,9 +523,23 @@ export function OwnerMenuPanel({
 
                       {/* 3. Price */}
                       <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
-                        <span className="font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
-                          {formatCurrency(item.price, restaurant.currency)}
-                        </span>
+                        {hasValidPromoPrice(item.price, item.promoPrice) ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="font-mono text-xs font-bold tabular-nums text-amber-700 dark:text-amber-400">
+                              {formatCurrency(item.promoPrice, restaurant.currency)}
+                            </span>
+                            <span className="font-mono text-[11px] line-through tabular-nums text-[#7C808B] dark:text-[#7A808E]">
+                              {formatCurrency(item.price, restaurant.currency)}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 font-mono text-[10px] font-bold tabular-nums">
+                              -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
+                            {formatCurrency(item.price, restaurant.currency)}
+                          </span>
+                        )}
                       </td>
 
                       {/* 4. Stock Status Toggle */}
@@ -591,7 +665,7 @@ export function OwnerMenuPanel({
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                   Subtitle (Optional)
                 </label>
@@ -618,6 +692,65 @@ export function OwnerMenuPanel({
                   onChange={(e) => setPrice(e.target.value)}
                   className={`${inputClass} font-mono tabular-nums`}
                 />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+                    Promo Price (Optional)
+                  </label>
+                  {(() => {
+                    const base = Number(price);
+                    const rawPromo = promoPrice.trim() === '' ? null : Number(promoPrice);
+                    if (rawPromo !== null && Number.isFinite(base) && base > 0) {
+                      if (hasValidPromoPrice(base, rawPromo)) {
+                        return (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/12 text-rose-600 dark:text-rose-400 tabular-nums">
+                            -{getItemDiscountPercent(base, rawPromo)}% OFF
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                          Must be &lt; price
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  max={BLUEPRINT_LIMITS.PRICE_MAX}
+                  step="any"
+                  value={promoPrice}
+                  onChange={(e) => setPromoPrice(e.target.value)}
+                  placeholder="No promo"
+                  className={`${inputClass} font-mono tabular-nums`}
+                />
+                <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  {[10, 20, 30].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      disabled={!(Number(price) > 0)}
+                      onClick={() => applyQuickDiscountPercent(pct)}
+                      className="h-6 px-2 rounded-md bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-amber-500/20 text-[11px] font-mono font-semibold text-[#4A4E59] dark:text-[#C8CCD6] disabled:opacity-40 transition-colors cursor-pointer"
+                    >
+                      -{pct}%
+                    </button>
+                  ))}
+                  {promoPrice.trim() !== '' && (
+                    <button
+                      type="button"
+                      onClick={() => setPromoPrice('')}
+                      className="h-6 px-2 rounded-md text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="sm:col-span-2">
