@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Crown,
   ExternalLink,
+  FileText,
   Images,
   LogOut,
   MessageSquare,
@@ -18,6 +19,7 @@ import {
 import type { User } from 'firebase/auth';
 import {
   BLUEPRINT_LIMITS,
+  CURRENT_POLICY_VERSION,
   GENERATED_ASSETS,
   type CurrencyCode,
   type GalleryImage,
@@ -25,9 +27,11 @@ import {
   type PlanKey,
   type Restaurant,
   type ThemeMode,
+  type UserPolicyAgreement,
   type UserSubscription,
 } from '../types';
 import { t } from '../i18n';
+import { LANDING_COPY, POLICY_ORDER, type PolicyId } from '../landingI18n';
 import {
   deleteRestaurantCompletely,
   updateRestaurantDetails,
@@ -66,6 +70,7 @@ interface OwnerSettingsPanelProps {
   onOpenUpgrade?: (reason?: string) => void;
   onOpenSupportChat?: (prefillDraft?: string) => void;
   unreadSupportCount?: number;
+  policyAgreement?: UserPolicyAgreement | null;
 }
 
 const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; label: string }> = [
@@ -103,9 +108,11 @@ export function OwnerSettingsPanel({
   onOpenUpgrade,
   onOpenSupportChat,
   unreadSupportCount = 0,
+  policyAgreement = null,
 }: OwnerSettingsPanelProps) {
 
   const [isActive, setIsActive] = useState(activeShop.isActive);
+  const [policyReaderId, setPolicyReaderId] = useState<PolicyId | null>(null);
   const [togglingStatus, setTogglingStatus] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -605,6 +612,32 @@ export function OwnerSettingsPanel({
             />
           </div>
 
+          {/* Platform Policies & Agreement Row */}
+          <button
+            type="button"
+            onClick={() => setPolicyReaderId('privacy')}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FileText className="w-4 h-4 text-[#646873] dark:text-[#9499A6] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] truncate">
+                  Policies &amp; Agreement
+                </p>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                  {policyAgreement
+                    ? `Agreed ${new Date(policyAgreement.acceptedAtMs).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })} · v${policyAgreement.version}`
+                    : `Platform policies · v${CURRENT_POLICY_VERSION}`}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+          </button>
+
           {/* Account & Clean Sign Out Row */}
           <div className="p-3.5 sm:px-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -887,6 +920,95 @@ export function OwnerSettingsPanel({
             {deletingShop ? 'Deleting...' : 'Delete Permanently'}
           </button>
         </div>
+      </BottomSheet>
+
+      {/* Platform Policies Reader BottomSheet */}
+      <BottomSheet
+        open={policyReaderId !== null}
+        onClose={() => setPolicyReaderId(null)}
+        maxWidthClass="sm:max-w-2xl"
+        handleStyle="bar"
+        ariaLabel={
+          policyReaderId
+            ? LANDING_COPY.en.policiesSection.documents[policyReaderId].title
+            : 'Platform Policies'
+        }
+      >
+        {policyReaderId && (
+          <>
+            <div
+              data-sheet-drag-handle="true"
+              className="px-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
+                  {LANDING_COPY.en.policiesSection.documents[policyReaderId].effectiveLabel}
+                  {policyAgreement
+                    ? ` · Agreed ${new Date(policyAgreement.acceptedAtMs).toLocaleDateString(
+                        'en-US',
+                        { month: 'short', day: 'numeric', year: 'numeric' }
+                      )}`
+                    : ''}
+                </p>
+                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-snug">
+                  {LANDING_COPY.en.policiesSection.documents[policyReaderId].title}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                aria-label={t.close}
+                onClick={() => setPolicyReaderId(null)}
+                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11]/60 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+              {POLICY_ORDER.map((id) => {
+                const selected = id === policyReaderId;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPolicyReaderId(id)}
+                    className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs'
+                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {LANDING_COPY.en.policiesSection.documents[id].title}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1">
+              {LANDING_COPY.en.policiesSection.documents[policyReaderId].clauses.map((clause) => (
+                <div key={clause.heading} className="space-y-1.5">
+                  <h4 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    {clause.heading}
+                  </h4>
+                  <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-relaxed">
+                    {clause.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setPolicyReaderId(null)}
+                className="min-h-[42px] px-5 py-2 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
+              >
+                {t.close}
+              </button>
+            </div>
+          </>
+        )}
       </BottomSheet>
     </div>
   );

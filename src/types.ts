@@ -303,6 +303,15 @@ export interface UserSubscription {
   updatedAtMs: number;
 }
 
+export const CURRENT_POLICY_VERSION = '2026-12';
+
+export interface UserPolicyAgreement {
+  uid: string;
+  version: string;
+  acceptedAtMs: number;
+  policies: Array<'privacy' | 'terms' | 'billing' | 'acceptableUse'>;
+}
+
 export interface AdminGrantRecord {
   docId: string;
   uid: string;
@@ -329,6 +338,8 @@ export interface AdminUserSummary {
   hasAdminAccess: boolean;
   adminGrantedBy?: string;
   adminGrantDocId?: string;
+  policyAcceptedAtMs?: number | null;
+  policyVersion?: string | null;
   shops: Restaurant[];
 }
 

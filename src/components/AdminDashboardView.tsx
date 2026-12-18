@@ -1524,6 +1524,24 @@ export function AdminDashboardView({
                                   </span>
                                 )}
 
+                                {u.policyAcceptedAtMs ? (
+                                  <span
+                                    title={`Policy Agreed · ${formatShortDate(u.policyAcceptedAtMs)}${u.policyVersion ? ` (v${u.policyVersion})` : ''}`}
+                                    className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0"
+                                  >
+                                    · Policy Agreed
+                                  </span>
+                                ) : (
+                                  u.hasRegisteredSub && (
+                                    <span
+                                      title="Merchant has not confirmed the latest policy agreement yet"
+                                      className="text-[11px] font-medium text-amber-700 dark:text-amber-300 shrink-0"
+                                    >
+                                      · Policy Pending
+                                    </span>
+                                  )
+                                )}
+
                                 {u.adminNote && (
                                   <span
                                     title={u.adminNote}

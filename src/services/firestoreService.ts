@@ -18,6 +18,7 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   BLUEPRINT_LIMITS,
+  CURRENT_POLICY_VERSION,
   DEFAULT_PLATFORM_PLANS,
   GALLERY_REF_PREFIX,
   getAllowedShopIdsByPlan,
@@ -54,6 +55,7 @@ import {
   type SupportChatSenderRole,
   type SupportChatStatus,
   type UserAccountStatus,
+  type UserPolicyAgreement,
   type UserSubscription,
 } from '../types';
 
@@ -2014,6 +2016,234 @@ function parseUserProfileSyncData(docId: string, data: unknown): UserProfileSync
   return { uid, email, displayName, updatedAtMs };
 }
 
+function getPolicyAgreementDocId(
+  uid: string,
+  version: string = CURRENT_POLICY_VERSION
+): string {
+  return `agr-${sanitizeCode(uid, 'user', 92)}-${sanitizeCode(version, 'v1', 20)}`;
+}
+
+function parsePolicyAgreementData(data: unknown): UserPolicyAgreement | null {
+  if (!data || typeof data !== 'object') return null;
+  const order = data as { orderNumber?: unknown; items?: unknown };
+  if (order.orderNumber !== 'SYS-AGR' || !Array.isArray(order.items) || order.items.length < 2) {
+    return null;
+  }
+  const entry = order.items[1] as Record<string, unknown> | undefined;
+  if (!entry || typeof entry !== 'object') return null;
+  const uid = typeof entry.uid === 'string' ? entry.uid.trim() : '';
+  const version = typeof entry.version === 'string' ? entry.version.trim() : '';
+  const acceptedAtMs =
+    typeof entry.acceptedAtMs === 'number' && Number.isFinite(entry.acceptedAtMs)
+      ? entry.acceptedAtMs
+      : 0;
+  if (!uid || !version || !acceptedAtMs) return null;
+  const rawPolicies = Array.isArray(entry.policies) ? entry.policies : [];
+  const validPolicies = rawPolicies.filter(
+    (p): p is UserPolicyAgreement['policies'][number] =>
+      p === 'privacy' || p === 'terms' || p === 'billing' || p === 'acceptableUse'
+  );
+  return {
+    uid,
+    version,
+    acceptedAtMs,
+    policies:
+      validPolicies.length > 0
+        ? validPolicies
+        : ['privacy', 'terms', 'billing', 'acceptableUse'],
+  };
+}
+
+function buildPolicyAgreementPayload(
+  user: { uid: string; email?: string | null; displayName?: string | null },
+  agreement: UserPolicyAgreement
+) {
+  return {
+    restaurantId: PLATFORM_CONFIG_SHOP_ID,
+    orderNumber: 'SYS-AGR',
+    tableCode: 'LEGAL',
+    guestLabel:
+      clampString(user.displayName || user.email || 'Merchant', BLUEPRINT_LIMITS.GUEST_LABEL_MAX) ||
+      'Merchant',
+    note: clampString(`policy:${agreement.version}`, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+    items: [
+      {
+        itemId: 'sys-agr',
+        name: 'Merchant Policy Agreement',
+        price: 0,
+        quantity: 1,
+        note: clampString(agreement.version, BLUEPRINT_LIMITS.ITEM_NOTE_MAX),
+      },
+      {
+        type: 'policy_agreement_v1',
+        uid: agreement.uid,
+        version: agreement.version,
+        acceptedAtMs: agreement.acceptedAtMs,
+        policies: agreement.policies,
+      },
+    ],
+    totalAmount: 0,
+    currency: 'MMK' as const,
+    status: 'pending' as const,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+const PRE_AUTH_POLICY_SESSION_KEY = 'tabletap_preauth_policy_agr';
+const LOCAL_POLICY_AGR_PREFIX = 'tabletap_policy_agr_';
+
+export function markPendingPreAuthPolicyAgreement(
+  version: string = CURRENT_POLICY_VERSION
+): void {
+  try {
+    window.sessionStorage.setItem(
+      PRE_AUTH_POLICY_SESSION_KEY,
+      JSON.stringify({ version, ts: Date.now() })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function consumePendingPreAuthPolicyAgreement(
+  version: string = CURRENT_POLICY_VERSION
+): boolean {
+  try {
+    const raw = window.sessionStorage.getItem(PRE_AUTH_POLICY_SESSION_KEY);
+    if (!raw) return false;
+    window.sessionStorage.removeItem(PRE_AUTH_POLICY_SESSION_KEY);
+    const parsed = JSON.parse(raw) as { version?: unknown; ts?: unknown };
+    return (
+      parsed.version === version &&
+      typeof parsed.ts === 'number' &&
+      Date.now() - parsed.ts < 15 * 60 * 1000
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function getLocalPolicyAgreement(
+  uid: string,
+  version: string = CURRENT_POLICY_VERSION
+): UserPolicyAgreement | null {
+  try {
+    const raw = window.localStorage.getItem(`${LOCAL_POLICY_AGR_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserPolicyAgreement>;
+    if (
+      parsed &&
+      parsed.uid === uid &&
+      parsed.version === version &&
+      typeof parsed.acceptedAtMs === 'number' &&
+      parsed.acceptedAtMs > 0
+    ) {
+      return {
+        uid,
+        version,
+        acceptedAtMs: parsed.acceptedAtMs,
+        policies: Array.isArray(parsed.policies) && parsed.policies.length > 0
+          ? parsed.policies
+          : ['privacy', 'terms', 'billing', 'acceptableUse'],
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalPolicyAgreement(agreement: UserPolicyAgreement): void {
+  try {
+    window.localStorage.setItem(
+      `${LOCAL_POLICY_AGR_PREFIX}${agreement.uid}`,
+      JSON.stringify(agreement)
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function fetchUserPolicyAgreement(
+  uid: string,
+  version: string = CURRENT_POLICY_VERSION
+): Promise<UserPolicyAgreement | null> {
+  const local = getLocalPolicyAgreement(uid, version);
+  try {
+    const ready = await isPlatformConfigShopReady();
+    if (!ready) {
+      return local;
+    }
+    const agrRef = doc(
+      db,
+      'restaurants',
+      PLATFORM_CONFIG_SHOP_ID,
+      'orders',
+      getPolicyAgreementDocId(uid, version)
+    );
+    const snap = await getDoc(agrRef);
+    if (snap.exists()) {
+      const parsed = parsePolicyAgreementData(snap.data());
+      if (parsed && parsed.version === version) {
+        saveLocalPolicyAgreement(parsed);
+        return parsed;
+      }
+    }
+    if (local) {
+      // Backfill remote Firestore doc if user previously accepted locally before platform shop existed
+      await setDoc(agrRef, buildPolicyAgreementPayload({ uid }, local)).catch(() => {
+        // non-blocking
+      });
+      return local;
+    }
+    return null;
+  } catch {
+    return local;
+  }
+}
+
+export async function recordUserPolicyAgreement(
+  user: { uid: string; email?: string | null; displayName?: string | null },
+  version: string = CURRENT_POLICY_VERSION
+): Promise<UserPolicyAgreement> {
+  const existingLocal = getLocalPolicyAgreement(user.uid, version);
+  const agreement: UserPolicyAgreement = existingLocal || {
+    uid: user.uid,
+    version,
+    acceptedAtMs: Date.now(),
+    policies: ['privacy', 'terms', 'billing', 'acceptableUse'],
+  };
+  saveLocalPolicyAgreement(agreement);
+
+  try {
+    const ready = await isPlatformConfigShopReady();
+    if (ready) {
+      const agrRef = doc(
+        db,
+        'restaurants',
+        PLATFORM_CONFIG_SHOP_ID,
+        'orders',
+        getPolicyAgreementDocId(user.uid, version)
+      );
+      const snap = await getDoc(agrRef);
+      if (snap.exists()) {
+        const parsed = parsePolicyAgreementData(snap.data());
+        if (parsed && parsed.version === version) {
+          saveLocalPolicyAgreement(parsed);
+          return parsed;
+        }
+      } else {
+        await setDoc(agrRef, buildPolicyAgreementPayload(user, agreement));
+      }
+    }
+  } catch {
+    // Non-blocking: local acceptance still lets verified user proceed smoothly
+  }
+
+  return agreement;
+}
+
 function buildPlanOrderPayload(plans: PlatformPlansConfig) {
   return {
     restaurantId: PLATFORM_CONFIG_SHOP_ID,
@@ -2910,11 +3140,19 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
   let plans = sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS);
   const subMap = new Map<string, UserSubscription>();
   const profMap = new Map<string, UserProfileSyncRecord>();
+  const agrMap = new Map<string, UserPolicyAgreement>();
 
   const mergeSub = (candidate: UserSubscription) => {
     const existing = subMap.get(candidate.uid);
     if (!existing || candidate.updatedAtMs >= existing.updatedAtMs) {
       subMap.set(candidate.uid, candidate);
+    }
+  };
+
+  const mergeAgr = (candidate: UserPolicyAgreement) => {
+    const existing = agrMap.get(candidate.uid);
+    if (!existing || candidate.acceptedAtMs >= existing.acceptedAtMs) {
+      agrMap.set(candidate.uid, candidate);
     }
   };
 
@@ -2939,6 +3177,11 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
       }
       if (d.id === SYS_USER_INDEX_DOC_ID) {
         existingIndexUids = parseUserIndexData(d.data());
+        continue;
+      }
+      const parsedAgr = parsePolicyAgreementData(d.data());
+      if (parsedAgr) {
+        mergeAgr(parsedAgr);
         continue;
       }
       const parsedProf = parseUserProfileSyncData(d.id, d.data());
@@ -3068,9 +3311,12 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
 
     await Promise.all(
       candidateUids.map(async (uid) => {
-        const [profSnap, ...subSnaps] = await Promise.all([
+        const [profSnap, agrSnap, ...subSnaps] = await Promise.all([
           getDoc(
             doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders', getUserProfileSyncDocId(uid))
+          ).catch(() => null),
+          getDoc(
+            doc(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders', getPolicyAgreementDocId(uid))
           ).catch(() => null),
           ...ctx.verifiedVaultIds.map((vaultId) =>
             getDoc(doc(db, 'restaurants', vaultId, 'orders', getUserSubDocId(uid))).catch(
@@ -3082,6 +3328,10 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
         if (profSnap?.exists()) {
           const parsedProf = parseUserProfileSyncData(profSnap.id, profSnap.data());
           if (parsedProf) profMap.set(parsedProf.uid, parsedProf);
+        }
+        if (agrSnap?.exists()) {
+          const parsedAgr = parsePolicyAgreementData(agrSnap.data());
+          if (parsedAgr) mergeAgr(parsedAgr);
         }
         for (const sSnap of subSnaps) {
           if (sSnap?.exists()) {
@@ -3153,6 +3403,7 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
         };
 
     const { effectivePlan, isExpired } = resolveEffectivePlanKey(baseSub, nowMs);
+    const agr = agrMap.get(uid);
     users.push({
       ...baseSub,
       effectivePlan,
@@ -3162,6 +3413,8 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
       hasAdminAccess: isPrimaryAdminUser || Boolean(matchedGrant),
       adminGrantedBy: matchedGrant?.grantedBy,
       adminGrantDocId: matchedGrant?.docId,
+      policyAcceptedAtMs: agr?.acceptedAtMs ?? null,
+      policyVersion: agr?.version ?? null,
       shops,
     });
   }

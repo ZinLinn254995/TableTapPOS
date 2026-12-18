@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   BellRing,
   Building2,
   Check,
@@ -19,7 +20,10 @@ import {
   type PlatformPlansConfig,
   type ThemeMode,
 } from '../types';
-import { subscribeToPlatformPlans } from '../services/firestoreService';
+import {
+  markPendingPreAuthPolicyAgreement,
+  subscribeToPlatformPlans,
+} from '../services/firestoreService';
 import { t } from '../i18n';
 import {
   LANDING_COPY,
@@ -86,6 +90,9 @@ export function LandingPage({
   const [lang, setLang] = useState<LandingLang>(() => getInitialLandingLang());
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [activePolicyId, setActivePolicyId] = useState<PolicyId | null>(null);
+  const [agreementOpen, setAgreementOpen] = useState(false);
+  const [agreementChecked, setAgreementChecked] = useState(false);
+  const [agreementPreviewPolicyId, setAgreementPreviewPolicyId] = useState<PolicyId | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [platformPlans, setPlatformPlans] = useState<PlatformPlansConfig>(
     DEFAULT_PLATFORM_PLANS
@@ -128,6 +135,26 @@ export function LandingPage({
   function handleSelectLang(nextLang: LandingLang) {
     setLang(nextLang);
     saveLandingLang(nextLang);
+  }
+
+  function handleOpenAgreementGate() {
+    if (signingIn) return;
+    setAgreementChecked(false);
+    setAgreementPreviewPolicyId(null);
+    setAgreementOpen(true);
+  }
+
+  function handleAgreeAndContinueSignIn() {
+    if (!agreementChecked || signingIn) return;
+    markPendingPreAuthPolicyAgreement();
+    setAgreementOpen(false);
+    onSignIn();
+  }
+
+  function handleDirectReturningSignIn() {
+    if (signingIn) return;
+    setAgreementOpen(false);
+    onSignIn();
   }
 
   const freePlan = platformPlans.free;
@@ -265,7 +292,7 @@ export function LandingPage({
           <button
             type="button"
             disabled={signingIn}
-            onClick={onSignIn}
+            onClick={handleOpenAgreementGate}
             className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-60 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
           >
             <LogIn className="w-4 h-4 shrink-0" />
@@ -344,7 +371,7 @@ export function LandingPage({
                 <button
                   type="button"
                   disabled={signingIn}
-                  onClick={onSignIn}
+                  onClick={handleOpenAgreementGate}
                   className="min-h-[48px] inline-flex items-center justify-center gap-2.5 px-6 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-60 rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-xs"
                 >
                   <LogIn className="w-4 h-4 shrink-0" />
@@ -671,7 +698,7 @@ export function LandingPage({
                 <button
                   type="button"
                   disabled={signingIn}
-                  onClick={onSignIn}
+                  onClick={handleOpenAgreementGate}
                   className="w-full min-h-[46px] py-3 px-4 text-sm font-bold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl transition-colors cursor-pointer"
                 >
                   {copy.pricing.freeCta}
@@ -743,7 +770,7 @@ export function LandingPage({
                 <button
                   type="button"
                   disabled={signingIn}
-                  onClick={onSignIn}
+                  onClick={handleOpenAgreementGate}
                   className="w-full min-h-[46px] py-3 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-60 rounded-xl transition-all cursor-pointer shadow-xs"
                 >
                   {copy.pricing.proCta}
@@ -1039,6 +1066,197 @@ export function LandingPage({
                 className="min-h-[42px] px-5 py-2 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
               >
                 {copy.policiesSection.closeLabel}
+              </button>
+            </div>
+          </>
+        )}
+      </BottomSheet>
+
+      {/* Account Opening Policy Agreement Sheet */}
+      <BottomSheet
+        open={agreementOpen}
+        onClose={() => {
+          setAgreementOpen(false);
+          setAgreementPreviewPolicyId(null);
+        }}
+        maxWidthClass="sm:max-w-lg"
+        handleStyle="bar"
+        ariaLabel={copy.agreementModal.title}
+      >
+        {agreementPreviewPolicyId ? (
+          <>
+            <div
+              data-sheet-drag-handle="true"
+              className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+            >
+              <button
+                type="button"
+                onClick={() => setAgreementPreviewPolicyId(null)}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span>{copy.agreementModal.backBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label={copy.agreementModal.closeBtn}
+                onClick={() => {
+                  setAgreementOpen(false);
+                  setAgreementPreviewPolicyId(null);
+                }}
+                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11]/60 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+              {POLICY_ORDER.map((id) => {
+                const selected = id === agreementPreviewPolicyId;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setAgreementPreviewPolicyId(id)}
+                    className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs'
+                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {copy.policiesSection.documents[id].title}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1">
+              <div>
+                <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                  {copy.policiesSection.documents[agreementPreviewPolicyId].effectiveLabel}
+                </p>
+                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.45]">
+                  {copy.policiesSection.documents[agreementPreviewPolicyId].title}
+                </h3>
+              </div>
+
+              {copy.policiesSection.documents[agreementPreviewPolicyId].clauses.map((clause) => (
+                <div key={clause.heading} className="space-y-1.5">
+                  <h4 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.5]">
+                    {clause.heading}
+                  </h4>
+                  <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.85]">
+                    {clause.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setAgreementPreviewPolicyId(null)}
+                className="min-h-[44px] px-5 py-2 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
+              >
+                {copy.agreementModal.backBtn}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              data-sheet-drag-handle="true"
+              className="px-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-mono text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+                    {copy.agreementModal.subtitle}
+                  </p>
+                  <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.4]">
+                    {copy.agreementModal.title}
+                  </h3>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label={copy.agreementModal.closeBtn}
+                onClick={() => setAgreementOpen(false)}
+                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
+              <p className="text-xs sm:text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.75]">
+                {copy.agreementModal.intro}
+              </p>
+
+              <div className="bg-[#FAF9F6] dark:bg-[#0B0D11]/60 border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#E5E3DC] dark:divide-white/[0.06]">
+                {POLICY_ORDER.map((id) => {
+                  const docItem = copy.policiesSection.documents[id];
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setAgreementPreviewPolicyId(id)}
+                      className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-white dark:hover:bg-white/[0.03] transition-colors cursor-pointer group min-h-[52px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
+                          {docItem.title}
+                        </p>
+                        <p className="text-[11px] text-[#646873] dark:text-[#9499A6] line-clamp-1 mt-0.5">
+                          {docItem.shortSummary}
+                        </p>
+                      </div>
+                      <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 shrink-0 whitespace-nowrap">
+                        {copy.agreementModal.readFullBtn} →
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] bg-white dark:bg-[#13161D] cursor-pointer min-h-[48px] select-none">
+                <input
+                  type="checkbox"
+                  checked={agreementChecked}
+                  onChange={(e) => setAgreementChecked(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-[#C9C6BC] dark:border-white/25 text-amber-500 accent-amber-500 shrink-0 cursor-pointer"
+                />
+                <span className="text-xs sm:text-[13px] font-medium text-[#141720] dark:text-[#F5F3EE] leading-[1.65]">
+                  {copy.agreementModal.checkboxLabel}
+                </span>
+              </label>
+            </div>
+
+            <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] space-y-2.5 shrink-0">
+              <button
+                type="button"
+                disabled={!agreementChecked || signingIn}
+                onClick={handleAgreeAndContinueSignIn}
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed rounded-xl transition-all cursor-pointer shadow-xs"
+              >
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span>
+                  {signingIn ? copy.nav.signingIn : copy.agreementModal.agreeContinueBtn}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={signingIn}
+                onClick={handleDirectReturningSignIn}
+                className="w-full min-h-[38px] py-1.5 text-xs font-medium text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer text-center"
+              >
+                {copy.agreementModal.existingUserLink}
               </button>
             </div>
           </>

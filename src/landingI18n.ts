@@ -116,6 +116,17 @@ export interface LandingCopy {
       answer: string;
     }>;
   };
+  agreementModal: {
+    title: string;
+    subtitle: string;
+    intro: string;
+    checkboxLabel: string;
+    agreeContinueBtn: string;
+    existingUserLink: string;
+    readFullBtn: string;
+    backBtn: string;
+    closeBtn: string;
+  };
   footer: {
     attribution: string;
     commercialRights: string;
@@ -406,6 +417,19 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
       ],
     },
+    agreementModal: {
+      title: 'အကောင့်ဖွင့်ရန် မူဝါဒသဘောတူညီချက်',
+      subtitle: 'Simple Way Technology Company Limited · Platform v2026-12',
+      intro:
+        'Table Tap စနစ်ဖြင့် ဆိုင်အကောင့်ဖွင့်လှစ် အသုံးပြုခြင်းမပြုမီ အောက်ပါ စည်းကမ်းချက်နှင့် မူဝါဒ ၄ ခုကို ဖတ်ရှုစစ်ဆေးပြီး သဘောတူကြောင်း အတည်ပြုပေးပါ။',
+      checkboxLabel:
+        'Privacy Policy, Terms of Service, Billing & Refund Policy နှင့် Acceptable Use Policy တို့ကို ဖတ်ရှုနားလည်ပြီး အပြည့်အဝ လိုက်နာဆောင်ရွက်ရန် သဘောတူပါသည်။',
+      agreeContinueBtn: 'သဘောတူပြီး Google ဖြင့် ဆက်လက်မည်',
+      existingUserLink: 'အကောင့်ရှိပြီးသားလား? Google ဖြင့် တိုက်ရိုက်ဝင်မည်',
+      readFullBtn: 'အပြည့်အစုံ ဖတ်မည်',
+      backBtn: 'သဘောတူညီချက်သို့ ပြန်သွားမည်',
+      closeBtn: 'ပိတ်မည်',
+    },
     footer: {
       attribution: '© Simple Way Technology Company Limited',
       commercialRights: 'မူပိုင်ခွင့်အားလုံး ထိန်းသိမ်းထားသည် · Commercial Hospitality SaaS',
@@ -686,6 +710,19 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
       ],
     },
+    agreementModal: {
+      title: 'Account & Policy Agreement',
+      subtitle: 'Simple Way Technology Company Limited · Platform v2026-12',
+      intro:
+        'Before creating your Table Tap merchant account, please review and agree to comply with the four commercial platform policies below.',
+      checkboxLabel:
+        'I have read and agree to comply with the Privacy Policy, Terms of Service, Billing & Refund Policy, and Acceptable Use Policy.',
+      agreeContinueBtn: 'Agree & Continue with Google',
+      existingUserLink: 'Already have an account? Continue to Google Sign-In',
+      readFullBtn: 'Read policy',
+      backBtn: 'Back to agreement',
+      closeBtn: 'Close',
+    },
     footer: {
       attribution: '© Simple Way Technology Company Limited',
       commercialRights: 'All rights reserved · Commercial Hospitality SaaS',
@@ -965,6 +1002,19 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'ได้ครับ ระบบสร้างขึ้นด้วยมาตรฐาน PWA สามารถติดตั้งไว้บนหน้าจอหลักของ Android, iPhone และเดสก์ท็อปได้ทันที',
         },
       ],
+    },
+    agreementModal: {
+      title: 'ข้อตกลงและนโยบายการเปิดบัญชี',
+      subtitle: 'Simple Way Technology Company Limited · Platform v2026-12',
+      intro:
+        'ก่อนเปิดใช้งานบัญชีร้านค้า Table Tap โปรดตรวจสอบและยืนยันการยอมรับนโยบายการใช้งานเชิงพาณิชย์ทั้ง 4 ฉบับด้านล่าง',
+      checkboxLabel:
+        'ข้าพเจ้าได้อ่านและตกลงที่จะปฏิบัติตามนโยบายความเป็นส่วนตัว ข้อกำหนดการใช้งาน นโยบายการชำระเงินและคืนเงิน และนโยบายการใช้งานที่เหมาะสมทุกประการ',
+      agreeContinueBtn: 'ยอมรับและดำเนินการต่อด้วย Google',
+      existingUserLink: 'มีบัญชีอยู่แล้วใช่ไหม? เข้าสู่ระบบด้วย Google โดยตรง',
+      readFullBtn: 'อ่านฉบับเต็ม',
+      backBtn: 'กลับไปยังหน้ายอมรับข้อตกลง',
+      closeBtn: 'ปิด',
     },
     footer: {
       attribution: '© Simple Way Technology Company Limited',

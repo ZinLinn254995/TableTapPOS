@@ -39,11 +39,13 @@ import {
   type SupportChatMessage,
   type SupportChatRoomMeta,
   type ThemeMode,
+  type UserPolicyAgreement,
   type UserSubscription,
 } from '../types';
 import { getServiceTypeLabel, t } from '../i18n';
 import {
   buildUnifiedGalleryImages,
+  consumePendingPreAuthPolicyAgreement,
   createEmptySupportChatMeta,
   ensureOwnerSubscription,
   ensurePlatformConfigShop,
@@ -52,12 +54,15 @@ import {
   fetchOwnerMenuItems,
   fetchOwnerRestaurants,
   fetchOwnerTables,
+  fetchUserPolicyAgreement,
   getLocalHiddenPresetIds,
+  getLocalPolicyAgreement,
   isGalleryOrder,
   isHiddenPresetOrder,
   isServiceCallOrder,
   orderToGalleryImage,
   orderToServiceRequest,
+  recordUserPolicyAgreement,
   sendSupportChatMessage,
   subscribeToOwnerOrders,
   subscribeToOwnerSubscription,
@@ -80,6 +85,7 @@ import { OwnerMenuPanel } from './OwnerMenuPanel';
 import { OwnerTablesQrPanel } from './OwnerTablesQrPanel';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
 import { PlanComparisonSheet } from './PlanComparisonSheet';
+import { PolicyAgreementGate } from './PolicyAgreementGate';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SupportChatPanel } from './SupportChatPanel';
 import { ThemeSelector } from './ThemeSelector';
@@ -148,6 +154,8 @@ export function OwnerDashboardView({
 
   const [platformPlans, setPlatformPlans] = useState<PlatformPlansConfig>(DEFAULT_PLATFORM_PLANS);
   const [userSubscription, setUserSubscription] = useState<UserSubscription | null>(null);
+  const [policyAgreement, setPolicyAgreement] = useState<UserPolicyAgreement | null>(null);
+  const [checkedAgreementUid, setCheckedAgreementUid] = useState<string | null>(null);
   const [adminMode, setAdminMode] = useState(false);
   const [hasGrantedAdmin, setHasGrantedAdmin] = useState(false);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
@@ -312,6 +320,64 @@ export function OwnerDashboardView({
       unsubAdmin();
       unsubPlans?.();
       unsubSub?.();
+    };
+  }, [authReady, user]);
+
+  useEffect(() => {
+    if (!authReady || !user) {
+      setPolicyAgreement(null);
+      setCheckedAgreementUid(null);
+      return;
+    }
+
+    if (isAdminEmail(user.email)) {
+      setPolicyAgreement(getLocalPolicyAgreement(user.uid));
+      setCheckedAgreementUid(user.uid);
+      return;
+    }
+
+    let active = true;
+    const hasPendingPreAuth = consumePendingPreAuthPolicyAgreement();
+    const cachedLocal = getLocalPolicyAgreement(user.uid);
+
+    if (cachedLocal && !hasPendingPreAuth) {
+      setPolicyAgreement(cachedLocal);
+      setCheckedAgreementUid(user.uid);
+      void fetchUserPolicyAgreement(user.uid).then((synced) => {
+        if (active && synced) {
+          setPolicyAgreement(synced);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    const resolveAgreement = async () => {
+      try {
+        if (hasPendingPreAuth) {
+          const recorded = await recordUserPolicyAgreement(user);
+          if (active) {
+            setPolicyAgreement(recorded);
+          }
+        } else {
+          const existing = await fetchUserPolicyAgreement(user.uid);
+          if (active) {
+            setPolicyAgreement(existing);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to verify policy agreement:', err);
+      } finally {
+        if (active) {
+          setCheckedAgreementUid(user.uid);
+        }
+      }
+    };
+
+    void resolveAgreement();
+    return () => {
+      active = false;
     };
   }, [authReady, user]);
 
@@ -762,7 +828,16 @@ export function OwnerDashboardView({
     );
   }
 
-  if (loadingShops && restaurants.length === 0) {
+  const effectivePolicyAgreement =
+    policyAgreement?.uid === user.uid
+      ? policyAgreement
+      : getLocalPolicyAgreement(user.uid);
+  const isCheckingPolicyAgreement =
+    !isAdminEmail(user.email) &&
+    !effectivePolicyAgreement &&
+    checkedAgreementUid !== user.uid;
+
+  if ((loadingShops && restaurants.length === 0) || isCheckingPolicyAgreement) {
     return (
       <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-center">
         <div className="flex items-center gap-2.5 text-sm font-medium text-[#646873] dark:text-[#9499A6]">
@@ -805,6 +880,19 @@ export function OwnerDashboardView({
         onChangeTheme={onChangeTheme}
         onSwitchToOwnerView={() => setAdminMode(false)}
         onPlansSaved={(updated) => setPlatformPlans(updated)}
+        onSignOut={onSignOut}
+      />
+    );
+  }
+
+  if (!isAdminEmail(user.email) && !effectivePolicyAgreement) {
+    return (
+      <PolicyAgreementGate
+        user={user}
+        onAgreed={(agreed) => {
+          setPolicyAgreement(agreed);
+          setCheckedAgreementUid(user.uid);
+        }}
         onSignOut={onSignOut}
       />
     );
@@ -1539,6 +1627,7 @@ export function OwnerDashboardView({
               onOpenUpgrade={openUpgradeSheet}
               onOpenSupportChat={isAdmin ? undefined : openSupportChat}
               unreadSupportCount={isAdmin ? 0 : unreadSupportCount}
+              policyAgreement={effectivePolicyAgreement}
             />
           )}
         </main>
