@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
+  ArchiveRestore,
   Banknote,
+  Calendar,
   Check,
   CheckCircle2,
   ChefHat,
@@ -10,8 +13,10 @@ import {
   Search,
   Trash2,
   Utensils,
+  X,
   XCircle,
 } from 'lucide-react';
+import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   formatCurrency,
   type Order,
@@ -20,20 +25,28 @@ import {
 } from '../types';
 import { getStatusLabel, t } from '../i18n';
 import {
+  archiveHistoryOrders,
   deleteOrder,
   deleteOrderHistoryBatch,
+  fetchOwnerOrderHistoryPage,
+  getLocalHistoryArchiveState,
+  mergeHistoryArchiveState,
+  restoreArchivedHistory,
   updateOrderStatus,
+  type HistoryArchiveState,
 } from '../services/firestoreService';
 import {
   loadThermalPrinterSettings,
   saveThermalPrinterSettings,
   type ThermalPrinterSettings,
 } from '../utils/thermalPrint';
+import { BottomSheet } from './BottomSheet';
 import { ReceiptPrintSheet } from './ReceiptPrintSheet';
 
 interface OwnerOrdersPanelProps {
   restaurant: Restaurant;
   orders: Order[];
+  archiveMarkers?: Order[];
 }
 
 type ActiveStage = 'pending' | 'preparing' | 'ready' | 'served';
@@ -58,6 +71,28 @@ function formatClockTime(order: Order): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function formatLocalDateKey(date: Date): string {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function formatHistoryDateHeading(dateKey: string, todayKey: string, yesterdayKey: string): string {
+  if (dateKey === 'unknown') return 'Recent';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const shortDate = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (dateKey === todayKey) return `Today · ${shortDate}`;
+  if (dateKey === yesterdayKey) return `Yesterday · ${shortDate}`;
+  return dt.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
 function formatElapsed(order: Order, nowMs: number): string {
   const date = getOrderDate(order);
   if (!date) return 'Just now';
@@ -71,18 +106,44 @@ function formatElapsed(order: Order, nowMs: number): string {
   return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
 }
 
-export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) {
+const HISTORY_PAGE_SIZE = 25;
+
+export function OwnerOrdersPanel({
+  restaurant,
+  orders,
+  archiveMarkers = [],
+}: OwnerOrdersPanelProps) {
 
   const [selectedStage, setSelectedStage] = useState<StageFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'paid' | 'cancelled'>('all');
+  const [historyDateFilter, setHistoryDateFilter] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearMenuMode, setClearMenuMode] = useState<'closed' | 'options' | 'confirm_delete'>('closed');
   const [clearingAll, setClearingAll] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Lazy/scroll-paginated history state
+  const [pagedHistoryOrders, setPagedHistoryOrders] = useState<Order[]>([]);
+  const [deletedOrderIds, setDeletedOrderIds] = useState<Set<string>>(() => new Set());
+  const [historyCursor, setHistoryCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [fallbackOffset, setFallbackOffset] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(true);
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
+  const [initialHistoryFetched, setInitialHistoryFetched] = useState(false);
+  const [visibleHistoryCount, setVisibleHistoryCount] = useState(HISTORY_PAGE_SIZE);
+  const historySentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const [localArchiveOverride, setLocalArchiveOverride] = useState<HistoryArchiveState>(() =>
+    getLocalHistoryArchiveState(restaurant.id)
+  );
+
   const [printerSettings, setPrinterSettings] = useState<ThermalPrinterSettings>(() =>
     loadThermalPrinterSettings(restaurant.id)
   );
@@ -94,6 +155,18 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
 
   useEffect(() => {
     setPrinterSettings(loadThermalPrinterSettings(restaurant.id));
+    setLocalArchiveOverride(getLocalHistoryArchiveState(restaurant.id));
+    setPagedHistoryOrders([]);
+    setDeletedOrderIds(new Set());
+    setHistoryCursor(null);
+    setFallbackOffset(0);
+    setHistoryHasMore(true);
+    setInitialHistoryFetched(false);
+    setVisibleHistoryCount(HISTORY_PAGE_SIZE);
+    setClearMenuMode('closed');
+    setShowArchived(false);
+    setHistoryStatusFilter('all');
+    setHistoryDateFilter('');
   }, [restaurant.id]);
 
   useEffect(() => {
@@ -148,17 +221,219 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
     };
   }, [orders]);
 
+  const archiveState = useMemo(() => {
+    const merged = mergeHistoryArchiveState(restaurant.id, archiveMarkers);
+    for (const id of localArchiveOverride.archivedIds) {
+      merged.archivedIdSet.add(id);
+    }
+    if (localArchiveOverride.archivedBeforeMs !== null) {
+      merged.archivedBeforeMs =
+        merged.archivedBeforeMs === null
+          ? localArchiveOverride.archivedBeforeMs
+          : Math.max(merged.archivedBeforeMs, localArchiveOverride.archivedBeforeMs);
+    }
+    return merged;
+  }, [restaurant.id, archiveMarkers, localArchiveOverride]);
+
+  // Merge live history orders + lazy-loaded older history batches (deduplicated, newest first)
+  const combinedHistory = useMemo(() => {
+    const byId = new Map<string, Order>();
+    for (const o of pagedHistoryOrders) {
+      if (!deletedOrderIds.has(o.id)) {
+        byId.set(o.id, o);
+      }
+    }
+    for (const o of grouped.history) {
+      if (!deletedOrderIds.has(o.id)) {
+        byId.set(o.id, o);
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => {
+      const am = getOrderDate(a)?.getTime() ?? 0;
+      const bm = getOrderDate(b)?.getTime() ?? 0;
+      return bm - am;
+    });
+  }, [grouped.history, pagedHistoryOrders, deletedOrderIds]);
+
+  const isOrderArchived = useCallback(
+    (order: Order): boolean => {
+      if (archiveState.archivedIdSet.has(order.id)) return true;
+      if (archiveState.archivedBeforeMs !== null) {
+        const ms = getOrderDate(order)?.getTime() ?? 0;
+        if (ms > 0 && ms <= archiveState.archivedBeforeMs) return true;
+      }
+      return false;
+    },
+    [archiveState]
+  );
+
+  const activeHistoryOrders = useMemo(
+    () => combinedHistory.filter((o) => !isOrderArchived(o)),
+    [combinedHistory, isOrderArchived]
+  );
+
+  const archivedHistoryOrders = useMemo(
+    () => combinedHistory.filter((o) => isOrderArchived(o)),
+    [combinedHistory, isOrderArchived]
+  );
+
   const filteredHistory = useMemo(() => {
+    const base = showArchived ? archivedHistoryOrders : activeHistoryOrders;
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return grouped.history;
-    return grouped.history.filter(
-      (order) =>
+    return base.filter((order) => {
+      if (historyStatusFilter !== 'all' && order.status !== historyStatusFilter) {
+        return false;
+      }
+      if (historyDateFilter) {
+        const dt = getOrderDate(order);
+        if (!dt || formatLocalDateKey(dt) !== historyDateFilter) {
+          return false;
+        }
+      }
+      if (!q) return true;
+      return (
         order.tableCode.toLowerCase().includes(q) ||
         order.orderNumber.toLowerCase().includes(q) ||
         order.guestLabel.toLowerCase().includes(q) ||
         order.items.some((item) => item.name.toLowerCase().includes(q))
+      );
+    });
+  }, [
+    showArchived,
+    archivedHistoryOrders,
+    activeHistoryOrders,
+    historyStatusFilter,
+    historyDateFilter,
+    searchQuery,
+  ]);
+
+  // Reset visible slice back to 25 when filters change so DOM stays fast
+  useEffect(() => {
+    setVisibleHistoryCount(HISTORY_PAGE_SIZE);
+  }, [historyStatusFilter, historyDateFilter, searchQuery, showArchived]);
+
+  const displayedHistory = useMemo(
+    () => filteredHistory.slice(0, visibleHistoryCount),
+    [filteredHistory, visibleHistoryCount]
+  );
+
+  const dateGroupedHistory = useMemo(() => {
+    const now = new Date(nowMs);
+    const todayKey = formatLocalDateKey(now);
+    const yesterdayKey = formatLocalDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const groups: Array<{
+      dateKey: string;
+      heading: string;
+      orders: Order[];
+      paidCount: number;
+      cancelledCount: number;
+      paidRevenue: number;
+    }> = [];
+    const groupMap = new Map<string, (typeof groups)[number]>();
+
+    for (const order of displayedHistory) {
+      const dt = getOrderDate(order);
+      const dateKey = dt ? formatLocalDateKey(dt) : 'unknown';
+      let grp = groupMap.get(dateKey);
+      if (!grp) {
+        grp = {
+          dateKey,
+          heading: formatHistoryDateHeading(dateKey, todayKey, yesterdayKey),
+          orders: [],
+          paidCount: 0,
+          cancelledCount: 0,
+          paidRevenue: 0,
+        };
+        groupMap.set(dateKey, grp);
+        groups.push(grp);
+      }
+      grp.orders.push(order);
+      if (order.status === 'paid') {
+        grp.paidCount += 1;
+        grp.paidRevenue += order.totalAmount;
+      } else if (order.status === 'cancelled') {
+        grp.cancelledCount += 1;
+      }
+    }
+    return groups;
+  }, [displayedHistory, nowMs]);
+
+  const fetchNextHistoryBatch = useCallback(async () => {
+    if (loadingMoreHistory || !historyHasMore) return;
+    setLoadingMoreHistory(true);
+    try {
+      const page = await fetchOwnerOrderHistoryPage(restaurant.id, {
+        pageSize: HISTORY_PAGE_SIZE,
+        cursor: historyCursor,
+        fallbackOffset,
+      });
+      setPagedHistoryOrders((prev) => {
+        const seen = new Set(prev.map((o) => o.id));
+        const next = [...prev];
+        for (const o of page.orders) {
+          if (!seen.has(o.id)) {
+            seen.add(o.id);
+            next.push(o);
+          }
+        }
+        return next;
+      });
+      setHistoryCursor(page.nextCursor);
+      setFallbackOffset(page.nextFallbackOffset);
+      setHistoryHasMore(page.hasMore);
+      setInitialHistoryFetched(true);
+    } catch (err) {
+      console.error('Failed to load order history batch:', err);
+      setHistoryHasMore(false);
+    } finally {
+      setLoadingMoreHistory(false);
+    }
+  }, [loadingMoreHistory, historyHasMore, restaurant.id, historyCursor, fallbackOffset]);
+
+  // Trigger initial History batch fetch only when owner opens the History tab
+  useEffect(() => {
+    if (selectedStage !== 'history' || initialHistoryFetched || loadingMoreHistory) return;
+    void fetchNextHistoryBatch();
+  }, [selectedStage, initialHistoryFetched, loadingMoreHistory, fetchNextHistoryBatch]);
+
+  const hasMoreVisibleOrRemote =
+    visibleHistoryCount < filteredHistory.length || historyHasMore;
+
+  const handleLoadMoreHistory = useCallback(() => {
+    if (visibleHistoryCount < filteredHistory.length) {
+      setVisibleHistoryCount((prev) => prev + HISTORY_PAGE_SIZE);
+    }
+    if (
+      visibleHistoryCount + HISTORY_PAGE_SIZE >= filteredHistory.length &&
+      historyHasMore &&
+      !loadingMoreHistory
+    ) {
+      void fetchNextHistoryBatch();
+    }
+  }, [
+    visibleHistoryCount,
+    filteredHistory.length,
+    historyHasMore,
+    loadingMoreHistory,
+    fetchNextHistoryBatch,
+  ]);
+
+  // Auto-load older records as the owner scrolls down
+  useEffect(() => {
+    if (selectedStage !== 'history' || !hasMoreVisibleOrRemote) return;
+    const sentinel = historySentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          handleLoadMoreHistory();
+        }
+      },
+      { rootMargin: '220px 0px' }
     );
-  }, [grouped.history, searchQuery]);
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [selectedStage, hasMoreVisibleOrRemote, handleLoadMoreHistory]);
 
   async function handleStatusTransition(orderId: string, nextStatus: OrderStatus) {
     setUpdatingId(orderId);
@@ -173,12 +448,89 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
     }
   }
 
+  async function handleArchiveSingleOrder(orderId: string) {
+    setActionError(null);
+    setConfirmDeleteId(null);
+    const next = await archiveHistoryOrders(
+      restaurant.id,
+      restaurant.isActive,
+      restaurant.currency,
+      { orderIds: [orderId] }
+    );
+    setLocalArchiveOverride(next);
+  }
+
+  async function handleRestoreSingleOrder(orderId: string) {
+    setActionError(null);
+    const next = await restoreArchivedHistory(restaurant.id, archiveState.markerIds, {
+      unarchiveOrderId: orderId,
+    });
+    setLocalArchiveOverride(next);
+  }
+
+  async function handleArchiveVisibleHistory() {
+    if (clearingAll || activeHistoryOrders.length === 0) return;
+    setClearingAll(true);
+    setActionError(null);
+    try {
+      const next = await archiveHistoryOrders(
+        restaurant.id,
+        restaurant.isActive,
+        restaurant.currency,
+        { beforeMs: Date.now() }
+      );
+      setLocalArchiveOverride(next);
+      setClearMenuMode('closed');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not archive history.');
+    } finally {
+      setClearingAll(false);
+    }
+  }
+
+  async function handleArchiveOlderThan30Days() {
+    if (clearingAll) return;
+    setClearingAll(true);
+    setActionError(null);
+    try {
+      const thirtyDaysAgoMs = Date.now() - 30 * 86_400_000;
+      const next = await archiveHistoryOrders(
+        restaurant.id,
+        restaurant.isActive,
+        restaurant.currency,
+        { beforeMs: thirtyDaysAgoMs }
+      );
+      setLocalArchiveOverride(next);
+      setClearMenuMode('closed');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not archive older orders.');
+    } finally {
+      setClearingAll(false);
+    }
+  }
+
+  async function handleRestoreAllArchived() {
+    if (clearingAll) return;
+    setClearingAll(true);
+    setActionError(null);
+    try {
+      const next = await restoreArchivedHistory(restaurant.id, archiveState.markerIds);
+      setLocalArchiveOverride(next);
+      setShowArchived(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not restore archived orders.');
+    } finally {
+      setClearingAll(false);
+    }
+  }
+
   async function handleDeleteHistoryOrder(orderId: string) {
     if (deletingId) return;
     setDeletingId(orderId);
     setActionError(null);
     try {
       await deleteOrder(restaurant.id, orderId);
+      setDeletedOrderIds((prev) => new Set([...prev, orderId]));
       setConfirmDeleteId(null);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not delete order history.');
@@ -187,18 +539,17 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
     }
   }
 
-  async function handleClearAllHistory() {
-    if (clearingAll || grouped.history.length === 0) return;
+  async function handleClearAllHistoryPermanently() {
+    const targetIds = (showArchived ? archivedHistoryOrders : activeHistoryOrders).map((o) => o.id);
+    if (clearingAll || targetIds.length === 0) return;
     setClearingAll(true);
     setActionError(null);
     try {
-      await deleteOrderHistoryBatch(
-        restaurant.id,
-        grouped.history.map((o) => o.id)
-      );
-      setConfirmClearAll(false);
+      await deleteOrderHistoryBatch(restaurant.id, targetIds);
+      setDeletedOrderIds((prev) => new Set([...prev, ...targetIds]));
+      setClearMenuMode('closed');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not clear order history.');
+      setActionError(err instanceof Error ? err.message : 'Could not delete order history.');
     } finally {
       setClearingAll(false);
     }
@@ -561,12 +912,12 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
             className={`font-mono text-xs font-bold tabular-nums ${
               selectedStage === 'history'
                 ? 'text-amber-400 dark:text-[#0B0D11]'
-                : grouped.history.length > 0
+                : activeHistoryOrders.length > 0
                   ? 'text-[#646873] dark:text-[#C8CCD6]'
                   : 'text-[#B8B4A8] dark:text-white/25'
             }`}
           >
-            {grouped.history.length}
+            {activeHistoryOrders.length}
           </span>
         </button>
       </div>
@@ -651,16 +1002,17 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
           )}
         </>
       ) : (
-        <div className="flex-1 flex flex-col space-y-3">
-          <div className="flex items-center gap-2">
+        <div className="flex-1 flex flex-col space-y-2.5">
+          {/* Row 1: Single-line Search + Printer + Manage Sheet Trigger */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search history..."
-                className="w-full h-10 pl-9 pr-3 py-0.5 leading-[2] text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+                placeholder="Search order #, table, dish..."
+                className="w-full h-10 pl-9 pr-2.5 text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
               />
             </div>
 
@@ -670,7 +1022,7 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
                 setPrintSheetState({ open: true, order: null, tab: 'setup' })
               }
               title="Wi-Fi / LAN Thermal Printer Setup"
-              className="h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              className="h-10 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
             >
               <Printer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="hidden sm:inline">Printer</span>
@@ -679,272 +1031,473 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
               </span>
             </button>
 
-            {grouped.history.length > 0 &&
-              (confirmClearAll ? (
-                <div className="h-10 px-2 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={clearingAll}
-                    onClick={() => setConfirmClearAll(false)}
-                    className="h-7 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg cursor-pointer"
-                  >
-                    {t.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={clearingAll}
-                    onClick={handleClearAllHistory}
-                    className="h-7 px-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 rounded-lg cursor-pointer"
-                  >
-                    Clear All
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearAll(true)}
-                  className="h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-white dark:bg-[#13161D] border border-rose-500/25 hover:bg-rose-500/10 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Clear</span>
-                </button>
-              ))}
+            {(activeHistoryOrders.length > 0 || archivedHistoryOrders.length > 0) && (
+              <button
+                type="button"
+                aria-label="Manage or clear history"
+                title="Manage or clear history"
+                onClick={() => setClearMenuMode('options')}
+                className="h-10 w-10 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              >
+                <Archive className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Manage</span>
+              </button>
+            )}
           </div>
 
+          {/* Row 2: Compact Status Segmented Control + Compact Date Chip */}
+          <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+            <div className="inline-flex items-center p-0.5 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl shrink-0">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'paid', label: 'Paid' },
+                  { id: 'cancelled', label: 'Cancelled' },
+                ] as const
+              ).map((opt) => {
+                const active = historyStatusFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setHistoryStatusFilter(opt.id)}
+                    className={`min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="inline-flex items-center gap-1">
+                <div
+                  className={`relative h-[34px] px-2.5 inline-flex items-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                    historyDateFilter
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200'
+                      : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] text-[#4A4E59] dark:text-[#C8CCD6]'
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5 shrink-0 pointer-events-none" />
+                  <span className="font-mono text-[11px] whitespace-nowrap pointer-events-none">
+                    {historyDateFilter
+                      ? (() => {
+                          const [y, m, d] = historyDateFilter.split('-').map(Number);
+                          return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                          });
+                        })()
+                      : 'Date'}
+                  </span>
+                  <input
+                    type="date"
+                    value={historyDateFilter}
+                    aria-label="Filter history by date"
+                    onChange={(e) => setHistoryDateFilter(e.target.value)}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:opacity-0 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
+                  />
+                </div>
+                {historyDateFilter && (
+                  <button
+                    type="button"
+                    aria-label="Clear date filter"
+                    onClick={() => setHistoryDateFilter('')}
+                    className="w-[34px] h-[34px] rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-[#646873] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {(archivedHistoryOrders.length > 0 || showArchived) && (
+                <button
+                  type="button"
+                  onClick={() => setShowArchived((prev) => !prev)}
+                  className={`h-[34px] inline-flex items-center gap-1 px-2.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
+                    showArchived
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-200'
+                      : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] text-[#646873] dark:text-[#9499A6]'
+                  }`}
+                >
+                  <ArchiveRestore className="w-3.5 h-3.5 shrink-0" />
+                  <span className="font-mono text-[11px] tabular-nums">
+                    {showArchived ? 'Active' : archivedHistoryOrders.length}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {showArchived && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-amber-800 dark:text-amber-200">
+                Viewing {archivedHistoryOrders.length} archived order(s) (hidden from active History, still counted in Analytics)
+              </span>
+              {archivedHistoryOrders.length > 0 && (
+                <button
+                  type="button"
+                  disabled={clearingAll}
+                  onClick={handleRestoreAllArchived}
+                  className="font-bold text-amber-800 dark:text-amber-300 underline underline-offset-2 cursor-pointer"
+                >
+                  Restore all
+                </button>
+              )}
+            </div>
+          )}
+
           {filteredHistory.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center">
-              <ClipboardList className="w-7 h-7 text-[#B8B4A8] dark:text-white/20 mx-auto mb-2.5" />
+            <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-3">
+              <ClipboardList className="w-7 h-7 text-[#B8B4A8] dark:text-white/20 mx-auto" />
               <p className="text-sm text-[#646873] dark:text-[#9499A6]">
-                No paid or cancelled orders yet.
+                {loadingMoreHistory
+                  ? 'Loading order history...'
+                  : showArchived
+                    ? 'No archived orders found.'
+                    : historyDateFilter || historyStatusFilter !== 'all' || searchQuery.trim()
+                      ? 'No history orders match your filters.'
+                      : 'No paid or cancelled orders yet.'}
               </p>
+              {historyHasMore && !loadingMoreHistory && (
+                <button
+                  type="button"
+                  onClick={() => void fetchNextHistoryBatch()}
+                  className="min-h-[38px] px-4 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/50 rounded-xl transition-colors cursor-pointer"
+                >
+                  Load older orders
+                </button>
+              )}
             </div>
           ) : (
-            <>
-              {/* Mobile Receipt Cards */}
-              <div className="md:hidden space-y-2.5">
-                {filteredHistory.map((order) => {
-                  const confirming = confirmDeleteId === order.id;
-                  const isDeleting = deletingId === order.id;
-                  return (
-                    <article
-                      key={order.id}
-                      className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] shrink-0">
-                            {order.tableCode}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate tabular-nums">
-                              {order.orderNumber}
-                              {order.guestLabel && (
-                                <span className="font-sans font-normal text-[#646873] dark:text-[#9499A6]">
-                                  {' '}
-                                  · {order.guestLabel}
-                                </span>
-                              )}
-                            </p>
-                            <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
-                              {formatClockTime(order)}
-                            </p>
-                          </div>
-                        </div>
+            <div className="space-y-4">
+              {dateGroupedHistory.map((group) => (
+                <section key={group.dateKey} className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                      {group.heading}
+                    </h3>
+                    <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums text-[#646873] dark:text-[#9499A6]">
+                      <span>{group.paidCount} paid</span>
+                      {group.cancelledCount > 0 && (
+                        <span>· {group.cancelledCount} cancelled</span>
+                      )}
+                      <span className="text-[#141720] dark:text-[#F5F3EE] font-bold">
+                        · {formatCurrency(group.paidRevenue, restaurant.currency)}
+                      </span>
+                    </div>
+                  </div>
 
-                        <span
-                          className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${
-                            order.status === 'cancelled'
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-700 dark:text-emerald-400'
-                          }`}
+                  {/* Mobile Receipt Cards */}
+                  <div className="md:hidden space-y-2.5">
+                    {group.orders.map((order) => {
+                      const confirming = confirmDeleteId === order.id;
+                      const isDeleting = deletingId === order.id;
+                      return (
+                        <article
+                          key={order.id}
+                          className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 space-y-2"
                         >
-                          {order.status === 'cancelled' ? (
-                            <XCircle className="w-3.5 h-3.5 shrink-0" />
-                          ) : (
-                            <Banknote className="w-3.5 h-3.5 shrink-0" />
-                          )}
-                          <span>{getStatusLabel(order.status)}</span>
-                        </span>
-                      </div>
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] shrink-0">
+                                {order.tableCode}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate tabular-nums">
+                                  {order.orderNumber}
+                                  {order.guestLabel && (
+                                    <span className="font-sans font-normal text-[#646873] dark:text-[#9499A6]">
+                                      {' '}
+                                      · {order.guestLabel}
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
+                                  {formatClockTime(order)}
+                                </p>
+                              </div>
+                            </div>
 
-                      <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
-                        {order.items.map((item) => `${item.quantity}× ${item.name}`).join(', ')}
-                      </p>
-
-                      {confirming ? (
-                        <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
-                            Delete this record?
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="h-8 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${
+                                order.status === 'cancelled'
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-emerald-700 dark:text-emerald-400'
+                              }`}
                             >
-                              {t.cancel}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isDeleting}
-                              onClick={() => handleDeleteHistoryOrder(order.id)}
-                              className="h-8 px-2.5 text-xs font-semibold text-white bg-rose-600 rounded-lg disabled:opacity-50 cursor-pointer"
-                            >
-                              {t.deleteItem}
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3">
-                          <div>
-                            <span className="text-[11px] text-[#7C808B] dark:text-[#7A808E] mr-1.5">{t.totalLabel}</span>
-                            <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
-                              {formatCurrency(order.totalAmount, order.currency)}
+                              {order.status === 'cancelled' ? (
+                                <XCircle className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <Banknote className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              <span>{getStatusLabel(order.status)}</span>
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPrintSheetState({ open: true, order, tab: 'preview' })
-                              }
-                              className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Printer className="w-3.5 h-3.5 shrink-0" />
-                              <span>Print</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(order.id)}
-                              className="h-8 inline-flex items-center gap-1 px-2 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>{t.deleteItem}</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
 
-              {/* Desktop Table */}
-              <div className="hidden md:block bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0]/80 dark:bg-[#1B1F29]/70 text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-                        <th className="py-3 px-4">{t.tableLabel}</th>
-                        <th className="py-3 px-4">Items</th>
-                        <th className="py-3 px-4">Time</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">{t.totalLabel}</th>
-                        <th className="py-3 px-4 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06] text-sm">
-                      {filteredHistory.map((order) => {
-                        const confirming = confirmDeleteId === order.id;
-                        const isDeleting = deletingId === order.id;
-                        return (
-                          <tr key={order.id} className="hover:bg-[#F5F4F0]/60 dark:hover:bg-[#1B1F29]/40 transition-colors">
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              <p className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
-                                {order.tableCode}
+                          <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                            {order.items.map((item) => `${item.quantity}× ${item.name}`).join(', ')}
+                          </p>
+
+                          {confirming ? (
+                            <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2">
+                              <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                                Permanent delete also removes this order from Analytics. Hide instead to keep reports?
                               </p>
-                              <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E]">
-                                {order.orderNumber}
-                              </p>
-                            </td>
-                            <td className="py-3.5 px-4 min-w-[200px]">
-                              <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE]">
-                                {order.items
-                                  .map((item) => `${item.quantity}× ${item.name}`)
-                                  .join(', ')}
-                              </p>
-                              {order.guestLabel && (
-                                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
-                                  {order.guestLabel}
-                                </p>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-4 font-mono text-xs tabular-nums text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
-                              {formatClockTime(order)}
-                            </td>
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                                  order.status === 'cancelled'
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : 'text-emerald-700 dark:text-emerald-400'
-                                }`}
-                              >
-                                {order.status === 'cancelled' ? (
-                                  <XCircle className="w-3.5 h-3.5 shrink-0" />
-                                ) : (
-                                  <Banknote className="w-3.5 h-3.5 shrink-0" />
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="h-8 px-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
+                                >
+                                  {t.cancel}
+                                </button>
+                                {!showArchived && (
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => handleArchiveSingleOrder(order.id)}
+                                    className="h-8 px-2.5 text-xs font-semibold text-[#0B0D11] bg-amber-500 rounded-lg cursor-pointer"
+                                  >
+                                    Hide Only
+                                  </button>
                                 )}
-                                <span>{getStatusLabel(order.status)}</span>
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-right font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
-                              {formatCurrency(order.totalAmount, order.currency)}
-                            </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              {confirming ? (
-                                <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isDeleting}
+                                  onClick={() => handleDeleteHistoryOrder(order.id)}
+                                  className="h-8 px-2.5 text-xs font-semibold text-white bg-rose-600 rounded-lg disabled:opacity-50 cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2">
+                              <div>
+                                <span className="text-[11px] text-[#7C808B] dark:text-[#7A808E] mr-1.5">{t.totalLabel}</span>
+                                <span className="font-mono text-sm font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
+                                  {formatCurrency(order.totalAmount, order.currency)}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPrintSheetState({ open: true, order, tab: 'preview' })
+                                  }
+                                  className="h-8 inline-flex items-center gap-1 px-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <Printer className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Print</span>
+                                </button>
+                                {showArchived ? (
                                   <button
                                     type="button"
-                                    disabled={isDeleting}
-                                    onClick={() => setConfirmDeleteId(null)}
-                                    className="px-2.5 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
+                                    onClick={() => handleRestoreSingleOrder(order.id)}
+                                    className="h-8 inline-flex items-center gap-1 px-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors cursor-pointer"
                                   >
-                                    {t.cancel}
+                                    <ArchiveRestore className="w-3.5 h-3.5" />
                                   </button>
+                                ) : (
                                   <button
                                     type="button"
-                                    disabled={isDeleting}
-                                    onClick={() => handleDeleteHistoryOrder(order.id)}
-                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-rose-600 rounded-lg disabled:opacity-50 cursor-pointer"
+                                    title="Archive from History (keeps Analytics)"
+                                    onClick={() => handleArchiveSingleOrder(order.id)}
+                                    className="h-8 inline-flex items-center gap-1 px-2 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors cursor-pointer"
                                   >
-                                    {t.deleteItem}
+                                    <Archive className="w-3.5 h-3.5" />
                                   </button>
-                                </div>
-                              ) : (
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPrintSheetState({ open: true, order, tab: 'preview' })
-                                    }
-                                    aria-label={`Print voucher for ${order.orderNumber}`}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors cursor-pointer"
-                                  >
-                                    <Printer className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Print</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(order.id)}
-                                    aria-label={t.deleteItem}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                    <span>{t.deleteItem}</span>
-                                  </button>
-                                </div>
-                              )}
-                            </td>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(order.id)}
+                                  aria-label={t.deleteItem}
+                                  className="h-8 inline-flex items-center gap-1 px-2 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0]/80 dark:bg-[#1B1F29]/70 text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+                            <th className="py-2.5 px-4">{t.tableLabel}</th>
+                            <th className="py-2.5 px-4">Items</th>
+                            <th className="py-2.5 px-4">Time</th>
+                            <th className="py-2.5 px-4">Status</th>
+                            <th className="py-2.5 px-4 text-right">{t.totalLabel}</th>
+                            <th className="py-2.5 px-4 text-right">Action</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                        </thead>
+                        <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06] text-sm">
+                          {group.orders.map((order) => {
+                            const confirming = confirmDeleteId === order.id;
+                            const isDeleting = deletingId === order.id;
+                            return (
+                              <tr key={order.id} className="hover:bg-[#F5F4F0]/60 dark:hover:bg-[#1B1F29]/40 transition-colors">
+                                <td className="py-3 px-4 whitespace-nowrap">
+                                  <p className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                                    {order.tableCode}
+                                  </p>
+                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E]">
+                                    {order.orderNumber}
+                                  </p>
+                                </td>
+                                <td className="py-3 px-4 min-w-[200px]">
+                                  <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE]">
+                                    {order.items
+                                      .map((item) => `${item.quantity}× ${item.name}`)
+                                      .join(', ')}
+                                  </p>
+                                  {order.guestLabel && (
+                                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
+                                      {order.guestLabel}
+                                    </p>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 font-mono text-xs tabular-nums text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
+                                  {formatClockTime(order)}
+                                </td>
+                                <td className="py-3 px-4 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                                      order.status === 'cancelled'
+                                        ? 'text-rose-600 dark:text-rose-400'
+                                        : 'text-emerald-700 dark:text-emerald-400'
+                                    }`}
+                                  >
+                                    {order.status === 'cancelled' ? (
+                                      <XCircle className="w-3.5 h-3.5 shrink-0" />
+                                    ) : (
+                                      <Banknote className="w-3.5 h-3.5 shrink-0" />
+                                    )}
+                                    <span>{getStatusLabel(order.status)}</span>
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+                                  {formatCurrency(order.totalAmount, order.currency)}
+                                </td>
+                                <td className="py-3 px-4 text-right whitespace-nowrap">
+                                  {confirming ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={isDeleting}
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="px-2.5 py-1 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-lg cursor-pointer"
+                                      >
+                                        {t.cancel}
+                                      </button>
+                                      {!showArchived && (
+                                        <button
+                                          type="button"
+                                          disabled={isDeleting}
+                                          onClick={() => handleArchiveSingleOrder(order.id)}
+                                          className="px-2.5 py-1 text-xs font-semibold text-[#0B0D11] bg-amber-500 rounded-lg cursor-pointer"
+                                        >
+                                          Hide Only
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={isDeleting}
+                                        onClick={() => handleDeleteHistoryOrder(order.id)}
+                                        className="px-2.5 py-1 text-xs font-semibold text-white bg-rose-600 rounded-lg disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Delete
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="inline-flex items-center justify-end gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPrintSheetState({ open: true, order, tab: 'preview' })
+                                        }
+                                        aria-label={`Print voucher for ${order.orderNumber}`}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors cursor-pointer"
+                                      >
+                                        <Printer className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Print</span>
+                                      </button>
+                                      {showArchived ? (
+                                        <button
+                                          type="button"
+                                          title="Restore to active History"
+                                          onClick={() => handleRestoreSingleOrder(order.id)}
+                                          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors cursor-pointer"
+                                        >
+                                          <ArchiveRestore className="w-3.5 h-3.5" />
+                                          <span>Restore</span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          title="Archive from History (keeps Analytics)"
+                                          onClick={() => handleArchiveSingleOrder(order.id)}
+                                          className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors cursor-pointer"
+                                        >
+                                          <Archive className="w-3.5 h-3.5" />
+                                          <span>Hide</span>
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteId(order.id)}
+                                        aria-label={t.deleteItem}
+                                        className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
+              ))}
+
+              {/* Scroll Sentinel & Explicit Load More Control */}
+              <div
+                ref={historySentinelRef}
+                className="pt-2 pb-4 flex flex-col items-center justify-center gap-2 text-center"
+              >
+                <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#9499A6] tabular-nums">
+                  Showing {displayedHistory.length} of {filteredHistory.length} loaded
+                  {historyHasMore ? ' · More older orders available' : ' · End of history'}
+                </p>
+                {hasMoreVisibleOrRemote && (
+                  <button
+                    type="button"
+                    disabled={loadingMoreHistory}
+                    onClick={handleLoadMoreHistory}
+                    className="min-h-[38px] px-4 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/50 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {loadingMoreHistory ? 'Loading older orders...' : 'Load older orders'}
+                  </button>
+                )}
               </div>
-            </>
+            </div>
           )}
         </div>
       )}
@@ -959,6 +1512,139 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
         settings={printerSettings}
         onChangeSettings={handlePrinterSettingsChange}
       />
+
+      {/* Manage / Clean Up History Bottom Sheet */}
+      <BottomSheet
+        open={clearMenuMode !== 'closed'}
+        onClose={() => {
+          if (!clearingAll) setClearMenuMode('closed');
+        }}
+        maxWidthClass="sm:max-w-md"
+        handleStyle="bar"
+        ariaLabel="Manage Order History"
+      >
+        <div
+          data-sheet-drag-handle="true"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">
+              Manage History
+            </h3>
+            <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
+              Archive keeps Analytics 100% intact
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label={t.close}
+            onClick={() => {
+              if (!clearingAll) setClearMenuMode('closed');
+            }}
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 pb-safe space-y-3 overflow-y-auto">
+          {clearMenuMode === 'options' ? (
+            <>
+              <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                Archiving hides orders from the History tab to keep your list tidy, while retaining every order in your Analytics reports.
+              </p>
+
+              <div className="space-y-2 pt-1">
+                {!showArchived && activeHistoryOrders.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={clearingAll}
+                      onClick={handleArchiveVisibleHistory}
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <Archive className="w-4 h-4 shrink-0" />
+                      <span>Archive All Visible ({activeHistoryOrders.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={clearingAll}
+                      onClick={handleArchiveOlderThan30Days}
+                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <span>Archive Older than 30 Days</span>
+                    </button>
+                  </>
+                )}
+
+                {archivedHistoryOrders.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={clearingAll}
+                    onClick={() => {
+                      if (showArchived) {
+                        void handleRestoreAllArchived();
+                      } else {
+                        setShowArchived(true);
+                        setClearMenuMode('closed');
+                      }
+                    }}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <ArchiveRestore className="w-4 h-4 shrink-0" />
+                    <span>
+                      {showArchived
+                        ? `Restore All Archived (${archivedHistoryOrders.length})`
+                        : `View Archived Orders (${archivedHistoryOrders.length})`}
+                    </span>
+                  </button>
+                )}
+
+                {(showArchived ? archivedHistoryOrders.length > 0 : activeHistoryOrders.length > 0) && (
+                  <button
+                    type="button"
+                    disabled={clearingAll}
+                    onClick={() => setClearMenuMode('confirm_delete')}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>Delete Permanently...</span>
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 space-y-1">
+                <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                  Permanently delete {(showArchived ? archivedHistoryOrders : activeHistoryOrders).length} orders?
+                </p>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                  This action cannot be undone and will remove these orders from Analytics revenue as well.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={clearingAll}
+                  onClick={() => setClearMenuMode('options')}
+                  className="min-h-[44px] px-4 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl cursor-pointer"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  disabled={clearingAll}
+                  onClick={handleClearAllHistoryPermanently}
+                  className="min-h-[44px] px-4 text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 rounded-xl cursor-pointer"
+                >
+                  {clearingAll ? 'Deleting...' : 'Delete Permanently'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </BottomSheet>
     </div>
   );
 }

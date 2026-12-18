@@ -262,6 +262,7 @@ export interface PlanFeatures {
   allowCustomGalleryUpload: boolean;
   allowLiveServiceCalls: boolean;
   allowQrPosterDownload: boolean;
+  allowFullAnalytics: boolean;
   hidePoweredByBadge: boolean;
 }
 
@@ -380,13 +381,14 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
       allowCustomGalleryUpload: true,
       allowLiveServiceCalls: true,
       allowQrPosterDownload: true,
+      allowFullAnalytics: false,
       hidePoweredByBadge: false,
     },
   },
   pro: {
     key: 'pro',
     name: 'Pro Plan',
-    tagline: 'Unlimited dining tables, full menu catalog & multi-branch control',
+    tagline: 'Unlimited tables & dishes, multi-day analytics + CSV & multi-branch control',
     badgeText: 'PRO',
     monthlyPriceMmk: 15000,
     yearlyPriceMmk: 150000,
@@ -399,6 +401,7 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
       allowCustomGalleryUpload: true,
       allowLiveServiceCalls: true,
       allowQrPosterDownload: true,
+      allowFullAnalytics: true,
       hidePoweredByBadge: true,
     },
   },

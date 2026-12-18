@@ -471,6 +471,18 @@ export function OwnerSettingsPanel({
               ))}
             </div>
 
+            {/* Analytics Scope Row */}
+            <div className="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-3 bg-[#FAF9F6]/60 dark:bg-white/[0.015]">
+              <span className="text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
+                Sales Analytics &amp; Export
+              </span>
+              <span className="font-mono text-[11px] font-bold text-[#141720] dark:text-[#F5F3EE] text-right truncate">
+                {activePlan.features.allowFullAnalytics
+                  ? '7D · 30D · All-Time + CSV Export'
+                  : 'Today Live Snapshot'}
+              </span>
+            </div>
+
             {/* Support Chat Row */}
             {onOpenSupportChat && (
               <button

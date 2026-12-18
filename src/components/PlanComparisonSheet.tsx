@@ -57,6 +57,12 @@ export function PlanComparisonSheet({
         enabled: plan.features.allowQrPosterDownload,
       },
       {
+        label: plan.features.allowFullAnalytics
+          ? '7D, 30D & All-Time analytics, daily rollup + CSV export'
+          : 'Today live analytics (7D/30D & CSV on Pro)',
+        enabled: true,
+      },
+      {
         label: 'Clean white-label guest footer',
         enabled: plan.features.hidePoweredByBadge,
       },

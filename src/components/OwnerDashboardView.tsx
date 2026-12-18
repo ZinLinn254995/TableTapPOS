@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  BarChart3,
   Bell,
   Check,
   CheckCircle2,
@@ -62,6 +63,7 @@ import {
   getLocalPolicyAgreement,
   isGalleryOrder,
   isHiddenPresetOrder,
+  isHistoryArchiveMarker,
   isServiceCallOrder,
   orderToGalleryImage,
   orderToServiceRequest,
@@ -86,6 +88,7 @@ import { AdminDashboardView } from './AdminDashboardView';
 import { OwnerOrdersPanel } from './OwnerOrdersPanel';
 import { OwnerMenuPanel } from './OwnerMenuPanel';
 import { OwnerTablesQrPanel } from './OwnerTablesQrPanel';
+import { OwnerAnalyticsPanel } from './OwnerAnalyticsPanel';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
 import { PlanComparisonSheet } from './PlanComparisonSheet';
 import { PolicyAgreementGate } from './PolicyAgreementGate';
@@ -93,7 +96,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { SupportChatPanel } from './SupportChatPanel';
 import { ThemeSelector } from './ThemeSelector';
 
-export type DashboardTab = 'orders' | 'menu' | 'tables' | 'settings';
+export type DashboardTab = 'orders' | 'menu' | 'tables' | 'analytics' | 'settings';
 
 interface OwnerDashboardViewProps {
   user: User | null;
@@ -541,7 +544,11 @@ export function OwnerDashboardView({
       setOrders(liveOrders);
 
       const foodOnly = liveOrders.filter(
-        (o) => !isServiceCallOrder(o) && !isGalleryOrder(o) && !isHiddenPresetOrder(o)
+        (o) =>
+          !isServiceCallOrder(o) &&
+          !isGalleryOrder(o) &&
+          !isHiddenPresetOrder(o) &&
+          !isHistoryArchiveMarker(o)
       );
       const serviceOnly = liveOrders.filter(isServiceCallOrder);
       const galleryOnly = liveOrders
@@ -716,7 +723,19 @@ export function OwnerDashboardView({
   }, [isWorkspaceRendered, activeTab]);
 
   const foodOrders = useMemo(
-    () => orders.filter((o) => !isServiceCallOrder(o) && !isGalleryOrder(o) && !isHiddenPresetOrder(o)),
+    () =>
+      orders.filter(
+        (o) =>
+          !isServiceCallOrder(o) &&
+          !isGalleryOrder(o) &&
+          !isHiddenPresetOrder(o) &&
+          !isHistoryArchiveMarker(o)
+      ),
+    [orders]
+  );
+
+  const historyArchiveMarkers = useMemo(
+    () => orders.filter(isHistoryArchiveMarker),
     [orders]
   );
 
@@ -1175,6 +1194,7 @@ export function OwnerDashboardView({
     },
     { id: 'tables', label: 'Tables', icon: LayoutGrid, count: tables.length },
     { id: 'menu', label: 'Menu', icon: UtensilsCrossed, count: menuItems.length },
+    { id: 'analytics', label: t.tabAnalytics, icon: BarChart3 },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
@@ -1580,6 +1600,7 @@ export function OwnerDashboardView({
             <OwnerOrdersPanel
               restaurant={activeShop}
               orders={foodOrders}
+              archiveMarkers={historyArchiveMarkers}
             />
           )}
 
@@ -1609,6 +1630,20 @@ export function OwnerDashboardView({
                 onPreviewCustomerMenu(activeShop.id, tableCode, 'tables')
               }
               activePlan={activePlan}
+              onOpenUpgrade={openUpgradeSheet}
+            />
+          )}
+
+          {activeShop && activeTab === 'analytics' && (
+            <OwnerAnalyticsPanel
+              restaurant={activeShop}
+              orders={foodOrders}
+              serviceRequests={serviceRequests}
+              menuItems={menuItems}
+              tables={tables}
+              effectivePlanKey={effectivePlanKey}
+              allowFullAnalytics={activePlan.features.allowFullAnalytics}
+              proPlanName={platformPlans.pro.name}
               onOpenUpgrade={openUpgradeSheet}
             />
           )}
@@ -1670,7 +1705,7 @@ export function OwnerDashboardView({
           aria-label="Owner navigation"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-xl border-t border-[#E5E3DC] dark:border-white/[0.08] pb-safe"
         >
-          <div className="min-h-[52px] grid grid-cols-4">
+          <div className="min-h-[52px] grid grid-cols-5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -1688,7 +1723,7 @@ export function OwnerDashboardView({
                   }`}
                 >
                   {active && (
-                    <span className="absolute top-0 inset-x-6 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+                    <span className="absolute top-0 inset-x-3 sm:inset-x-5 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
                   )}
                   <div className="relative flex items-center justify-center w-7 h-6">
                     <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.25 : 1.85} />

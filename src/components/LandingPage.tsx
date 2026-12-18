@@ -252,6 +252,10 @@ export function LandingPage({
         enabled: plan.features.allowQrPosterDownload,
       },
       {
+        label: copy.pricing.formatAnalytics(plan.features.allowFullAnalytics),
+        enabled: true,
+      },
+      {
         label: copy.pricing.featureWhiteLabel,
         enabled: plan.features.hidePoweredByBadge,
       },

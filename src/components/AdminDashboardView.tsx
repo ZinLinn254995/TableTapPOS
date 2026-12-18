@@ -111,6 +111,11 @@ const FEATURE_LABELS: Array<{
     desc: 'Owners can download print-ready high-res table QR tent cards',
   },
   {
+    key: 'allowFullAnalytics',
+    label: 'Multi-Day Analytics & CSV Export',
+    desc: 'Unlock 7D, 30D, All-Time trends, daily rollup & CSV export (Free includes Today live)',
+  },
+  {
     key: 'hidePoweredByBadge',
     label: 'Remove Platform Branding',
     desc: 'Clean white-label customer menu footer without platform tag',
@@ -1202,7 +1207,7 @@ export function AdminDashboardView({
                 {t.adminConsoleTitle}
               </h1>
               <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] mt-0.5">
-                Manage owner accounts and dynamically tune Free Plan & Pro Plan limits.
+                Manage owner accounts and dynamically tune Free Plan &amp; Pro Plan limits, features, and analytics.
               </p>
             </div>
 

@@ -6,12 +6,17 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
@@ -1030,35 +1035,471 @@ export function subscribeToCustomerHistory(
   );
 }
 
+const restaurantsWithoutCreatedAtIndex = new Set<string>();
+const fallbackOrdersCache = new Map<string, { fetchedAtMs: number; orders: Order[] }>();
+const analyticsOrdersCache = new Map<
+  string,
+  { fetchedAtMs: number; foodOrders: Order[]; serviceRequests: ServiceRequest[] }
+>();
+
+function isMissingIndexError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  const msg = (error as { message?: unknown }).message;
+  return (
+    code === 'failed-precondition' ||
+    (typeof msg === 'string' && msg.toLowerCase().includes('requires an index'))
+  );
+}
+
+export function invalidateOrderQueryCaches(restaurantId: string): void {
+  fallbackOrdersCache.delete(restaurantId);
+  for (const key of Array.from(analyticsOrdersCache.keys())) {
+    if (key.startsWith(`${restaurantId}:`)) {
+      analyticsOrdersCache.delete(key);
+    }
+  }
+}
+
+export function isHistoryArchiveMarker(order: Pick<Order, 'orderNumber'>): boolean {
+  return order.orderNumber === 'HIST-ARC';
+}
+
+export interface HistoryArchiveState {
+  archivedIds: string[];
+  archivedBeforeMs: number | null;
+}
+
+const HISTORY_ARCHIVE_STORAGE_PREFIX = 'tabletap_history_archive_v1_';
+
+export function getLocalHistoryArchiveState(restaurantId: string): HistoryArchiveState {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(`${HISTORY_ARCHIVE_STORAGE_PREFIX}${restaurantId}`);
+      if (!raw) return { archivedIds: [], archivedBeforeMs: null };
+      const parsed = JSON.parse(raw) as { archivedIds?: unknown; archivedBeforeMs?: unknown };
+      const archivedIds = Array.isArray(parsed.archivedIds)
+        ? parsed.archivedIds.filter((x): x is string => typeof x === 'string' && x.length > 0)
+        : [];
+      const archivedBeforeMs =
+        typeof parsed.archivedBeforeMs === 'number' && Number.isFinite(parsed.archivedBeforeMs)
+          ? parsed.archivedBeforeMs
+          : null;
+      return { archivedIds: Array.from(new Set(archivedIds)), archivedBeforeMs };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return { archivedIds: [], archivedBeforeMs: null };
+}
+
+function saveLocalHistoryArchiveState(restaurantId: string, state: HistoryArchiveState): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        `${HISTORY_ARCHIVE_STORAGE_PREFIX}${restaurantId}`,
+        JSON.stringify({
+          archivedIds: Array.from(new Set(state.archivedIds)).slice(-400),
+          archivedBeforeMs: state.archivedBeforeMs,
+        })
+      );
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function mergeHistoryArchiveState(
+  restaurantId: string,
+  markerOrders: ReadonlyArray<Pick<Order, 'id' | 'orderNumber' | 'note' | 'createdAt'>>
+): { archivedIdSet: Set<string>; archivedBeforeMs: number | null; markerIds: string[] } {
+  const local = getLocalHistoryArchiveState(restaurantId);
+  const archivedIdSet = new Set<string>(local.archivedIds);
+  let archivedBeforeMs = local.archivedBeforeMs;
+  const markerIds: string[] = [];
+
+  for (const m of markerOrders) {
+    if (!isHistoryArchiveMarker(m)) continue;
+    markerIds.push(m.id);
+    if (!m.note) continue;
+    try {
+      const parsed = JSON.parse(m.note) as { ids?: unknown; beforeMs?: unknown };
+      if (Array.isArray(parsed.ids)) {
+        for (const id of parsed.ids) {
+          if (typeof id === 'string' && id) archivedIdSet.add(id);
+        }
+      }
+      if (typeof parsed.beforeMs === 'number' && Number.isFinite(parsed.beforeMs)) {
+        archivedBeforeMs =
+          archivedBeforeMs === null ? parsed.beforeMs : Math.max(archivedBeforeMs, parsed.beforeMs);
+      }
+    } catch {
+      // Ignore malformed marker
+    }
+  }
+
+  return { archivedIdSet, archivedBeforeMs, markerIds };
+}
+
+export async function archiveHistoryOrders(
+  restaurantId: string,
+  restaurantIsActive: boolean,
+  currency: CurrencyCode,
+  options: { orderIds?: string[]; beforeMs?: number }
+): Promise<HistoryArchiveState> {
+  const current = getLocalHistoryArchiveState(restaurantId);
+  const nextIds = Array.from(new Set([...current.archivedIds, ...(options.orderIds || [])]));
+  const nextBeforeMs =
+    typeof options.beforeMs === 'number'
+      ? current.archivedBeforeMs === null
+        ? options.beforeMs
+        : Math.max(current.archivedBeforeMs, options.beforeMs)
+      : current.archivedBeforeMs;
+  const nextState: HistoryArchiveState = {
+    archivedIds: nextIds,
+    archivedBeforeMs: nextBeforeMs,
+  };
+  saveLocalHistoryArchiveState(restaurantId, nextState);
+
+  if (!restaurantIsActive) return nextState;
+
+  // Persist cross-device marker using valid orders subcollection schema (without touching actual order docs)
+  try {
+    const chunks: string[][] = [];
+    const ids = options.orderIds || [];
+    if (ids.length > 0) {
+      // Pack up to ~8 IDs per marker so note JSON stays well under 240 chars
+      for (let i = 0; i < ids.length; i += 6) {
+        chunks.push(ids.slice(i, i + 6));
+      }
+    } else if (typeof options.beforeMs === 'number') {
+      chunks.push([]);
+    }
+
+    for (let idx = 0; idx < chunks.length; idx += 1) {
+      const markerId = generateSafeId('histarc');
+      const noteObj: Record<string, unknown> = {};
+      if (chunks[idx].length > 0) noteObj.ids = chunks[idx];
+      if (idx === 0 && typeof options.beforeMs === 'number') noteObj.beforeMs = options.beforeMs;
+      const noteJson = JSON.stringify(noteObj).slice(0, BLUEPRINT_LIMITS.ORDER_NOTE_MAX);
+      await setDoc(doc(db, 'restaurants', restaurantId, 'orders', markerId), {
+        restaurantId,
+        orderNumber: 'HIST-ARC',
+        tableCode: 'ARCHIVE',
+        guestLabel: 'history-archive',
+        note: noteJson,
+        items: [
+          {
+            itemId: 'hist-arc',
+            name: 'History Archive Marker',
+            price: 0,
+            quantity: 1,
+            note: 'archived',
+          },
+        ],
+        totalAmount: 0,
+        currency,
+        status: 'pending' as const,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn('Could not sync archive marker to Firestore; local archive active:', err);
+  }
+  return nextState;
+}
+
+export async function restoreArchivedHistory(
+  restaurantId: string,
+  markerIds: string[],
+  options?: { unarchiveOrderId?: string }
+): Promise<HistoryArchiveState> {
+  const current = getLocalHistoryArchiveState(restaurantId);
+  if (options?.unarchiveOrderId) {
+    const nextState: HistoryArchiveState = {
+      archivedIds: current.archivedIds.filter((id) => id !== options.unarchiveOrderId),
+      archivedBeforeMs: current.archivedBeforeMs,
+    };
+    saveLocalHistoryArchiveState(restaurantId, nextState);
+    return nextState;
+  }
+
+  const cleared: HistoryArchiveState = { archivedIds: [], archivedBeforeMs: null };
+  saveLocalHistoryArchiveState(restaurantId, cleared);
+
+  // Clean up Firestore HIST-ARC markers cleanly (pending -> cancelled -> delete per rules)
+  if (markerIds.length > 0) {
+    try {
+      for (const markerId of markerIds) {
+        const ref = doc(db, 'restaurants', restaurantId, 'orders', markerId);
+        await updateDoc(ref, { status: 'cancelled', updatedAt: serverTimestamp() }).catch(() => {});
+        await deleteDoc(ref).catch(() => {});
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+  return cleared;
+}
+
 export function subscribeToOwnerOrders(
   restaurantId: string,
   onData: (orders: Order[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
   const path = `restaurants/${restaurantId}/orders`;
-  const q = query(
-    collection(db, 'restaurants', restaurantId, 'orders'),
-    where('restaurantId', '==', restaurantId),
-    limit(200)
-  );
-  return onSnapshot(
-    q,
-    (snap) => {
-      const list = snap.docs
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }))
-        .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
-      onData(list);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        if (onError && wrapped instanceof Error) {
-          onError(wrapped);
+  let activeUnsub: Unsubscribe | null = null;
+  let cancelled = false;
+
+  const startListener = (useIndexedOrderBy: boolean) => {
+    const q = useIndexedOrderBy
+      ? query(
+          collection(db, 'restaurants', restaurantId, 'orders'),
+          where('restaurantId', '==', restaurantId),
+          orderBy('createdAt', 'desc'),
+          limit(200)
+        )
+      : query(
+          collection(db, 'restaurants', restaurantId, 'orders'),
+          where('restaurantId', '==', restaurantId),
+          limit(350)
+        );
+
+    activeUnsub = onSnapshot(
+      q,
+      (snap) => {
+        invalidateOrderQueryCaches(restaurantId);
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }))
+          .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
+        onData(list);
+      },
+      (error) => {
+        if (useIndexedOrderBy && isMissingIndexError(error) && !cancelled) {
+          restaurantsWithoutCreatedAtIndex.add(restaurantId);
+          activeUnsub?.();
+          startListener(false);
+          return;
+        }
+        try {
+          handleFirestoreError(error, OperationType.LIST, path);
+        } catch (wrapped) {
+          if (onError && wrapped instanceof Error) {
+            onError(wrapped);
+          }
         }
       }
+    );
+  };
+
+  startListener(!restaurantsWithoutCreatedAtIndex.has(restaurantId));
+
+  return () => {
+    cancelled = true;
+    activeUnsub?.();
+  };
+}
+
+export interface OrderHistoryPageResult {
+  orders: Order[];
+  nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+  nextFallbackOffset: number;
+  hasMore: boolean;
+  usedFallback: boolean;
+}
+
+export async function fetchOwnerOrderHistoryPage(
+  restaurantId: string,
+  options: {
+    pageSize?: number;
+    cursor?: QueryDocumentSnapshot<DocumentData> | null;
+    fallbackOffset?: number;
+    forceRefreshFallback?: boolean;
+  } = {}
+): Promise<OrderHistoryPageResult> {
+  const pageSize = Math.max(10, options.pageSize ?? 25);
+  const path = `restaurants/${restaurantId}/orders`;
+
+  const isHistoryFoodOrder = (o: Order) =>
+    !isServiceCallOrder(o) &&
+    !isGalleryOrder(o) &&
+    !isHiddenPresetOrder(o) &&
+    !isHistoryArchiveMarker(o) &&
+    (o.status === 'paid' || o.status === 'cancelled');
+
+  // Primary: server-side paginated query when composite index is available
+  if (!restaurantsWithoutCreatedAtIndex.has(restaurantId)) {
+    try {
+      const collected: Order[] = [];
+      let currentCursor = options.cursor ?? null;
+      let hasMoreDocs = true;
+      let safetyLoops = 0;
+
+      while (collected.length < pageSize && hasMoreDocs && safetyLoops < 5) {
+        safetyLoops += 1;
+        const batchLimit = Math.max(pageSize, 30);
+        const q = currentCursor
+          ? query(
+              collection(db, 'restaurants', restaurantId, 'orders'),
+              where('restaurantId', '==', restaurantId),
+              orderBy('createdAt', 'desc'),
+              startAfter(currentCursor),
+              limit(batchLimit)
+            )
+          : query(
+              collection(db, 'restaurants', restaurantId, 'orders'),
+              where('restaurantId', '==', restaurantId),
+              orderBy('createdAt', 'desc'),
+              limit(batchLimit)
+            );
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          hasMoreDocs = false;
+          break;
+        }
+        const docs = snap.docs;
+        currentCursor = docs[docs.length - 1];
+        hasMoreDocs = docs.length === batchLimit;
+
+        for (const d of docs) {
+          const ord = { id: d.id, ...(d.data() as Omit<Order, 'id'>) };
+          if (isHistoryFoodOrder(ord)) {
+            collected.push(ord);
+          }
+        }
+      }
+
+      return {
+        orders: collected,
+        nextCursor: hasMoreDocs ? currentCursor : null,
+        nextFallbackOffset: 0,
+        hasMore: hasMoreDocs,
+        usedFallback: false,
+      };
+    } catch (error) {
+      if (isMissingIndexError(error)) {
+        restaurantsWithoutCreatedAtIndex.add(restaurantId);
+      } else {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
     }
-  );
+  }
+
+  // Fallback when composite index (restaurantId, createdAt) is not yet created:
+  // fetch bounded batch once, cache briefly, and paginate slices smoothly for light DOM rendering
+  const offset = options.fallbackOffset ?? 0;
+  try {
+    const cached = fallbackOrdersCache.get(restaurantId);
+    let historyList: Order[];
+    if (cached && !options.forceRefreshFallback && Date.now() - cached.fetchedAtMs < 45_000) {
+      historyList = cached.orders;
+    } else {
+      const q = query(
+        collection(db, 'restaurants', restaurantId, 'orders'),
+        where('restaurantId', '==', restaurantId),
+        limit(1200)
+      );
+      const snap = await getDocs(q);
+      historyList = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }))
+        .filter(isHistoryFoodOrder)
+        .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
+      fallbackOrdersCache.set(restaurantId, { fetchedAtMs: Date.now(), orders: historyList });
+    }
+
+    const slice = historyList.slice(offset, offset + pageSize);
+    const nextOffset = offset + slice.length;
+    return {
+      orders: slice,
+      nextCursor: null,
+      nextFallbackOffset: nextOffset,
+      hasMore: nextOffset < historyList.length,
+      usedFallback: true,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchOwnerAnalyticsOrders(
+  restaurantId: string,
+  sinceMs: number | null,
+  forceRefresh: boolean = false
+): Promise<{ foodOrders: Order[]; serviceRequests: ServiceRequest[] }> {
+  const cacheKey = `${restaurantId}:${sinceMs === null ? 'all' : String(sinceMs)}`;
+  const cached = analyticsOrdersCache.get(cacheKey);
+  if (cached && !forceRefresh && Date.now() - cached.fetchedAtMs < 60_000) {
+    return { foodOrders: cached.foodOrders, serviceRequests: cached.serviceRequests };
+  }
+
+  const path = `restaurants/${restaurantId}/orders`;
+  const processDocs = (docs: Order[]) => {
+    const foodOrders = docs
+      .filter(
+        (o) =>
+          !isServiceCallOrder(o) &&
+          !isGalleryOrder(o) &&
+          !isHiddenPresetOrder(o) &&
+          !isHistoryArchiveMarker(o)
+      )
+      .filter((o) => sinceMs === null || getTimestampMillis(o.createdAt) >= sinceMs)
+      .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
+
+    const serviceRequests = docs
+      .filter(isServiceCallOrder)
+      .map(orderToServiceRequest)
+      .filter((r) => sinceMs === null || getTimestampMillis(r.createdAt) >= sinceMs);
+
+    analyticsOrdersCache.set(cacheKey, {
+      fetchedAtMs: Date.now(),
+      foodOrders,
+      serviceRequests,
+    });
+    return { foodOrders, serviceRequests };
+  };
+
+  if (!restaurantsWithoutCreatedAtIndex.has(restaurantId)) {
+    try {
+      const q =
+        sinceMs !== null
+          ? query(
+              collection(db, 'restaurants', restaurantId, 'orders'),
+              where('restaurantId', '==', restaurantId),
+              where('createdAt', '>=', Timestamp.fromMillis(sinceMs)),
+              orderBy('createdAt', 'desc'),
+              limit(2000)
+            )
+          : query(
+              collection(db, 'restaurants', restaurantId, 'orders'),
+              where('restaurantId', '==', restaurantId),
+              orderBy('createdAt', 'desc'),
+              limit(2000)
+            );
+      const snap = await getDocs(q);
+      const docs = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }));
+      return processDocs(docs);
+    } catch (error) {
+      if (isMissingIndexError(error)) {
+        restaurantsWithoutCreatedAtIndex.add(restaurantId);
+      } else {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    }
+  }
+
+  try {
+    const q = query(
+      collection(db, 'restaurants', restaurantId, 'orders'),
+      where('restaurantId', '==', restaurantId),
+      limit(1500)
+    );
+    const snap = await getDocs(q);
+    const docs = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }));
+    return processDocs(docs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
 }
 
 export async function updateOrderStatus(
@@ -1084,6 +1525,7 @@ export async function updateOrderStatus(
       });
     }
     await batch.commit();
+    invalidateOrderQueryCaches(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1094,6 +1536,7 @@ export async function deleteOrder(restaurantId: string, orderId: string): Promis
   const path = `restaurants/${restaurantId}/orders/${orderId}`;
   try {
     await deleteDoc(doc(db, 'restaurants', restaurantId, 'orders', orderId));
+    invalidateOrderQueryCaches(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -1106,11 +1549,15 @@ export async function deleteOrderHistoryBatch(
   if (orderIds.length === 0) return;
   const path = `restaurants/${restaurantId}/orders`;
   try {
-    const batch = writeBatch(db);
-    for (const orderId of orderIds.slice(0, 50)) {
-      batch.delete(doc(db, 'restaurants', restaurantId, 'orders', orderId));
+    for (let i = 0; i < orderIds.length; i += 200) {
+      const chunk = orderIds.slice(i, i + 200);
+      const batch = writeBatch(db);
+      for (const orderId of chunk) {
+        batch.delete(doc(db, 'restaurants', restaurantId, 'orders', orderId));
+      }
+      await batch.commit();
     }
-    await batch.commit();
+    invalidateOrderQueryCaches(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -1911,6 +2358,10 @@ function sanitizeSinglePlan(raw: unknown, fallback: PlanConfig): PlanConfig {
         typeof rawFeatures.allowQrPosterDownload === 'boolean'
           ? rawFeatures.allowQrPosterDownload
           : fallback.features.allowQrPosterDownload,
+      allowFullAnalytics:
+        typeof rawFeatures.allowFullAnalytics === 'boolean'
+          ? rawFeatures.allowFullAnalytics
+          : fallback.features.allowFullAnalytics,
       hidePoweredByBadge:
         typeof rawFeatures.hidePoweredByBadge === 'boolean'
           ? rawFeatures.hidePoweredByBadge
