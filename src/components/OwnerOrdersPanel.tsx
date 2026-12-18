@@ -6,6 +6,7 @@ import {
   ChefHat,
   Clock,
   ClipboardList,
+  Printer,
   Search,
   Trash2,
   Utensils,
@@ -23,6 +24,12 @@ import {
   deleteOrderHistoryBatch,
   updateOrderStatus,
 } from '../services/firestoreService';
+import {
+  loadThermalPrinterSettings,
+  saveThermalPrinterSettings,
+  type ThermalPrinterSettings,
+} from '../utils/thermalPrint';
+import { ReceiptPrintSheet } from './ReceiptPrintSheet';
 
 interface OwnerOrdersPanelProps {
   restaurant: Restaurant;
@@ -76,11 +83,28 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
   const [clearingAll, setClearingAll] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [printerSettings, setPrinterSettings] = useState<ThermalPrinterSettings>(() =>
+    loadThermalPrinterSettings(restaurant.id)
+  );
+  const [printSheetState, setPrintSheetState] = useState<{
+    open: boolean;
+    order: Order | null;
+    tab: 'preview' | 'setup';
+  }>({ open: false, order: null, tab: 'preview' });
+
+  useEffect(() => {
+    setPrinterSettings(loadThermalPrinterSettings(restaurant.id));
+  }, [restaurant.id]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  function handlePrinterSettingsChange(next: ThermalPrinterSettings) {
+    setPrinterSettings(next);
+    saveThermalPrinterSettings(next, restaurant.id);
+  }
 
   const grouped = useMemo(() => {
     const pending: Order[] = [];
@@ -640,6 +664,21 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
               />
             </div>
 
+            <button
+              type="button"
+              onClick={() =>
+                setPrintSheetState({ open: true, order: null, tab: 'setup' })
+              }
+              title="Wi-Fi / LAN Thermal Printer Setup"
+              className="h-10 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="hidden sm:inline">Printer</span>
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6]">
+                {printerSettings.paperWidth}
+              </span>
+            </button>
+
             {grouped.history.length > 0 &&
               (confirmClearAll ? (
                 <div className="h-10 px-2 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center gap-1.5 shrink-0">
@@ -764,14 +803,26 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
                               {formatCurrency(order.totalAmount, order.currency)}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(order.id)}
-                            className="h-8 inline-flex items-center gap-1 px-2 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>{t.deleteItem}</span>
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPrintSheetState({ open: true, order, tab: 'preview' })
+                              }
+                              className="h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5 shrink-0" />
+                              <span>Print</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(order.id)}
+                              className="h-8 inline-flex items-center gap-1 px-2 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>{t.deleteItem}</span>
+                            </button>
+                          </div>
                         </div>
                       )}
                     </article>
@@ -862,15 +913,28 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
                                   </button>
                                 </div>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(order.id)}
-                                  aria-label={t.deleteItem}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>{t.deleteItem}</span>
-                                </button>
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPrintSheetState({ open: true, order, tab: 'preview' })
+                                    }
+                                    aria-label={`Print voucher for ${order.orderNumber}`}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <Printer className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Print</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(order.id)}
+                                    aria-label={t.deleteItem}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7C808B] dark:text-[#7A808E] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>{t.deleteItem}</span>
+                                  </button>
+                                </div>
                               )}
                             </td>
                           </tr>
@@ -885,6 +949,16 @@ export function OwnerOrdersPanel({ restaurant, orders }: OwnerOrdersPanelProps) 
         </div>
       )}
       </div>
+
+      <ReceiptPrintSheet
+        open={printSheetState.open}
+        onClose={() => setPrintSheetState((prev) => ({ ...prev, open: false }))}
+        restaurant={restaurant}
+        order={printSheetState.order}
+        initialTab={printSheetState.tab}
+        settings={printerSettings}
+        onChangeSettings={handlePrinterSettingsChange}
+      />
     </div>
   );
 }

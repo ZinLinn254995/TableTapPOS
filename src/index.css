@@ -141,12 +141,27 @@ body::-webkit-scrollbar,
 }
 
 @media print {
+  html,
+  body {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+  }
   body * {
     visibility: hidden;
   }
   .qr-print-area,
-  .qr-print-area * {
-    visibility: visible;
+  .qr-print-area *,
+  .receipt-print-area,
+  .receipt-print-area * {
+    visibility: visible !important;
   }
   .qr-print-area {
     position: fixed;
@@ -156,6 +171,17 @@ body::-webkit-scrollbar,
     justify-content: center;
     background: #ffffff !important;
     padding: 24px;
+  }
+  .receipt-print-area {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
   .no-print {
     display: none !important;
