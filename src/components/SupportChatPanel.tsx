@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   History,
@@ -19,13 +21,60 @@ import {
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import type {
-  SupportChatMessage,
-  SupportChatRoomMeta,
-  SupportChatSenderRole,
+import {
+  DEFAULT_PAYMENT_CHANNELS,
+  type PlatformPlansConfig,
+  type SupportChatMessage,
+  type SupportChatRoomMeta,
+  type SupportChatSenderRole,
 } from '../types';
+import {
+  getInitialLandingLang,
+  saveLandingLang,
+  type LandingLang,
+} from '../landingI18n';
 import type { SupportChatImagePayload } from '../services/firestoreService';
 import { compressChatImageFile, type CompressedImageResult } from '../utils/imageUpload';
+import { PaymentMethodIcon } from './PaymentChannelBadges';
+
+const SUPPORT_INFO_COPY: Record<
+  LandingLang,
+  {
+    headerLabel: string;
+    body: string[];
+  }
+> = {
+  my: {
+    headerLabel: 'ငွေချေမှုနှင့် အကူအညီ',
+    body: [
+      'Pro Plan ကို Wave Money နှင့် KBZPay (KPay) တို့ဖြင့် ဤ Support Chat မှတစ်ဆင့် လွယ်ကူစွာ ဝယ်ယူနိုင်ပါသည်။',
+      'သက်တမ်းတိုးခြင်း၊ Plan ပြောင်းလဲခြင်းများကိုလည်း ဤ Chat ကနေပဲ တိုက်ရိုက်ဆောင်ရွက်နိုင်ပါသည်။',
+      'ဆိုင်အသုံးပြုမှု၊ နည်းပညာအခက်အခဲ သို့မဟုတ် မည်သည့်အကြောင်းကိစ္စမျိုးမဆို ဤ Chat မှတစ်ဆင့် အချိန်မရွေး ဆက်သွယ်မေးမြန်းနိုင်ပါသည်။',
+    ],
+  },
+  en: {
+    headerLabel: 'Payments & Support',
+    body: [
+      'You can easily purchase the Pro Plan using Wave Money or KBZPay (KPay) directly through this Support Chat.',
+      'Plan renewals and extensions are also handled right here in this chat.',
+      'For any issue, question, or assistance, feel free to contact us here anytime.',
+    ],
+  },
+  th: {
+    headerLabel: 'การชำระเงินและช่วยเหลือ',
+    body: [
+      'คุณสามารถซื้อแพ็กเกจ Pro ผ่าน Wave Money และ KBZPay (KPay) ได้อย่างง่ายดายทางแชทซัพพอร์ตนี้',
+      'การต่ออายุหรือขยายเวลาแพ็กเกจสามารถดำเนินการผ่านแชทนี้ได้โดยตรงเช่นกัน',
+      'หากพบปัญหาหรือมีข้อสงสัยใดๆ สามารถติดต่อสอบถามเราผ่านแชทนี้ได้ตลอดเวลา',
+    ],
+  },
+};
+
+const SUPPORT_INFO_LANGS: Array<{ code: LandingLang; label: string }> = [
+  { code: 'my', label: 'မြန်မာ' },
+  { code: 'en', label: 'English' },
+  { code: 'th', label: 'ไทย' },
+];
 
 export interface SupportChatReplyRef {
   replyToId: string;
@@ -48,6 +97,7 @@ interface SupportChatPanelProps {
   initialDraft?: string | null;
   proPlanMonthlyMmk?: number;
   proPlanName?: string;
+  plans?: PlatformPlansConfig;
   roomMeta?: SupportChatRoomMeta;
   showArchivedHistory?: boolean;
   searchQuery?: string;
@@ -103,6 +153,9 @@ export function SupportChatPanel({
   messages,
   onSendMessage,
   initialDraft,
+  proPlanName = 'Pro Plan',
+  proPlanMonthlyMmk,
+  plans,
   roomMeta,
   showArchivedHistory = false,
   searchQuery = '',
@@ -112,6 +165,8 @@ export function SupportChatPanel({
   onRestoreMessage,
 }: SupportChatPanelProps) {
   const [draft, setDraft] = useState(initialDraft || '');
+  const [paymentInfoOpen, setPaymentInfoOpen] = useState(false);
+  const [helpLang, setHelpLang] = useState<LandingLang>(() => getInitialLandingLang());
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [pendingImage, setPendingImage] = useState<CompressedImageResult | null>(null);
@@ -321,8 +376,92 @@ export function SupportChatPanel({
       ? '[mask-image:linear-gradient(to_bottom,black_calc(100%-8.5rem),rgba(0,0,0,0.16)_calc(100%-4.5rem),transparent_calc(100%-0.75rem))] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-8.5rem),rgba(0,0,0,0.16)_calc(100%-4.5rem),transparent_calc(100%-0.75rem))]'
       : '[mask-image:linear-gradient(to_bottom,black_calc(100%-4.5rem),rgba(0,0,0,0.16)_calc(100%-2rem),transparent_calc(100%-0.75rem))] [-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%-4.5rem),rgba(0,0,0,0.16)_calc(100%-2rem),transparent_calc(100%-0.75rem))]';
 
+  const paymentChannels = plans?.paymentChannels ?? DEFAULT_PAYMENT_CHANNELS;
+  const showOwnerPaymentBar =
+    viewerRole === 'owner' && (paymentChannels.kpay.enabled || paymentChannels.wave.enabled);
+  const activeProLabel = plans?.pro.name || proPlanName;
+  const activeProMonthly = plans?.pro.monthlyPriceMmk ?? proPlanMonthlyMmk;
+  const ownerQuickPrompts = [
+    `Hello Admin! I want to upgrade to ${activeProLabel}${activeProMonthly ? ` (${activeProMonthly.toLocaleString('en-US')} Ks/mo)` : ''} via KBZPay (KPay).`,
+    `Hello Admin! I want to upgrade to ${activeProLabel}${activeProMonthly ? ` (${activeProMonthly.toLocaleString('en-US')} Ks/mo)` : ''} via Wave Money (WavePay).`,
+    'Hello Admin! Please send me your official verified KBZPay / Wave Money account details.',
+  ];
+
   return (
     <div className="relative flex flex-col flex-1 min-h-0 bg-[#FAF9F6] dark:bg-[#0B0D11]/60">
+      {/* Owner-Only Collapsible Trilingual Support & Payment Guide */}
+      {showOwnerPaymentBar && (
+        <div className="border-b border-[#E5E3DC] dark:border-white/[0.08] bg-white/90 dark:bg-[#13161D]/90 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPaymentInfoOpen((prev) => !prev)}
+            className="w-full px-3 py-1.5 min-h-[34px] flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1 shrink-0">
+                {paymentChannels.kpay.enabled && (
+                  <PaymentMethodIcon method="kpay" sizeClass="h-[18px] w-[18px]" />
+                )}
+                {paymentChannels.wave.enabled && (
+                  <PaymentMethodIcon method="wave" sizeClass="h-[18px] w-[18px]" />
+                )}
+              </div>
+              <span
+                className={`text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] truncate ${
+                  helpLang === 'my' ? 'leading-[1.5]' : ''
+                }`}
+              >
+                {SUPPORT_INFO_COPY[helpLang].headerLabel}
+              </span>
+            </div>
+            {paymentInfoOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 text-[#7C808B] shrink-0" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-[#7C808B] shrink-0" />
+            )}
+          </button>
+
+          {paymentInfoOpen && (
+            <div className="px-3 pb-2.5 pt-2 space-y-2 border-t border-[#EFECE6] dark:border-white/[0.06]">
+              <div className="flex items-center justify-end gap-1">
+                {SUPPORT_INFO_LANGS.map((item) => {
+                  const active = helpLang === item.code;
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      onClick={() => {
+                        setHelpLang(item.code);
+                        saveLandingLang(item.code);
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-amber-500 text-[#0B0D11] border-amber-500'
+                          : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#565A66] dark:text-[#A3A8B5] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-lg bg-[#FAF9F6] dark:bg-[#181C24]/70 border border-[#E5E3DC]/80 dark:border-white/[0.06] p-2.5 space-y-1.5">
+                {SUPPORT_INFO_COPY[helpLang].body.map((line) => (
+                  <p
+                    key={line}
+                    className={`text-xs text-[#2A2E38] dark:text-[#E1E4EB] ${
+                      helpLang === 'my' ? 'leading-[1.85]' : 'leading-relaxed'
+                    }`}
+                  >
+                    {line}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {/* Compact Pinned Message Banner (only when a message is pinned) */}
       {pinnedMessage && (
         <div className="px-3.5 py-2 bg-amber-500/10 border-b border-amber-500/20 flex items-center justify-between gap-2.5 shrink-0">
@@ -379,10 +518,31 @@ export function SupportChatPanel({
                   : messages.length > 0 && clearedBeforeMs > 0 && !showArchivedHistory
                     ? 'Previous messages are safely archived in History.'
                     : viewerRole === 'owner'
-                      ? 'Ask questions or request a Pro Plan upgrade below.'
+                      ? 'Ask questions, pay with KBZPay / Wave Money, or upload your payment slip below.'
                       : 'Send a message below to start assisting this user.'}
               </p>
             </div>
+            {!normalizedSearch && viewerRole === 'owner' && showOwnerPaymentBar && (
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-1.5 max-w-md">
+                {ownerQuickPrompts.map((prompt, i) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => {
+                      setDraft(prompt);
+                      textareaRef.current?.focus();
+                    }}
+                    className="rounded-full border border-[#E5E3DC] dark:border-white/[0.1] bg-white dark:bg-[#181C24] hover:border-amber-500/55 px-3 py-1.5 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] transition-colors cursor-pointer"
+                  >
+                    {i === 0
+                      ? `Upgrade ${activeProLabel} with KBZPay`
+                      : i === 1
+                        ? `Upgrade ${activeProLabel} with Wave Money`
+                        : 'Request payment account'}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           displayedMessages.map((m, idx) => {
@@ -808,13 +968,7 @@ export function SupportChatPanel({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onPaste={handleTextareaPaste}
-            placeholder={
-              pendingImage
-                ? 'Add a note (optional)...'
-                : viewerRole === 'owner'
-                  ? 'Write a message or send screenshot...'
-                  : 'Write a reply or send photo...'
-            }
+            placeholder="Write a message"
             className="flex-1 min-h-[44px] max-h-[148px] px-4 py-2 text-sm bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.12] rounded-[22px] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
           />
 

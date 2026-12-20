@@ -496,12 +496,19 @@ export function OwnerSettingsPanel({
                 }
                 className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
               >
-                <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] truncate">
+                <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] min-w-0">
                   <MessageSquare className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span className="truncate">
-                    {effectivePlanKey === 'pro'
-                      ? 'Admin Support Chat'
-                      : 'Chat with Admin to Upgrade'}
+                  <span className="flex flex-col min-w-0">
+                    <span className="truncate">
+                      {effectivePlanKey === 'pro'
+                        ? 'Admin Support Chat'
+                        : 'Chat with Admin to Upgrade'}
+                    </span>
+                    {effectivePlanKey !== 'pro' && (
+                      <span className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+                        Easy upgrade via KBZPay or Wave Money
+                      </span>
+                    )}
                   </span>
                 </span>
                 {unreadSupportCount > 0 ? (

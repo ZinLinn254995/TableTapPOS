@@ -23,13 +23,17 @@ import {
 import type { User } from 'firebase/auth';
 import {
   CURRENT_POLICY_VERSION,
+  DEFAULT_PAYMENT_CHANNELS,
   DEFAULT_PLATFORM_PLANS,
   isAdminEmail,
   type AdminGrantRecord,
   type AdminUserSummary,
+  type PaymentChannelConfig,
+  type PaymentChannelMethod,
   type PlanConfig,
   type PlanFeatures,
   type PlanKey,
+  type PlatformPaymentChannels,
   type PlatformPlansConfig,
   type SupportChatMessage,
   type SupportChatRoomSummary,
@@ -44,11 +48,13 @@ import {
   getSupportChatRoomId,
   grantAdminAccess,
   revokeAdminAccess,
+  sanitizePaymentChannels,
   savePlatformPlans,
   subscribeToAllSupportChatRooms,
 } from '../services/firestoreService';
 import { AdminChatPage } from './AdminChatPage';
 import { BottomSheet } from './BottomSheet';
+import { PaymentMethodBadge } from './PaymentChannelBadges';
 
 interface AdminDashboardViewProps {
   user: User;
@@ -85,6 +91,7 @@ function clonePlansConfig(plans: PlatformPlansConfig): PlatformPlansConfig {
   return {
     free: { ...plans.free, features: { ...plans.free.features } },
     pro: { ...plans.pro, features: { ...plans.pro.features } },
+    paymentChannels: sanitizePaymentChannels(plans.paymentChannels),
     updatedAtMs: plans.updatedAtMs,
     updatedBy: plans.updatedBy,
   };
@@ -340,8 +347,16 @@ export function AdminDashboardView({
 
   const plansDirty = useMemo(() => {
     return (
-      JSON.stringify({ free: draftPlans.free, pro: draftPlans.pro }) !==
-      JSON.stringify({ free: savedPlans.free, pro: savedPlans.pro })
+      JSON.stringify({
+        free: draftPlans.free,
+        pro: draftPlans.pro,
+        paymentChannels: sanitizePaymentChannels(draftPlans.paymentChannels),
+      }) !==
+      JSON.stringify({
+        free: savedPlans.free,
+        pro: savedPlans.pro,
+        paymentChannels: sanitizePaymentChannels(savedPlans.paymentChannels),
+      })
     );
   }, [draftPlans, savedPlans]);
 
@@ -1020,9 +1035,27 @@ export function AdminDashboardView({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
-                  Admin Note (Payment ref / Remark)
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+                    Admin Note (Payment ref / Remark)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(['KPay #', 'Wave #', 'Free Trial'] as const).map((prefix) => (
+                      <button
+                        key={prefix}
+                        type="button"
+                        onClick={() =>
+                          setEditNote((prev) =>
+                            prev.trim().startsWith(prefix) ? prev : `${prefix}${prev.trim() ? ` ${prev.trim()}` : ''}`
+                          )
+                        }
+                        className="px-2 py-0.5 rounded-md border border-[#E5E3DC] dark:border-white/[0.1] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/50 text-[10px] font-bold text-[#4A4E59] dark:text-[#C8CCD6] transition-colors cursor-pointer"
+                      >
+                        + {prefix}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <input
                   type="text"
                   maxLength={240}
@@ -1695,6 +1728,168 @@ export function AdminDashboardView({
               {renderPlanEditorCard('free')}
               {renderPlanEditorCard('pro')}
             </div>
+
+            {/* Official Myanmar Payment Channels (KBZPay & Wave Money) */}
+            {(() => {
+              const paymentChannels = sanitizePaymentChannels(draftPlans.paymentChannels);
+              const updatePaymentChannel = (
+                method: PaymentChannelMethod,
+                patch: Partial<PaymentChannelConfig>
+              ) => {
+                setDraftPlans((prev) => {
+                  const cur = sanitizePaymentChannels(prev.paymentChannels);
+                  return {
+                    ...prev,
+                    paymentChannels: {
+                      ...cur,
+                      [method]: { ...cur[method], ...patch },
+                    },
+                  };
+                });
+              };
+              const updatePaymentMeta = (
+                patch: Partial<Pick<PlatformPaymentChannels, 'supportHoursNote' | 'verificationSlaNote'>>
+              ) => {
+                setDraftPlans((prev) => {
+                  const cur = sanitizePaymentChannels(prev.paymentChannels);
+                  return {
+                    ...prev,
+                    paymentChannels: {
+                      ...cur,
+                      ...patch,
+                    },
+                  };
+                });
+              };
+
+              return (
+                <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-5">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <PaymentMethodBadge method="kpay" full />
+                      <PaymentMethodBadge method="wave" full />
+                    </div>
+                    <h3 className="font-display text-base font-extrabold text-[#141720] dark:text-[#F5F3EE]">
+                      Payment Channels (KBZPay &amp; Wave Money)
+                    </h3>
+                    <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                      Synced live to the Landing Page, Plan Comparison Sheet, and Owner Support Chat. Leave account name and phone number blank until ready—when blank, customers are safely told to confirm the official verified account inside Admin Support Chat before transferring.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {(['kpay', 'wave'] as const).map((method) => {
+                      const cfg = paymentChannels[method];
+                      const title = method === 'kpay' ? 'KBZPay (KPay)' : 'Wave Money (WavePay)';
+                      return (
+                        <div
+                          key={method}
+                          className="rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#181C24]/70 p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                              {title}
+                            </span>
+                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={cfg.enabled}
+                                onChange={(e) =>
+                                  updatePaymentChannel(method, { enabled: e.target.checked })
+                                }
+                                className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
+                              />
+                              <span>{cfg.enabled ? 'Enabled' : 'Hidden'}</span>
+                            </label>
+                          </div>
+
+                          <div className="space-y-2.5">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                                Official Account Name
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={cfg.accountName}
+                                onChange={(e) =>
+                                  updatePaymentChannel(method, { accountName: e.target.value })
+                                }
+                                placeholder="e.g. Simple Way Technology Co., Ltd."
+                                className={inputClass}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                                Official Phone Number
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={40}
+                                value={cfg.phoneNumber}
+                                onChange={(e) =>
+                                  updatePaymentChannel(method, { phoneNumber: e.target.value })
+                                }
+                                placeholder="Leave blank to ask customers to confirm in chat"
+                                className={`${inputClass} font-mono`}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                                Transfer Instruction Note
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={cfg.note}
+                                onChange={(e) =>
+                                  updatePaymentChannel(method, { note: e.target.value })
+                                }
+                                placeholder={DEFAULT_PAYMENT_CHANNELS[method].note}
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E5E3DC] dark:border-white/[0.06]">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                        Verification SLA Note
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={paymentChannels.verificationSlaNote}
+                        onChange={(e) =>
+                          updatePaymentMeta({ verificationSlaNote: e.target.value })
+                        }
+                        placeholder={DEFAULT_PAYMENT_CHANNELS.verificationSlaNote}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                        Support Hours Note
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={paymentChannels.supportHoursNote}
+                        onChange={(e) =>
+                          updatePaymentMeta({ supportHoursNote: e.target.value })
+                        }
+                        placeholder={DEFAULT_PAYMENT_CHANNELS.supportHoursNote}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
           )}
         </div>

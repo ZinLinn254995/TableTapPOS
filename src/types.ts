@@ -351,9 +351,26 @@ export interface PlanConfig {
   features: PlanFeatures;
 }
 
+export type PaymentChannelMethod = 'kpay' | 'wave';
+
+export interface PaymentChannelConfig {
+  enabled: boolean;
+  accountName: string;
+  phoneNumber: string;
+  note: string;
+}
+
+export interface PlatformPaymentChannels {
+  kpay: PaymentChannelConfig;
+  wave: PaymentChannelConfig;
+  supportHoursNote: string;
+  verificationSlaNote: string;
+}
+
 export interface PlatformPlansConfig {
   free: PlanConfig;
   pro: PlanConfig;
+  paymentChannels?: PlatformPaymentChannels;
   updatedAtMs: number;
   updatedBy: string;
 }
@@ -430,6 +447,23 @@ export function isAdminEmail(email?: string | null): boolean {
   return ADMIN_EMAILS.some((admin) => admin.toLowerCase() === normalized);
 }
 
+export const DEFAULT_PAYMENT_CHANNELS: PlatformPaymentChannels = {
+  kpay: {
+    enabled: true,
+    accountName: '',
+    phoneNumber: '',
+    note: 'Include your Shop Name or Gmail in the transfer note.',
+  },
+  wave: {
+    enabled: true,
+    accountName: '',
+    phoneNumber: '',
+    note: 'Include your Shop Name or Gmail in the transfer note.',
+  },
+  supportHoursNote: 'Daily 9:00 AM – 9:00 PM (MMT)',
+  verificationSlaNote: 'Usually verified within 15–30 minutes',
+};
+
 export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
   free: {
     key: 'free',
@@ -470,6 +504,12 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
       allowFullAnalytics: true,
       hidePoweredByBadge: true,
     },
+  },
+  paymentChannels: {
+    kpay: { ...DEFAULT_PAYMENT_CHANNELS.kpay },
+    wave: { ...DEFAULT_PAYMENT_CHANNELS.wave },
+    supportHoursNote: DEFAULT_PAYMENT_CHANNELS.supportHoursNote,
+    verificationSlaNote: DEFAULT_PAYMENT_CHANNELS.verificationSlaNote,
   },
   updatedAtMs: 0,
   updatedBy: 'system',

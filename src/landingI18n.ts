@@ -184,6 +184,13 @@ export interface LandingCopy {
     formatAnalytics: (allowFullAnalytics: boolean) => string;
     featureWhiteLabel: string;
     reassuranceItems: [string, string, string];
+    paymentBanner: {
+      title: string;
+      subtitle: string;
+      steps: [string, string, string];
+      note: string;
+      ctaLabel: string;
+    };
   };
   company: {
     sectionLabel: string;
@@ -310,6 +317,10 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             heading: '၅။ ဒေတာပြန်လည်တောင်းယူခွင့်နှင့် အကောင့်အပြီးဖျက်သိမ်းခွင့် (PDPA)',
             body: 'ဆိုင်ရှင်များသည် မိမိတို့ဆိုင်၏ ဒေတာများကို ပြန်လည်တောင်းယူခြင်း (Data Export) သို့မဟုတ် အကောင့်နှင့်တကွ ဒေတာအားလုံး အပြီးတိုင်ဖျက်သိမ်းပေးရန် App အတွင်းရှိ Support Chat မှတစ်ဆင့် တောင်းဆိုနိုင်ပြီး ရက်ပေါင်း ၃၀ အတွင်း အပြီးသတ် ဆောင်ရွက်ပေးပါမည်။',
           },
+          {
+            heading: '၆။ ငွေပေးချေမှု စလစ်ဓာတ်ပုံ (KPay / Wave Slip) လုံခြုံစွာ ထိန်းသိမ်းပုံ',
+            body: 'Admin Support Chat မှတစ်ဆင့် ပေးပို့သော KBZPay (KPay) သို့မဟုတ် Wave Money (WavePay) ငွေလွှဲစလစ် ဓာတ်ပုံများကို Pro Plan ငွေပေးချေမှု အတည်ပြုရန်အတွက်သာ ဆိုင်ရှင်နှင့် Admin သာမြင်နိုင်သော သီးသန့် Chat အခန်းတွင် အသုံးပြုပါသည်။ ပြင်ပသို့ မျှဝေခြင်း၊ ကြော်ငြာခြင်း သို့မဟုတ် ရောင်းချခြင်း လုံးဝမပြုဘဲ အတည်ပြုပြီးနောက် Support Chat မှတစ်ဆင့် Archive / ဖျက်သိမ်းပေးရန် တောင်းဆိုနိုင်ပါသည်။',
+          },
         ],
       },
       terms: {
@@ -362,6 +373,14 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             heading: '၄။ Graceful Pause ဒေတာထိန်းသိမ်းမှုနှင့် MMK ပြန်အမ်းငွေ ရှင်းလင်းချက်',
             body: 'Pro Plan သက်တမ်းကုန်ဆုံးပြီးနောက် Graceful Pause အခြေအနေတွင် ဆိုင်၏ Menu နှင့် ဒေတာများကို အနည်းဆုံး ၁၂ လတိတိ လုံခြုံစွာ ထိန်းသိမ်းထားပေးပါမည်။ ၁၂ လကျော်လွန်သည်အထိ အသုံးပြုခြင်းမရှိသော အကောင့်များကို ကြိုတင်အသိပေးပြီးမှသာ Archive ပြုလုပ်နိုင်ပါသည်။ MMK ဖြင့် ပေးသွင်းပြီးသား သက်တမ်းတိုးကြေးများကို ဝန်ဆောင်မှုစတင်ဖွင့်လှစ်ပြီးနောက် ပြန်အမ်းငွေ (Refund) မပေးသော်လည်း စနစ်ချို့ယွင်းမှုကြောင့် ဖြစ်ပေါ်သော ကိစ္စရပ်များကို ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းပေးပါမည်။',
           },
+          {
+            heading: '၅။ လက်ခံသော ပြည်တွင်းငွေပေးချေမှု စနစ်များ (KBZPay & Wave Money)',
+            body: 'Pro Plan အတွက် နိုင်ငံတကာ ဘဏ်ကတ် မလိုအပ်ဘဲ မြန်မာနိုင်ငံသုံး KBZPay (KPay) နှင့် Wave Money (WavePay) တို့ဖြင့် Admin Support Chat မှတစ်ဆင့် လွယ်ကူစွာ ပေးချေနိုင်ပါသည်။ အလိုအလျောက်ငွေဖြတ်စနစ် (Auto-Debit) လုံးဝမရှိပါ။',
+          },
+          {
+            heading: '၆။ စလစ်အတည်ပြုခြင်းနှင့် မှားလွှဲငွေ / လိမ်လည်မှု ကာကွယ်ရေး မူဝါဒ',
+            body: 'ငွေလွှဲပြီးနောက် ပမာဏ၊ ရက်စွဲ/အချိန် နှင့် Transaction ID ထင်ရှားစွာပါရှိသော ငွေလွှဲစလစ်ကို App အတွင်းရှိ Admin Support Chat သို့ ပေးပို့အတည်ပြုရပါမည်။ လုံခြုံရေးအရ Facebook / Telegram သို့မဟုတ် ပြင်ပလူပုဂ္ဂိုလ် DM များသို့ ငွေလုံးဝမလွှဲဘဲ App အတွင်း Admin Support Chat မှ အတည်ပြုပေးထားသော တရားဝင်အကောင့်နံပါတ်သို့သာ လွှဲပေးပါရန် သတိပေးအပ်ပါသည်။ ပေးပို့သူဘက်မှ ဖုန်းနံပါတ်မှားရိုက်၍ ပြင်ပအခြားသူထံ မှားလွှဲမိခြင်းအတွက် ကုမ္ပဏီမှ တာဝန်မယူပါ။ တရားဝင်အကောင့်သို့ နှစ်ခါထပ်လွှဲမိခြင်း သို့မဟုတ် ပိုလွှဲမိခြင်းများကိုမူ စလစ်အထောက်အထားဖြင့် ၇ ရက်အတွင်း ပြန်အမ်းငွေ သို့မဟုတ် သက်တမ်းပေါင်းထည့်ပေးပါမည်။',
+          },
         ],
       },
       acceptableUse: {
@@ -376,11 +395,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '၂။ တားမြစ်ထားသော လုပ်ဆောင်ချက်များ',
-            body: 'တရားမဝင် ပစ္စည်းများ ရောင်းချခြင်း၊ မသင့်တော်သော ဓာတ်ပုံ/စာသားများ တင်ခြင်း၊ Plan ကန့်သတ်ချက်များကို နည်းပညာဖြင့် ကျော်လွှားရန် ကြိုးပမ်းခြင်းနှင့် Server ဝန်ပိစေမည့် Spam အော်ဒါပို့ခြင်းများကို တင်းကျပ်စွာ တားမြစ်ပါသည်။',
+            body: 'တရားမဝင် ပစ္စည်းများ ရောင်းချခြင်း၊ မသင့်တော်သော ဓာတ်ပုံ/စာသားများ တင်ခြင်း၊ ပြုပြင်ထားသော သို့မဟုတ် အတုအပပြုလုပ်ထားသော KBZPay / Wave Money ငွေလွှဲစလစ်များ ပေးပို့ခြင်း၊ Plan ကန့်သတ်ချက်များကို နည်းပညာဖြင့် ကျော်လွှားရန် ကြိုးပမ်းခြင်းနှင့် Server ဝန်ပိစေမည့် Spam အော်ဒါပို့ခြင်းများကို တင်းကျပ်စွာ တားမြစ်ပါသည်။ စလစ်အတုပေးပို့မှု တွေ့ရှိပါက အကောင့်ကို ချက်ချင်း ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းပါမည်။',
           },
           {
-            heading: '၃။ စီးပွားဖြစ် နည်းပညာပံ့ပိုးမှု',
-            body: 'ဆိုင်အသစ်ဖွင့်လှစ်ခြင်း၊ QR ပရင့်ထုတ်ခြင်း၊ Plan အဆင့်မြှင့်ခြင်းနှင့် အသုံးပြုပုံ မေးမြန်းလိုသည်များအတွက် Dashboard အတွင်းရှိ တိုက်ရိုက် Admin Support Chat မှတစ်ဆင့် ဆက်သွယ်အကူအညီ ရယူနိုင်ပါသည်။',
+            heading: '၃။ စီးပွားဖြစ် နည်းပညာပံ့ပိုးမှုနှင့် ငွေပေးချေမှု အတည်ပြုချိန်',
+            body: 'ဆိုင်အသစ်ဖွင့်လှစ်ခြင်း၊ QR ပရင့်ထုတ်ခြင်း၊ KBZPay / Wave Money ဖြင့် Plan အဆင့်မြှင့်ခြင်းနှင့် အသုံးပြုပုံ မေးမြန်းလိုသည်များအတွက် Dashboard အတွင်းရှိ တိုက်ရိုက် Admin Support Chat မှတစ်ဆင့် ဆက်သွယ်အကူအညီ ရယူနိုင်ပါသည်။ ငွေလွှဲစလစ် အတည်ပြုခြင်းကို သတ်မှတ်ထားသော Support အချိန်အတွင်း အမြန်ဆုံး ဆောင်ရွက်ပေးပါမည်။',
           },
         ],
       },
@@ -448,6 +467,10 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             heading: '5. Data Export & Account Deletion Rights (PDPA Alignment)',
             body: 'Merchants may request a structured export of their shop data or permanent deletion of their account and all associated records at any time via In-App Support Chat; verified requests are completed within 30 calendar days.',
           },
+          {
+            heading: '6. Payment Screenshot Privacy (KBZPay & Wave Money)',
+            body: 'KBZPay (KPay) and Wave Money (WavePay) transfer screenshots sent in Admin Support Chat are visible strictly to the merchant and authorized administrators and used solely to verify Pro Plan upgrades. They are never published or sold, and merchants may request archival or redaction after verification completes.',
+          },
         ],
       },
       terms: {
@@ -500,6 +523,14 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             heading: '4. Graceful Pause Retention & MMK Refund Clarity',
             body: 'Upon Pro Plan expiration, your shop menu and records remain safely preserved in Graceful Pause for at least 12 months. Accounts inactive beyond 12 months may be archived only after prior notice. Activated MMK subscription fees are non-refundable for partial periods, except verified billing or critical technical errors reported within 7 days.',
           },
+          {
+            heading: '5. Accepted Local Payment Methods (KBZPay & Wave Money)',
+            body: 'Merchants in Myanmar can pay easily for Pro Plan upgrades using KBZPay (KPay) or Wave Money (WavePay) through the in-dashboard Admin Support Chat—no international credit card and no automatic recurring debit required.',
+          },
+          {
+            heading: '6. Slip Verification, Anti-Scam & Wrong Transfer Policy',
+            body: 'After transferring, send a clear payment screenshot showing amount, date/time, and Transaction ID in Admin Support Chat. For your safety, only transfer to the official account confirmed directly inside the in-app Admin Support Chat—never pay third-party social media DMs. Simple Way Technology Company Limited is not liable for transfers sent to an incorrect third-party phone number entered by the sender. Verified duplicate transfers or overpayments to our official account are refunded or credited within 7 calendar days.',
+          },
         ],
       },
       acceptableUse: {
@@ -514,11 +545,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '2. Prohibited Conduct',
-            body: 'Users must not list prohibited or illegal goods, upload abusive media, conduct automated scraping, generate fake spam orders, or attempt unauthorized access to another merchant’s tenant data.',
+            body: 'Users must not list prohibited or illegal goods, upload abusive media, submit forged or altered KBZPay/Wave Money payment screenshots, conduct automated scraping, generate fake spam orders, or attempt unauthorized access to another merchant’s tenant data. Fraudulent payment slips result in immediate suspension or termination.',
           },
           {
-            heading: '3. Commercial Merchant Support',
-            body: 'Signed-in merchants receive direct onboarding assistance, plan upgrade processing, and technical issue resolution via the built-in Support Chat inside the Owner Dashboard.',
+            heading: '3. Commercial Merchant Support & Verification Hours',
+            body: 'Signed-in merchants receive direct onboarding assistance, KBZPay/Wave Money upgrade verification, and technical issue resolution via the built-in Support Chat inside the Owner Dashboard during published support hours.',
           },
         ],
       },
@@ -586,6 +617,10 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             heading: '5. สิทธิ์ในการขอรับข้อมูลและการลบบัญชีถาวร (PDPA)',
             body: 'เจ้าของร้านสามารถขอส่งออกข้อมูลร้านค้า (Data Export) หรือขอลบบัญชีและข้อมูลทั้งหมดอย่างถาวรได้ทุกเมื่อผ่าน Support Chat ภายในแอป โดยคำขอที่ยืนยันตัวตนแล้วจะดำเนินการให้แล้วเสร็จภายใน 30 วัน',
           },
+          {
+            heading: '6. ความเป็นส่วนตัวของสลิปการโอนเงิน (KBZPay & Wave Money)',
+            body: 'รูปภาพสลิปโอนเงิน KBZPay (KPay) หรือ Wave Money (WavePay) ที่ส่งผ่าน Admin Support Chat จะมองเห็นได้เฉพาะเจ้าของร้านและผู้ดูแลระบบเท่านั้น เพื่อใช้ตรวจสอบการเปิดใช้งาน Pro Plan เท่านั้น จะไม่มีการเผยแพร่หรือจำหน่าย และสามารถขอจัดเก็บหรือลบหลังตรวจสอบเสร็จได้',
+          },
         ],
       },
       terms: {
@@ -638,6 +673,14 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             heading: '4. การเก็บรักษาข้อมูล Graceful Pause และการคืนเงิน MMK',
             body: 'เมื่อแพ็กเกจ Pro หมดอายุ ข้อมูลเมนูและร้านค้าของคุณจะถูกเก็บรักษาไว้อย่างปลอดภัยในสถานะ Graceful Pause อย่างน้อย 12 เดือน บัญชีที่ไม่มีการใช้งานเกิน 12 เดือนอาจถูกจัดเก็บถาวรหลังจากแจ้งเตือนล่วงหน้า ค่าบริการที่เปิดใช้งานแล้วไม่สามารถขอคืนเงินบางส่วนได้ ยกเว้นกรณีระบบขัดข้องหรือเรียกเก็บเงินผิดพลาดที่แจ้งภายใน 7 วัน',
           },
+          {
+            heading: '5. ช่องทางการชำระเงินที่รองรับ (KBZPay & Wave Money)',
+            body: 'ร้านค้าสามารถชำระค่าแพ็กเกจ Pro ได้อย่างสะดวกผ่าน KBZPay (KPay) และ Wave Money (WavePay) ทาง Admin Support Chat ภายในแดชบอร์ด โดยไม่ต้องใช้บัตรเครดิตระหว่างประเทศและไม่มีการหักเงินอัตโนมัติ',
+          },
+          {
+            heading: '6. การตรวจสลิป การป้องกันมิจฉาชีพ และการโอนผิดบัญชี',
+            body: 'หลังโอนเงิน กรุณาส่งสลิปที่แสดงยอดเงิน วันที่/เวลา และ Transaction ID ให้ชัดเจนใน Admin Support Chat เพื่อความปลอดภัย กรุณาโอนเข้าบัญชีทางการที่ยืนยันโดยแอดมินภายในแชทของแอปเท่านั้น ห้ามโอนให้บุคคลภายนอกทางโซเชียล บริษัทไม่รับผิดชอบกรณีผู้โอนกรอกหมายเลขปลายทางผิดเอง หากโอนซ้ำหรือโอนเกินมายังบัญชีทางการ จะดำเนินการคืนเงินหรือเพิ่มเครดิตให้ภายใน 7 วันเมื่อตรวจสอบหลักฐานครบถ้วน',
+          },
         ],
       },
       acceptableUse: {
@@ -652,11 +695,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '2. พฤติกรรมต้องห้าม',
-            body: 'ห้ามจำหน่ายสินค้าผิดกฎหมาย อัปโหลดสื่อที่ไม่เหมาะสม ใช้บอตดูดข้อมูล สร้างออเดอร์สแปม หรือพยายามเข้าถึงข้อมูลของร้านค้าอื่นโดยไม่ได้รับอนุญาต',
+            body: 'ห้ามจำหน่ายสินค้าผิดกฎหมาย อัปโหลดสื่อที่ไม่เหมาะสม ส่งสลิปปลอมหรือดัดแปลงสลิป KBZPay/Wave Money ใช้บอตดูดข้อมูล สร้างออเดอร์สแปม หรือพยายามเข้าถึงข้อมูลของร้านค้าอื่นโดยไม่ได้รับอนุญาต การส่งสลิปปลอมจะถูกระงับหรือยกเลิกบัญชีทันที',
           },
           {
-            heading: '3. การสนับสนุนลูกค้าธุรกิจ',
-            body: 'เจ้าของร้านที่เข้าสู่ระบบแล้วสามารถติดต่อทีม Admin ผ่าน Live Support Chat ในแดชบอร์ดเพื่อขอคำแนะนำการตั้งค่า การอัปเกรด และแก้ไขปัญหาทางเทคนิค',
+            heading: '3. การสนับสนุนลูกค้าธุรกิจและเวลาตรวจสอบการชำระเงิน',
+            body: 'เจ้าของร้านที่เข้าสู่ระบบแล้วสามารถติดต่อทีม Admin ผ่าน Live Support Chat ในแดชบอร์ดเพื่อขอคำแนะนำการตั้งค่า ตรวจสอบการโอนเงิน KBZPay/Wave Money และแก้ไขปัญหาทางเทคนิคตามเวลาให้บริการที่ระบุ',
           },
         ],
       },
@@ -934,10 +977,22 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           : 'Today တိုက်ရိုက်ရောင်းအား Analytics (7D/30D & CSV အတွက် Pro)',
       featureWhiteLabel: 'White-label ဧည့်သည် မီနူးစာမျက်နှာ',
       reassuranceItems: [
-        'အခမဲ့ Free Plan ဖြင့် စတင်နိုင် — ဘဏ်ကတ်ချိတ်ရန် မလို',
+        'KBZPay (KPay) နှင့် Wave Money ဖြင့် လွယ်ကူစွာ ငွေချေနိုင် — ဘဏ်ကတ်မလို',
         'သက်တမ်းကုန်လျှင် အလိုအလျောက်ငွေဖြတ်ခြင်း မရှိ (Graceful Pause)',
-        'In-App Support Chat ဖြင့် တိုက်ရိုက်အကူအညီ ရယူနိုင်',
+        'Admin Support Chat တွင် စလစ်ပို့ပြီး မြန်မြန်ဆန်ဆန် Pro ဖွင့်နိုင်',
       ],
+      paymentBanner: {
+        title: 'KBZPay နှင့် Wave Money ဖြင့် Pro Plan အလွယ်တကူ ဝယ်ယူနိုင်ပါသည်',
+        subtitle:
+          'နိုင်ငံတကာ ဘဏ်ကတ်မလိုဘဲ မြန်မာနိုင်ငံသုံး Mobile Wallet များဖြင့် Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် လုံခြုံစွာ ငွေချေဖွင့်လှစ်နိုင်ပါသည်။',
+        steps: [
+          '၁။ Free အကောင့်ဖြင့် ဝင်ပြီး Admin Support Chat ကို ဖွင့်ပါ',
+          '၂။ တရားဝင် KBZPay / Wave Money အကောင့်သို့ ငွေလွှဲပါ',
+          '၃။ ငွေလွှဲစလစ် Screenshot ပို့ပြီး Pro Plan ကို ချက်ချင်းဖွင့်ပါ',
+        ],
+        note: 'လုံခြုံရေးအတွက် App အတွင်းရှိ Admin Support Chat မှ အတည်ပြုပေးထားသော တရားဝင်အကောင့်သို့သာ ငွေလွှဲပါ။',
+        ctaLabel: 'Free အကောင့်ဖွင့်ပြီး စတင်မည်',
+      },
     },
     company: {
       sectionLabel: 'စီးပွားဖြစ် ဝန်ဆောင်မှုနှင့် စနစ်ယုံကြည်စိတ်ချရမှု',
@@ -951,6 +1006,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       facts: [
         { label: 'ဝန်ဆောင်မှုပေးသည့် ကုမ္ပဏီ', value: 'Simple Way Technology Company Limited' },
         { label: 'စီးပွားဖြစ် စနစ်အမျိုးအစား', value: 'Cloud QR Menu & Live Kitchen SaaS' },
+        { label: 'လက်ခံသော ငွေပေးချေမှု', value: 'KBZPay (KPay) · Wave Money (WavePay) via Support Chat' },
         { label: 'ဒေတာသီးခြားလုံခြုံမှု', value: 'ဆိုင်ရှင်အလိုက် သီးခြား Tenant Isolation' },
       ],
     },
@@ -997,6 +1053,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           question: 'Landing Page နှင့် App စနစ်တွင် မည်သည့် ဘာသာစကားကို အသုံးပြုထားပါသလဲ။',
           answer:
             'ဤ Landing Page ကို မြန်မာ၊ English နှင့် ထိုင်း (ไทย) ဘာသာစကား ၃ မျိုးဖြင့် ဖတ်ရှုနိုင်ပြီး Dashboard နှင့် ဧည့်သည်မီနူး Interface ကိုမူ ရှင်းလင်းသော English Default စနစ်ဖြင့် တည်ဆောက်ထားပါသည်။ ဟင်းပွဲအမည်၊ အမျိုးအစား၊ ဖော်ပြချက်နှင့် အော်ဒါမှတ်ချက်များကိုမူ မြန်မာ၊ English၊ ထိုင်း စသည့် Unicode ဘာသာစကားအားလုံးဖြင့် စိတ်ကြိုက်ရေးသားနိုင်ပါသည်။',
+        },
+        {
+          question: 'KBZPay (KPay) သို့မဟုတ် Wave Money ဖြင့် Pro Plan ကို ဘယ်လိုဝယ်ယူရပါသလဲ။',
+          answer:
+            'အဆင့် ၃ ဆင့်သာ လိုအပ်ပါသည်။ (၁) Free အကောင့်ဖြင့် ဝင်ရောက်ပြီး Dashboard အတွင်းရှိ Admin Support Chat ကို ဖွင့်ပါ။ (၂) မိမိရွေးချယ်ထားသော Monthly / Yearly / Lifetime ပမာဏအတွက် Admin မှ အတည်ပြုပေးထားသော တရားဝင် KBZPay သို့မဟုတ် Wave Money အကောင့်သို့ ငွေလွှဲပါ။ (၃) ပမာဏ၊ ရက်စွဲ/အချိန် နှင့် Transaction ID ပါဝင်သော စလစ် Screenshot ကို Support Chat သို့ ပေးပို့လိုက်ရုံဖြင့် Admin မှ စစ်ဆေးအတည်ပြုပြီး Pro Plan ကို ချက်ချင်းဖွင့်ပေးပါမည်။ လုံခြုံရေးအတွက် App အတွင်းရှိ Support Chat ပြင်ပမှ အကောင့်များသို့ ငွေလုံးဝမလွှဲပါနှင့်။',
         },
         {
           question: 'မည်သည့်ကုမ္ပဏီမှ ဝန်ဆောင်မှုပေးပြီး ဆိုင်ခွဲများနှင့် အကူအညီလိုလျှင် ဘယ်လိုဆက်သွယ်ရမလဲ။',
@@ -1300,10 +1361,22 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           : 'Today live analytics (7D/30D & CSV on Pro)',
       featureWhiteLabel: 'White-label guest menu experience',
       reassuranceItems: [
-        'Start Free — No credit card required',
+        'Easy payment via KBZPay & Wave Money — no credit card required',
         'No surprise auto-charges on expiry',
-        'Direct live support chat inside your dashboard',
+        'Fast Pro activation via in-app Admin Support Chat',
       ],
+      paymentBanner: {
+        title: 'Pay Easily for Pro Plan with KBZPay & Wave Money',
+        subtitle:
+          'No international credit card needed. Upgrade safely using Myanmar’s trusted mobile wallets directly inside Admin Support Chat.',
+        steps: [
+          '1. Sign in Free and open Admin Support Chat',
+          '2. Transfer to our verified KBZPay / Wave Money account',
+          '3. Send your payment slip screenshot for fast activation',
+        ],
+        note: 'For your safety, only transfer to the official account confirmed inside Admin Support Chat.',
+        ctaLabel: 'Start Free & Open Chat',
+      },
     },
     company: {
       sectionLabel: 'Commercial Operations & Trust',
@@ -1317,6 +1390,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       facts: [
         { label: 'Service Provider', value: 'Simple Way Technology Company Limited' },
         { label: 'Platform Architecture', value: 'Cloud QR Menu & Live Kitchen SaaS' },
+        { label: 'Accepted Payments', value: 'KBZPay (KPay) · Wave Money (WavePay) via Support Chat' },
         { label: 'Data Isolation', value: 'Per-Owner Tenant Security & Rules' },
       ],
     },
@@ -1363,6 +1437,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           question: 'Which languages are used on the landing page versus inside the app?',
           answer:
             'This overview landing page supports Myanmar (မြန်မာ), English, and Thai (ไทย). Inside the app, the Owner Dashboard, Kitchen Board, and guest interface buttons use clean English by default, while all dish names, categories, descriptions, and customer order notes support full Unicode text in any language.',
+        },
+        {
+          question: 'How do I pay for Pro Plan with KBZPay (KPay) or Wave Money?',
+          answer:
+            'It takes 3 simple steps: (1) Sign in to your Free dashboard and open Admin Support Chat. (2) Confirm the official verified KBZPay or Wave Money account and transfer your chosen Monthly, Yearly, or Lifetime MMK amount. (3) Upload your transfer screenshot showing the amount, date/time, and Transaction ID—our Admins verify it and activate Pro right away. Never transfer to unverified third-party social media DMs.',
         },
         {
           question: 'Who operates Table Tap, and can we manage multiple branches with live support?',
@@ -1660,10 +1739,22 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           : 'Analytics ยอดขายวันนี้แบบเรียลไทม์ (7D/30D และ CSV ใน Pro)',
       featureWhiteLabel: 'หน้าเมนูลูกค้าแบบ White-label',
       reassuranceItems: [
-        'เริ่มฟรีได้ทันที ไม่ต้องผูกบัตรเครดิต',
+        'ชำระสะดวกผ่าน KBZPay และ Wave Money ไม่ต้องใช้บัตรเครดิต',
         'ไม่มีการหักเงินอัตโนมัติเมื่อหมดอายุ',
-        'มีแชทซัพพอร์ตช่วยเหลือโดยตรงในระบบ',
+        'ส่งสลิปผ่าน Admin Support Chat เพื่อเปิดใช้ Pro ได้รวดเร็ว',
       ],
+      paymentBanner: {
+        title: 'อัปเกรด Pro Plan ง่ายๆ ผ่าน KBZPay และ Wave Money',
+        subtitle:
+          'ไม่ต้องใช้บัตรเครดิตระหว่างประเทศ ชำระผ่าน Mobile Wallet ในเมียนมาได้อย่างปลอดภัยทาง Admin Support Chat ภายในแดชบอร์ด',
+        steps: [
+          '1. เข้าสู่ระบบฟรี แล้วเปิด Admin Support Chat',
+          '2. โอนเงินเข้าบัญชี KBZPay / Wave Money ทางการที่แอดมินยืนยัน',
+          '3. ส่งสลิปการโอนเงินเพื่อให้แอดมินเปิดใช้งาน Pro ทันที',
+        ],
+        note: 'เพื่อความปลอดภัย กรุณาโอนเงินเข้าบัญชีทางการที่ยืนยันภายใน Admin Support Chat เท่านั้น',
+        ctaLabel: 'เริ่มฟรีและเปิดแชท',
+      },
     },
     company: {
       sectionLabel: 'การดำเนินงานเชิงพาณิชย์และความน่าเชื่อถือ',
@@ -1677,6 +1768,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       facts: [
         { label: 'บริษัทผู้ให้บริการ', value: 'Simple Way Technology Company Limited' },
         { label: 'สถาปัตยกรรมระบบ', value: 'Cloud QR Menu & Live Kitchen SaaS' },
+        { label: 'ช่องทางการชำระเงิน', value: 'KBZPay (KPay) · Wave Money (WavePay) ผ่านแชทซัพพอร์ต' },
         { label: 'ความปลอดภัยข้อมูล', value: 'แยกข้อมูลร้านค้าแต่ละบัญชีอย่างเข้มงวด' },
       ],
     },
@@ -1723,6 +1815,11 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           question: 'หน้าแรกและตัวแอปพลิเคชันใช้งานภาษาใด และพิมพ์เมนูเป็นภาษาไทยได้หรือไม่',
           answer:
             'หน้า Landing Page นี้รองรับ 3 ภาษา ได้แก่ เมียนมา (မြန်မာ) อังกฤษ และไทย ส่วนแดชบอร์ดร้านค้าและหน้าสั่งอาหารใช้ภาษาอังกฤษเป็นค่าเริ่มต้น โดยร้านค้าสามารถพิมพ์ชื่อเมนู หมวดหมู่ และข้อความหมายเหตุเป็นภาษาไทย เมียนมา หรืออังกฤษได้อย่างอิสระ',
+        },
+        {
+          question: 'ชำระค่าแพ็กเกจ Pro ด้วย KBZPay (KPay) หรือ Wave Money ได้อย่างไร?',
+          answer:
+            'ทำได้ง่ายๆ ใน 3 ขั้นตอน: (1) เข้าสู่ระบบแดชบอร์ด Free และเปิด Admin Support Chat (2) ตรวจสอบบัญชี KBZPay หรือ Wave Money ทางการที่แอดมินยืนยัน แล้วโอนตามรอบรายเดือน รายปี หรือตลอดชีพ (3) ส่งสลิปที่เห็นยอดเงิน วันที่/เวลา และ Transaction ID ชัดเจนในแชท เพื่อให้แอดมินตรวจสอบและเปิดใช้งาน Pro ทันที ห้ามโอนให้บุคคลภายนอกทางแชทโซเชียลอื่นโดยเด็ดขาด',
         },
         {
           question: 'บริษัทใดเป็นผู้ให้บริการ และรองรับการขยายสาขาหรือติดต่อทีมช่วยเหลืออย่างไร',

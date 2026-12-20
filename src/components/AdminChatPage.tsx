@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Search,
+  Send,
   SlidersHorizontal,
   Trash2,
   X,
@@ -37,6 +38,7 @@ import {
   sendSupportChatMessage,
 } from '../services/firestoreService';
 import { CustomSelect } from './CustomSelect';
+import { formatPaymentDetailsMessage } from './PaymentChannelBadges';
 import { SupportChatPanel } from './SupportChatPanel';
 
 interface AdminChatPageProps {
@@ -1172,6 +1174,74 @@ export function AdminChatPage({
                   {actionError || actionNotice}
                 </div>
               )}
+
+              {/* Admin 1-Tap Payment Quick Replies */}
+              <div className="px-3.5 sm:px-5 py-1.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#FAF9F6] dark:bg-[#0F1218] flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#7C808B] shrink-0 mr-1">
+                  Quick Reply:
+                </span>
+                {[
+                  {
+                    id: 'send_payment_info',
+                    label: 'Send Payment Info',
+                    buildText: () => formatPaymentDetailsMessage(savedPlans),
+                    successNotice: 'Sent KBZPay / Wave Money payment instructions.',
+                  },
+                  {
+                    id: 'payment_verified',
+                    label: 'Payment Verified — Pro Active',
+                    buildText: () =>
+                      `Thank you! We verified your payment and activated ${savedPlans.pro.name} on your account. Please refresh your dashboard if needed, and let us know anytime if you need help.`,
+                    successNotice: 'Sent Pro activation confirmation.',
+                  },
+                  {
+                    id: 'request_clearer_slip',
+                    label: 'Request Clearer Slip',
+                    buildText: () =>
+                      'Could you please re-send a clearer payment screenshot showing: (1) Amount, (2) Date & Time, and (3) Transaction ID? We will verify and upgrade your Pro Plan right away.',
+                    successNotice: 'Sent clearer slip request.',
+                  },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    disabled={
+                      Boolean(actionBusy) ||
+                      !safeSelectedCustomerUid ||
+                      safeSelectedCustomerUid === user.uid
+                    }
+                    onClick={async () => {
+                      if (!safeSelectedCustomerUid || safeSelectedCustomerUid === user.uid) return;
+                      setActionBusy(tpl.id);
+                      setActionError(null);
+                      setActionNotice(null);
+                      try {
+                        await sendSupportChatMessage({
+                          customerUid: safeSelectedCustomerUid,
+                          customerName: activeCustomerName,
+                          customerEmail: activeCustomerEmail,
+                          senderUser: user,
+                          senderRole: 'admin',
+                          isPrimaryAdmin: isPrimaryViewer,
+                          text: tpl.buildText(),
+                        });
+                        setActionNotice(tpl.successNotice);
+                        window.setTimeout(() => setActionNotice(null), 3000);
+                      } catch (err) {
+                        setActionError(
+                          err instanceof Error ? err.message : 'Could not send quick reply'
+                        );
+                      } finally {
+                        setActionBusy(null);
+                      }
+                    }}
+                    className="h-7 px-2.5 rounded-lg border border-[#E5E3DC] dark:border-white/[0.1] bg-white dark:bg-[#161A22] hover:border-amber-500/55 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-45 cursor-pointer transition-colors"
+                  >
+                    <Send className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>{actionBusy === tpl.id ? 'Sending...' : tpl.label}</span>
+                  </button>
+                ))}
+              </div>
 
               <SupportChatPanel
                 currentUser={user}

@@ -24,6 +24,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   BLUEPRINT_LIMITS,
   CURRENT_POLICY_VERSION,
+  DEFAULT_PAYMENT_CHANNELS,
   DEFAULT_PLATFORM_PLANS,
   GALLERY_REF_PREFIX,
   getAllowedShopIdsByPlan,
@@ -45,6 +46,8 @@ import {
   type OrderStatus,
   type PlanConfig,
   type PlanKey,
+  type PlatformPaymentChannels,
+  type PaymentChannelConfig,
   type PlatformPlansConfig,
   type PolicyAcceptanceSource,
   type PolicyConsentId,
@@ -2394,11 +2397,47 @@ function sanitizeSinglePlan(raw: unknown, fallback: PlanConfig): PlanConfig {
   };
 }
 
+function sanitizeSinglePaymentChannel(
+  raw: unknown,
+  fallback: PaymentChannelConfig
+): PaymentChannelConfig {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    enabled: typeof obj.enabled === 'boolean' ? obj.enabled : fallback.enabled,
+    accountName:
+      typeof obj.accountName === 'string'
+        ? clampString(obj.accountName.trim(), 80)
+        : fallback.accountName,
+    phoneNumber:
+      typeof obj.phoneNumber === 'string'
+        ? clampString(obj.phoneNumber.trim(), 32)
+        : fallback.phoneNumber,
+    note: typeof obj.note === 'string' ? clampString(obj.note.trim(), 160) : fallback.note,
+  };
+}
+
+export function sanitizePaymentChannels(raw: unknown): PlatformPaymentChannels {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    kpay: sanitizeSinglePaymentChannel(obj.kpay, DEFAULT_PAYMENT_CHANNELS.kpay),
+    wave: sanitizeSinglePaymentChannel(obj.wave, DEFAULT_PAYMENT_CHANNELS.wave),
+    supportHoursNote:
+      typeof obj.supportHoursNote === 'string'
+        ? clampString(obj.supportHoursNote.trim(), 80)
+        : DEFAULT_PAYMENT_CHANNELS.supportHoursNote,
+    verificationSlaNote:
+      typeof obj.verificationSlaNote === 'string'
+        ? clampString(obj.verificationSlaNote.trim(), 80)
+        : DEFAULT_PAYMENT_CHANNELS.verificationSlaNote,
+  };
+}
+
 export function sanitizePlatformPlans(raw: unknown): PlatformPlansConfig {
   if (!raw || typeof raw !== 'object') {
     return {
       free: { ...DEFAULT_PLATFORM_PLANS.free, features: { ...DEFAULT_PLATFORM_PLANS.free.features } },
       pro: { ...DEFAULT_PLATFORM_PLANS.pro, features: { ...DEFAULT_PLATFORM_PLANS.pro.features } },
+      paymentChannels: sanitizePaymentChannels(DEFAULT_PAYMENT_CHANNELS),
       updatedAtMs: DEFAULT_PLATFORM_PLANS.updatedAtMs,
       updatedBy: DEFAULT_PLATFORM_PLANS.updatedBy,
     };
@@ -2407,6 +2446,7 @@ export function sanitizePlatformPlans(raw: unknown): PlatformPlansConfig {
   return {
     free: sanitizeSinglePlan(obj.free, DEFAULT_PLATFORM_PLANS.free),
     pro: sanitizeSinglePlan(obj.pro, DEFAULT_PLATFORM_PLANS.pro),
+    paymentChannels: sanitizePaymentChannels(obj.paymentChannels),
     updatedAtMs: typeof obj.updatedAtMs === 'number' ? obj.updatedAtMs : Date.now(),
     updatedBy: typeof obj.updatedBy === 'string' ? obj.updatedBy : 'admin',
   };

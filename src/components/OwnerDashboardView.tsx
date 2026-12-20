@@ -1077,6 +1077,7 @@ export function OwnerDashboardView({
               initialDraft={supportChatInitialDraft}
               proPlanMonthlyMmk={platformPlans.pro.monthlyPriceMmk}
               proPlanName={platformPlans.pro.name}
+              plans={platformPlans}
               onSendMessage={async (text, reply, image) => {
                 await sendSupportChatMessage({
                   customerUid: user.uid,

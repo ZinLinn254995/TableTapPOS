@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { Check, Crown, MessageSquare, Store, X } from 'lucide-react';
 import {
+  DEFAULT_PAYMENT_CHANNELS,
+  type PaymentChannelMethod,
   type PlanConfig,
   type PlanKey,
   type PlatformPlansConfig,
@@ -7,6 +10,12 @@ import {
 } from '../types';
 import { t } from '../i18n';
 import { BottomSheet } from './BottomSheet';
+import {
+  getPaymentMethodMeta,
+  PaymentMethodIcon,
+} from './PaymentChannelBadges';
+
+type BillingCycleChoice = 'monthly' | 'yearly' | 'lifetime';
 
 interface PlanComparisonSheetProps {
   open: boolean;
@@ -34,6 +43,36 @@ export function PlanComparisonSheet({
   adminContactEmail = 'zla264995@gmail.com',
   onOpenSupportChat,
 }: PlanComparisonSheetProps) {
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycleChoice>('monthly');
+
+  const paymentChannels = plans.paymentChannels ?? DEFAULT_PAYMENT_CHANNELS;
+  const kpayEnabled = paymentChannels.kpay.enabled;
+  const waveEnabled = paymentChannels.wave.enabled;
+  const hasAnyChannel = kpayEnabled || waveEnabled;
+
+  const availableCycles: Array<{ id: BillingCycleChoice; label: string; amount: number; suffix: string }> = [
+    { id: 'monthly', label: 'Monthly', amount: plans.pro.monthlyPriceMmk, suffix: '/ mo' },
+    ...(plans.pro.yearlyPriceMmk > 0
+      ? [{ id: 'yearly' as const, label: 'Yearly', amount: plans.pro.yearlyPriceMmk, suffix: '/ yr' }]
+      : []),
+    ...(plans.pro.lifetimePriceMmk > 0
+      ? [{ id: 'lifetime' as const, label: 'Lifetime', amount: plans.pro.lifetimePriceMmk, suffix: 'one-time' }]
+      : []),
+  ];
+
+  const activeCycle =
+    availableCycles.find((c) => c.id === selectedCycle) ?? availableCycles[0];
+
+  function buildPaymentDraft(method?: PaymentChannelMethod): string {
+    const methodLabel =
+      method === 'kpay'
+        ? 'KBZPay (KPay)'
+        : method === 'wave'
+          ? 'Wave Money (WavePay)'
+          : 'KBZPay / Wave Money';
+    return `Hello Admin! I would like to upgrade my account to ${plans.pro.name} (${activeCycle.label}: ${activeCycle.amount.toLocaleString('en-US')} Ks ${activeCycle.suffix}) via ${methodLabel}. Please confirm the official account details so I can transfer and send the payment slip.`;
+  }
+
   function renderPlanCard(plan: PlanConfig) {
     const isCurrent = effectivePlanKey === plan.key;
     const isPro = plan.key === 'pro';
@@ -200,7 +239,78 @@ export function PlanComparisonSheet({
           {renderPlanCard(plans.pro)}
         </div>
 
-        {onOpenSupportChat && (
+        {onOpenSupportChat && effectivePlanKey !== 'pro' && hasAnyChannel && (
+          <div className="rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#141820] p-3.5 space-y-2.5">
+            <div className="flex flex-nowrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1 shrink-0">
+                  {kpayEnabled && <PaymentMethodIcon method="kpay" sizeClass="h-[18px] w-[18px]" />}
+                  {waveEnabled && <PaymentMethodIcon method="wave" sizeClass="h-[18px] w-[18px]" />}
+                </div>
+                <p className="text-[11px] sm:text-xs font-extrabold text-[#141720] dark:text-[#F5F3EE] truncate whitespace-nowrap">
+                  Upgrade via Chat
+                </p>
+              </div>
+
+              {availableCycles.length > 1 && (
+                <div className="inline-flex items-center gap-0.5 rounded-lg bg-[#ECEAE3] dark:bg-[#0F1218] p-0.5 shrink-0">
+                  {availableCycles.map((cycle) => {
+                    const active = cycle.id === activeCycle.id;
+                    return (
+                      <button
+                        key={cycle.id}
+                        type="button"
+                        onClick={() => setSelectedCycle(cycle.id)}
+                        className={`px-1.5 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-white dark:bg-[#1E232E] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                            : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                        }`}
+                      >
+                        {cycle.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {kpayEnabled && (
+                <button
+                  type="button"
+                  onClick={() => onOpenSupportChat(buildPaymentDraft('kpay'))}
+                  className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${getPaymentMethodMeta('kpay').buttonClass}`}
+                >
+                  <PaymentMethodIcon method="kpay" sizeClass="h-4 w-4" className="ring-white/40" />
+                  <span>KBZPay</span>
+                  <span className="font-mono text-[11px] opacity-90 tabular-nums">
+                    {activeCycle.amount.toLocaleString('en-US')} Ks
+                  </span>
+                </button>
+              )}
+              {waveEnabled && (
+                <button
+                  type="button"
+                  onClick={() => onOpenSupportChat(buildPaymentDraft('wave'))}
+                  className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${getPaymentMethodMeta('wave').buttonClass}`}
+                >
+                  <PaymentMethodIcon method="wave" sizeClass="h-4 w-4" className="ring-black/15" />
+                  <span>Wave</span>
+                  <span className="font-mono text-[11px] opacity-85 tabular-nums">
+                    {activeCycle.amount.toLocaleString('en-US')} Ks
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <p className="text-[11px] text-[#646873] dark:text-[#9499A6] text-center">
+              Confirm official account in Support Chat before transferring.
+            </p>
+          </div>
+        )}
+
+        {onOpenSupportChat && (effectivePlanKey === 'pro' || !hasAnyChannel) && (
           <div className="p-3.5 sm:p-4 rounded-2xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-1 min-w-0">
               <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
@@ -213,27 +323,15 @@ export function PlanComparisonSheet({
                         year: 'numeric',
                         month: 'short',
                         day: 'numeric',
-                      })}. Need help or plan extension? Message our Admins anytime.`
+                      })}. Need help or plan extension via KBZPay / Wave Money? Message our Admins anytime.`
                     : 'Your Lifetime Pro Plan is active with no expiry date. Message our Admins anytime for help.'
-                  : `Message our platform Admins directly in live chat to ask questions, choose Monthly, Yearly, or Lifetime ${plans.pro.name} billing, and get upgraded right away (or reach ${adminContactEmail}).`}
+                  : `Message our platform Admins directly in live chat to ask questions and upgrade to ${plans.pro.name} (or reach ${adminContactEmail}).`}
               </p>
             </div>
             <button
               type="button"
               onClick={() =>
-                onOpenSupportChat(
-                  effectivePlanKey === 'pro'
-                    ? undefined
-                    : `Hello Admin! I would like to upgrade my account to ${plans.pro.name} (${plans.pro.monthlyPriceMmk.toLocaleString('en-US')} Ks/mo${
-                        plans.pro.yearlyPriceMmk > 0
-                          ? `, ${plans.pro.yearlyPriceMmk.toLocaleString('en-US')} Ks/yr`
-                          : ''
-                      }${
-                        plans.pro.lifetimePriceMmk > 0
-                          ? `, or ${plans.pro.lifetimePriceMmk.toLocaleString('en-US')} Ks Lifetime`
-                          : ''
-                      }). Please let me know the next steps.`
-                )
+                onOpenSupportChat(effectivePlanKey === 'pro' ? undefined : buildPaymentDraft())
               }
               className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
@@ -247,7 +345,6 @@ export function PlanComparisonSheet({
           </div>
         )}
       </div>
-
     </BottomSheet>
   );
 }
