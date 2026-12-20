@@ -5,11 +5,72 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
+const pwaManifest = {
+  id: '/',
+  name: 'Table Tap — Digital Menu & QR Ordering',
+  short_name: 'Table Tap',
+  description:
+    'Scan table QR codes to browse digital menus and place orders without an account. Built for modern restaurants and shop owners.',
+  theme_color: '#0B0D11',
+  background_color: '#0B0D11',
+  display: 'standalone' as const,
+  orientation: 'portrait-primary' as const,
+  start_url: '/',
+  scope: '/',
+  icons: [
+    {
+      src: '/pwa-192x192.png',
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/pwa-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: '/pwa-maskable-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ],
+};
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      // Serve manifest.webmanifest in dev without vite-plugin-pwa's dev SW HMR
+      // script, which triggers SendBeforeConnectError under Vite 8 when the HMR
+      // socket is disabled or not yet connected.
+      {
+        name: 'serve-dev-pwa-manifest',
+        apply: 'serve',
+        transformIndexHtml(html: string) {
+          if (html.includes('rel="manifest"')) {
+            return html;
+          }
+          return html.replace(
+            '</head>',
+            '    <link rel="manifest" href="/manifest.webmanifest" />\n  </head>'
+          );
+        },
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (req.url?.split('?')[0] === '/manifest.webmanifest') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/manifest+json');
+              res.end(JSON.stringify(pwaManifest));
+              return;
+            }
+            next();
+          });
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -19,39 +80,7 @@ export default defineConfig(() => {
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
         ],
-        manifest: {
-          id: '/',
-          name: 'Table Tap — Digital Menu & QR Ordering',
-          short_name: 'Table Tap',
-          description:
-            'Scan table QR codes to browse digital menus and place orders without an account. Built for modern restaurants and shop owners.',
-          theme_color: '#0B0D11',
-          background_color: '#0B0D11',
-          display: 'standalone',
-          orientation: 'portrait-primary',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
+        manifest: pwaManifest,
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
@@ -103,8 +132,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
