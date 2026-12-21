@@ -1408,7 +1408,7 @@ export function LandingPage({
           setAgreementOpen(false);
           setAgreementPreviewPolicyId(null);
         }}
-        maxWidthClass="sm:max-w-lg"
+        maxWidthClass="sm:max-w-md"
         handleStyle="bar"
         ariaLabel={copy.agreementModal.title}
       >
@@ -1421,7 +1421,7 @@ export function LandingPage({
               <button
                 type="button"
                 onClick={() => setAgreementPreviewPolicyId(null)}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] cursor-pointer transition-colors"
+                className="min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-[#F5F4F0] dark:hover:bg-white/[0.06] text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] cursor-pointer transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>{copy.agreementModal.backBtn}</span>
@@ -1434,13 +1434,13 @@ export function LandingPage({
                   setAgreementOpen(false);
                   setAgreementPreviewPolicyId(null);
                 }}
-                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                className="w-8 h-8 rounded-lg hover:bg-[#F5F4F0] dark:hover:bg-white/[0.06] text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="px-5 py-2.5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11]/60 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+            <div className="px-5 py-2 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
               {POLICY_ORDER.map((id) => {
                 const selected = id === agreementPreviewPolicyId;
                 return (
@@ -1448,9 +1448,9 @@ export function LandingPage({
                     key={id}
                     type="button"
                     onClick={() => setAgreementPreviewPolicyId(id)}
-                    className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`min-h-[32px] px-2.5 py-1 text-xs rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.1] shadow-xs'
+                        ? 'bg-[#F5F4F0] dark:bg-white/[0.08] text-[#141720] dark:text-[#F5F3EE] font-semibold'
                         : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                     }`}
                   >
@@ -1460,33 +1460,33 @@ export function LandingPage({
               })}
             </div>
 
-            <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1">
+            <div className="px-5 py-5 overflow-y-auto overscroll-contain space-y-4 flex-1">
               <div>
-                <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                <p className="text-[11px] text-[#7C808B] dark:text-[#8E94A3]">
                   {copy.policiesSection.documents[agreementPreviewPolicyId].effectiveLabel}
                 </p>
-                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.45]">
+                <h3 className="font-display text-base font-bold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.45]">
                   {copy.policiesSection.documents[agreementPreviewPolicyId].title}
                 </h3>
               </div>
 
               {copy.policiesSection.documents[agreementPreviewPolicyId].clauses.map((clause) => (
-                <div key={clause.heading} className="space-y-1.5">
-                  <h4 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.5]">
+                <div key={clause.heading} className="space-y-1">
+                  <h4 className="text-[13px] font-semibold text-[#141720] dark:text-[#F5F3EE] leading-[1.5]">
                     {clause.heading}
                   </h4>
-                  <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.85]">
+                  <p className="text-[13px] text-[#565A66] dark:text-[#9CA2B0] leading-[1.8]">
                     {clause.body}
                   </p>
                 </div>
               ))}
             </div>
 
-            <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] flex justify-end shrink-0">
+            <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setAgreementPreviewPolicyId(null)}
-                className="min-h-[44px] px-5 py-2 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl transition-colors cursor-pointer"
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-[#F5F3EE] hover:opacity-90 rounded-lg transition-opacity cursor-pointer"
               >
                 {copy.agreementModal.backBtn}
               </button>
@@ -1496,61 +1496,42 @@ export function LandingPage({
           <>
             <div
               data-sheet-drag-handle="true"
-              className="px-5 py-4 border-b border-[#EFECE6] dark:border-white/[0.08] flex items-start justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="px-6 pt-5 pb-3 flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
-                  <ShieldCheck className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-mono text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
-                    {copy.agreementModal.subtitle}
-                  </p>
-                  <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.4]">
-                    {copy.agreementModal.title}
-                  </h3>
-                </div>
-              </div>
+              <h3 className="font-display text-base font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45]">
+                {copy.agreementModal.title}
+              </h3>
 
               <button
                 type="button"
                 aria-label={copy.agreementModal.closeBtn}
                 onClick={() => setAgreementOpen(false)}
-                className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                className="w-8 h-8 -mr-1.5 rounded-lg hover:bg-[#F5F4F0] dark:hover:bg-white/[0.06] text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-4 flex-1">
-              <p className="text-xs sm:text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.75]">
+            <div className="px-6 pb-4 overflow-y-auto overscroll-contain space-y-4 flex-1">
+              <p className={`text-[13px] text-[#565A66] dark:text-[#9CA2B0] ${lang === 'my' ? 'leading-[1.8]' : 'leading-relaxed'}`}>
                 {copy.agreementModal.intro}
               </p>
 
-              {/* Quick Summary — 3 Key Promises */}
-              <div className="rounded-2xl bg-emerald-500/[0.06] dark:bg-emerald-400/[0.07] border border-emerald-500/20 p-4 space-y-2.5">
-                <div>
-                  <p className="text-xs sm:text-[13px] font-bold text-emerald-800 dark:text-emerald-300 leading-snug">
-                    {POLICY_BUNDLES[lang].plainSummary.title}
-                  </p>
-                  <p className="text-[11px] text-[#565A66] dark:text-[#9499A6] mt-0.5 leading-relaxed">
-                    {POLICY_BUNDLES[lang].plainSummary.subtitle}
-                  </p>
-                </div>
-                <ul className="space-y-2">
-                  {POLICY_BUNDLES[lang].plainSummary.promises.map((promise) => (
-                    <li
-                      key={promise}
-                      className="flex items-start gap-2 text-xs text-[#141720] dark:text-[#E7E4DC] leading-[1.65]"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-1" />
-                      <span>{promise}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {/* Calm Unboxed Summary Points */}
+              <ul className="space-y-2">
+                {POLICY_BUNDLES[lang].plainSummary.promises.map((promise) => (
+                  <li
+                    key={promise}
+                    className={`flex items-start gap-2.5 text-xs text-[#4A4E59] dark:text-[#C8CCD6] ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}
+                  >
+                    <Check className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#8E94A3] shrink-0 mt-1" />
+                    <span>{promise}</span>
+                  </li>
+                ))}
+              </ul>
 
-              <div className="bg-[#FAF9F6] dark:bg-[#0B0D11]/60 border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#E5E3DC] dark:divide-white/[0.06]">
+              {/* Quiet Inline Policy Links */}
+              <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.08] flex flex-wrap items-center gap-x-4 gap-y-2">
                 {POLICY_ORDER.map((id) => {
                   const docItem = copy.policiesSection.documents[id];
                   return (
@@ -1558,43 +1539,34 @@ export function LandingPage({
                       key={id}
                       type="button"
                       onClick={() => setAgreementPreviewPolicyId(id)}
-                      className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-white dark:hover:bg-white/[0.03] transition-colors cursor-pointer group min-h-[52px]"
+                      className="text-xs text-[#565A66] dark:text-[#9CA2B0] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-4 decoration-[#D4D1C7] dark:decoration-white/20 hover:decoration-current transition-colors cursor-pointer text-left"
                     >
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
-                          {docItem.title}
-                        </p>
-                        <p className="text-[11px] text-[#646873] dark:text-[#9499A6] line-clamp-1 mt-0.5">
-                          {docItem.shortSummary}
-                        </p>
-                      </div>
-                      <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 shrink-0 whitespace-nowrap">
-                        {copy.agreementModal.readFullBtn} →
-                      </span>
+                      {docItem.title}
                     </button>
                   );
                 })}
               </div>
 
-              <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] bg-white dark:bg-[#13161D] cursor-pointer min-h-[48px] select-none">
+              {/* Simple Unboxed Checkbox */}
+              <label className="pt-2 flex items-start gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={agreementChecked}
                   onChange={(e) => setAgreementChecked(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-[#C9C6BC] dark:border-white/25 text-amber-500 accent-amber-500 shrink-0 cursor-pointer"
+                  className="mt-1 w-4 h-4 rounded border-[#C9C6BC] dark:border-white/25 accent-[#141720] dark:accent-[#F5F3EE] shrink-0 cursor-pointer"
                 />
-                <span className="text-xs sm:text-[13px] font-medium text-[#141720] dark:text-[#F5F3EE] leading-[1.65]">
+                <span className={`text-[13px] font-medium text-[#141720] dark:text-[#E7E4DC] ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
                   {copy.agreementModal.checkboxLabel}
                 </span>
               </label>
             </div>
 
-            <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#0B0D11] space-y-2.5 shrink-0">
+            <div className="px-6 pt-2 pb-6 pb-safe space-y-2 shrink-0">
               <button
                 type="button"
                 disabled={!agreementChecked || signingIn}
                 onClick={handleAgreeAndContinueSignIn}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed rounded-xl transition-all cursor-pointer shadow-xs"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.985] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition-all cursor-pointer shadow-xs"
               >
                 <LogIn className="w-4 h-4 shrink-0" />
                 <span>
@@ -1606,7 +1578,7 @@ export function LandingPage({
                 type="button"
                 disabled={signingIn}
                 onClick={handleDirectReturningSignIn}
-                className="w-full min-h-[38px] py-1.5 text-xs font-medium text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer text-center"
+                className="w-full min-h-[36px] py-1 text-xs text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer text-center"
               >
                 {copy.agreementModal.existingUserLink}
               </button>
