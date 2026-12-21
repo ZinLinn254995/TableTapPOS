@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BellRing,
   Building2,
   Check,
@@ -46,7 +47,7 @@ import { CustomerExperienceSection } from './CustomerExperienceSection';
 import { FaqSection } from './FaqSection';
 import { MobileStickyCtaBar } from './MobileStickyCtaBar';
 import { OwnerProfitSection } from './OwnerProfitSection';
-import { PaymentChannelsInlineRow } from './PaymentChannelBadges';
+import { PAYMENT_METHOD_ICON_SRC } from './PaymentChannelBadges';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SmartUpgradeSection } from './SmartUpgradeSection';
 import { ThemeSelector } from './ThemeSelector';
@@ -980,76 +981,133 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* KBZPay & Wave Money Easy Payment Banner */}
+            {/* KBZPay & Wave Money Easy Payment Band */}
             {(platformPlans.paymentChannels?.kpay.enabled !== false ||
               platformPlans.paymentChannels?.wave.enabled !== false) && (
-              <div className="max-w-4xl mx-auto mt-8 rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] bg-white dark:bg-[#13161D] p-5 sm:p-6 shadow-[0_6px_24px_rgba(20,23,32,0.04)] dark:shadow-none">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div className="space-y-2 min-w-0">
-                    <PaymentChannelsInlineRow
-                      kpayEnabled={platformPlans.paymentChannels?.kpay.enabled !== false}
-                      waveEnabled={platformPlans.paymentChannels?.wave.enabled !== false}
-                      full
-                      label="Admin Support Chat"
-                    />
-                    <h3
-                      className={`font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] ${
-                        lang === 'my' ? 'leading-[1.55]' : 'leading-snug'
-                      }`}
-                    >
-                      {copy.pricing.paymentBanner.title}
-                    </h3>
-                    <p
-                      className={`text-xs sm:text-sm text-[#565A66] dark:text-[#A3A8B5] max-w-2xl ${
-                        lang === 'my' ? 'leading-[1.85]' : 'leading-relaxed'
-                      }`}
-                    >
-                      {copy.pricing.paymentBanner.subtitle}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={signingIn}
-                    onClick={handleOpenAgreementGate}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-60 text-[#0B0D11] text-xs font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 self-start"
-                  >
-                    <MessageSquare className="w-4 h-4 shrink-0" />
-                    <span>{copy.pricing.paymentBanner.ctaLabel}</span>
-                  </button>
-                </div>
+              <div className="max-w-4xl mx-auto mt-8 rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] bg-white dark:bg-[#13161D] overflow-hidden">
+                <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
+                  {/* Left: Unboxed Wallet Marks + Headline + Subtitle */}
+                  <div className="lg:col-span-6 space-y-4">
+                    <div className="flex flex-wrap items-center gap-5">
+                      {platformPlans.paymentChannels?.kpay.enabled !== false && (
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-9 w-9 rounded-xl bg-white ring-1 ring-[#E5E3DC] dark:ring-white/15 flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+                            <img
+                              src={PAYMENT_METHOD_ICON_SRC.kpay}
+                              alt="KBZPay"
+                              className="h-full w-full object-contain rounded-[7px]"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </div>
+                          <div className="leading-tight">
+                            <div className="text-sm font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE]">
+                              KBZPay
+                            </div>
+                            <div className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6]">
+                              KPay
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
-                <div className="mt-4 pt-4 border-t border-[#E5E3DC] dark:border-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {copy.pricing.paymentBanner.steps.map((step, idx) => (
-                    <div
-                      key={step}
-                      className="flex items-start gap-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border border-[#E5E3DC]/70 dark:border-white/[0.05] px-3 py-2.5"
-                    >
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-bold mt-0.5">
-                        {idx + 1}
-                      </span>
-                      <span
-                        className={`text-xs font-medium text-[#2A2E38] dark:text-[#E1E4EB] ${
-                          lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'
+                      {platformPlans.paymentChannels?.kpay.enabled !== false &&
+                        platformPlans.paymentChannels?.wave.enabled !== false && (
+                          <span
+                            aria-hidden="true"
+                            className="h-7 w-px bg-[#E5E3DC] dark:bg-white/[0.1]"
+                          />
+                        )}
+
+                      {platformPlans.paymentChannels?.wave.enabled !== false && (
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-9 w-9 rounded-xl bg-[#FDE910] ring-1 ring-[#D9AA00]/45 flex items-center justify-center shrink-0 overflow-hidden">
+                            <img
+                              src={PAYMENT_METHOD_ICON_SRC.wave}
+                              alt="Wave Money"
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </div>
+                          <div className="leading-tight">
+                            <div className="text-sm font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE]">
+                              Wave Money
+                            </div>
+                            <div className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6]">
+                              WavePay
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <h3
+                        className={`font-display text-lg sm:text-xl font-extrabold text-[#141720] dark:text-[#F5F3EE] ${
+                          lang === 'my' ? 'leading-[1.6]' : 'leading-snug'
                         }`}
                       >
-                        {step.replace(/^[၁-၃1-3][။.]\s*/, '')}
-                      </span>
+                        {copy.pricing.paymentBanner.title}
+                      </h3>
+                      <p
+                        className={`text-sm text-[#565A66] dark:text-[#A3A8B5] ${
+                          lang === 'my' ? 'leading-[1.85]' : 'leading-relaxed'
+                        }`}
+                      >
+                        {copy.pricing.paymentBanner.subtitle}
+                      </p>
                     </div>
-                  ))}
+                  </div>
+
+                  {/* Right: Clean Hairline 3-Step Flow + Restrained Dark/Light CTA */}
+                  <div className="lg:col-span-6 lg:border-l lg:border-[#EFECE6] dark:lg:border-white/[0.08] lg:pl-8 space-y-5">
+                    <ol className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+                      {copy.pricing.paymentBanner.steps.map((step, idx) => (
+                        <li
+                          key={step}
+                          className="flex items-baseline gap-3.5 py-3 first:pt-0 last:pb-0"
+                        >
+                          <span className="font-mono text-xs font-bold tabular-nums text-amber-700 dark:text-amber-400 shrink-0">
+                            {`0${idx + 1}`}
+                          </span>
+                          <span
+                            className={`text-sm font-medium text-[#1F232C] dark:text-[#E8EAEF] ${
+                              lang === 'my' ? 'leading-[1.78]' : 'leading-relaxed'
+                            }`}
+                          >
+                            {step.replace(/^[၁-၃1-3][။.]\s*/, '')}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+
+                    <button
+                      type="button"
+                      disabled={signingIn}
+                      onClick={handleOpenAgreementGate}
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#141720] dark:bg-[#F5F3EE] hover:opacity-90 active:scale-[0.98] disabled:opacity-60 text-[#F5F3EE] dark:text-[#0B0D11] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <MessageSquare className="w-4 h-4 shrink-0" />
+                      <span>{copy.pricing.paymentBanner.ctaLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-[#646873] dark:text-[#9499A6]">
+                {/* Quiet Safety & Support Hours Footer Strip */}
+                <div className="px-6 py-3.5 sm:px-8 border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#FAF9F6] dark:bg-[#10131A] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11.5px] text-[#565A66] dark:text-[#9499A6]">
                   <p
-                    className={`inline-flex items-start gap-1.5 ${
+                    className={`inline-flex items-start gap-2 ${
                       lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'
                     }`}
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <span>{copy.pricing.paymentBanner.note}</span>
                   </p>
                   {(platformPlans.paymentChannels?.supportHoursNote ||
                     platformPlans.paymentChannels?.verificationSlaNote) && (
-                    <p className="font-mono text-[10px] text-[#565A66] dark:text-[#A3A8B5] shrink-0">
+                    <p className="font-mono text-[11px] tabular-nums text-[#646873] dark:text-[#8E94A3] shrink-0">
                       {[
                         platformPlans.paymentChannels?.verificationSlaNote,
                         platformPlans.paymentChannels?.supportHoursNote,
