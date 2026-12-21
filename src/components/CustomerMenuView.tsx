@@ -3,11 +3,13 @@ import {
   ArrowLeft,
   Banknote,
   Bell,
+  Check,
   CheckCircle2,
   ChefHat,
   ChevronRight,
   Clock,
   Droplets,
+  Link2,
   MessageSquare,
   Minus,
   PauseCircle,
@@ -70,6 +72,7 @@ import { BottomSheet } from './BottomSheet';
 import { CustomSelect } from './CustomSelect';
 import { ThemeSelector } from './ThemeSelector';
 import type { DashboardTab } from './OwnerDashboardView';
+import { buildTableMenuUrl, copyTextToClipboard } from '../utils/menuLink';
 
 interface CustomerMenuViewProps {
   restaurantId: string;
@@ -231,6 +234,16 @@ export function CustomerMenuView({
   const isOwnerSession = Boolean(
     fromOwnerApp && currentUserUid && restaurant && restaurant.ownerId === currentUserUid
   );
+  const [copiedMenuLink, setCopiedMenuLink] = useState(false);
+  const copyLinkTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyLinkTimerRef.current !== null) {
+        window.clearTimeout(copyLinkTimerRef.current);
+      }
+    };
+  }, []);
 
   const headerRef = useRef<HTMLElement | null>(null);
   const searchStickyRef = useRef<HTMLElement | null>(null);
@@ -285,6 +298,7 @@ export function CustomerMenuView({
   useEffect(() => {
     setConfirmClearTableHistory(false);
     setConfirmDeleteHistoryId(null);
+    setCopiedMenuLink(false);
   }, [selectedTable, customerTab]);
 
   useEffect(() => {
@@ -1180,8 +1194,8 @@ export function CustomerMenuView({
           )}
 
           {/* Table Selector & Staff Call Bar */}
-          <div className="px-4 py-3 sm:px-5 flex items-center justify-between gap-3 bg-white dark:bg-[#13161D]">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="px-4 py-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-[#13161D]">
+            <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
                 {t.tableLabel}
               </span>
@@ -1214,6 +1228,64 @@ export function CustomerMenuView({
                   {selectedTable || 'COUNTER'}
                 </span>
               )}
+
+              {/* Compact Owner-Only Copy Ordering Link Button (Hidden from QR scan customers) */}
+              {isOwnerSession && (() => {
+                const shareTableCode =
+                  allowedTables.length > 0 && selectedTable
+                    ? selectedTable
+                    : selectedTable && selectedTable !== 'COUNTER'
+                      ? selectedTable
+                      : undefined;
+                const shareUrl = buildTableMenuUrl(restaurant.id, shareTableCode);
+
+                return (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextToClipboard(shareUrl);
+                      if (!ok) return;
+                      setCopiedMenuLink(true);
+                      if (copyLinkTimerRef.current !== null) {
+                        window.clearTimeout(copyLinkTimerRef.current);
+                      }
+                      copyLinkTimerRef.current = window.setTimeout(() => {
+                        setCopiedMenuLink(false);
+                        copyLinkTimerRef.current = null;
+                      }, 2200);
+                    }}
+                    title={
+                      copiedMenuLink
+                        ? t.copied
+                        : shareTableCode
+                          ? `Copy ${shareTableCode} link`
+                          : t.copyLink
+                    }
+                    aria-label={
+                      shareTableCode
+                        ? `Copy ordering link for ${shareTableCode}`
+                        : 'Copy shop menu link'
+                    }
+                    className={`h-9 min-w-[36px] px-2.5 sm:px-3 rounded-xl border inline-flex items-center justify-center gap-1.5 text-xs font-bold active:scale-[0.96] transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                      copiedMenuLink
+                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                        : 'bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] text-[#141720] dark:text-[#F5F3EE] border-[#E5E3DC] dark:border-white/[0.08]'
+                    }`}
+                  >
+                    {copiedMenuLink ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">{t.copied}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span className="hidden sm:inline">Copy</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })()}
             </div>
 
             <div className="flex items-center gap-3 shrink-0">

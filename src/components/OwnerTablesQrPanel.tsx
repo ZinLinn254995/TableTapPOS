@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Check,
+  Copy,
   Download,
+  Link2,
   Minus,
   Pencil,
   Plus,
@@ -30,6 +32,7 @@ import {
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
 import { CreatableSelectField } from './CreatableSelectField';
+import { buildTableMenuUrl, copyTextToClipboard } from '../utils/menuLink';
 
 interface OwnerTablesQrPanelProps {
   restaurant: Restaurant;
@@ -111,6 +114,8 @@ export function OwnerTablesQrPanel({
   const [qrBlob, setQrBlob] = useState<Blob | null>(null);
   const [savingQr, setSavingQr] = useState(false);
   const [qrSavedNotice, setQrSavedNotice] = useState(false);
+  const [copiedModalLink, setCopiedModalLink] = useState(false);
+  const [copiedTileTableId, setCopiedTileTableId] = useState<string | null>(null);
   const [confirmDeleteTable, setConfirmDeleteTable] = useState(false);
   const [deletingTable, setDeletingTable] = useState(false);
 
@@ -126,15 +131,41 @@ export function OwnerTablesQrPanel({
   const [zoneFilter, setZoneFilter] = useState<string>('ALL');
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hiddenSvgWrapRef = useRef<HTMLDivElement | null>(null);
+  const modalCopyTimerRef = useRef<number | null>(null);
+  const tileCopyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      if (modalCopyTimerRef.current !== null) window.clearTimeout(modalCopyTimerRef.current);
+      if (tileCopyTimerRef.current !== null) window.clearTimeout(tileCopyTimerRef.current);
+    };
   }, []);
 
   function buildTableUrl(tableCode: string): string {
-    const base = `${window.location.origin}${window.location.pathname}`;
-    return `${base}?shop=${encodeURIComponent(restaurant.id)}&table=${encodeURIComponent(tableCode)}`;
+    return buildTableMenuUrl(restaurant.id, tableCode);
+  }
+
+  async function handleCopyTableLink(tableCode: string, source: 'modal' | string) {
+    const url = buildTableUrl(tableCode);
+    const ok = await copyTextToClipboard(url);
+    if (!ok) return;
+    if (source === 'modal') {
+      setCopiedModalLink(true);
+      if (modalCopyTimerRef.current !== null) window.clearTimeout(modalCopyTimerRef.current);
+      modalCopyTimerRef.current = window.setTimeout(() => {
+        setCopiedModalLink(false);
+        modalCopyTimerRef.current = null;
+      }, 2200);
+    } else {
+      setCopiedTileTableId(source);
+      if (tileCopyTimerRef.current !== null) window.clearTimeout(tileCopyTimerRef.current);
+      tileCopyTimerRef.current = window.setTimeout(() => {
+        setCopiedTileTableId((prev) => (prev === source ? null : prev));
+        tileCopyTimerRef.current = null;
+      }, 2200);
+    }
   }
 
   const tableActivity = useMemo(() => {
@@ -206,6 +237,7 @@ export function OwnerTablesQrPanel({
       setQrPreviewUrl(null);
       setQrBlob(null);
       setQrSavedNotice(false);
+      setCopiedModalLink(false);
       setConfirmDeleteTable(false);
       return;
     }
@@ -571,23 +603,53 @@ export function OwnerTablesQrPanel({
               {table.code}
             </span>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                openTableDialog(table);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
+            <div className="flex items-center gap-1 shrink-0">
+              {!isPausedByPlan && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleCopyTableLink(table.code, table.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.stopPropagation();
+                    }
+                  }}
+                  aria-label={`Copy ordering link for ${table.code}`}
+                  title={copiedTileTableId === table.id ? t.copied : t.copyLink}
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                    copiedTileTableId === table.id
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] text-[#646873] dark:text-[#9499A6] hover:text-amber-600 dark:hover:text-amber-400'
+                  }`}
+                >
+                  {copiedTileTableId === table.id ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={(e) => {
                   e.stopPropagation();
-                }
-              }}
-              aria-label={`Manage ${table.code} and QR code`}
-              title="QR Code & Edit Table"
-              className="w-8 h-8 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] text-[#646873] dark:text-[#9499A6] hover:text-amber-600 dark:hover:text-amber-400 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-            </button>
+                  openTableDialog(table);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                  }
+                }}
+                aria-label={`Manage ${table.code} and QR code`}
+                title="QR Code & Edit Table"
+                className="w-8 h-8 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] text-[#646873] dark:text-[#9499A6] hover:text-amber-600 dark:hover:text-amber-400 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           {/* Primary Info */}
@@ -952,42 +1014,96 @@ export function OwnerTablesQrPanel({
                   )}
 
                   <p className="text-xs text-[#646873] dark:text-[#9499A6] text-center mt-3 leading-relaxed">
-                    Save this QR card image to your phone gallery to share or print anytime
+                    Save this QR card image or copy the table link to share anytime
                   </p>
+
+                  <div className="w-full mt-3 px-3 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex items-center gap-2">
+                    <Link2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span className="font-mono text-[11px] text-[#4A4E59] dark:text-[#C8CCD6] truncate flex-1 select-all">
+                      {buildTableUrl(qrTable.code)}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] shrink-0">
+                <div className="px-5 py-4 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] shrink-0 space-y-2.5">
                   {allowQrDownload ? (
-                    <button
-                      type="button"
-                      disabled={!qrBlob || savingQr}
-                      onClick={handleSaveQrToGallery}
-                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
-                    >
-                      {qrSavedNotice ? (
-                        <>
-                          <Check className="w-4 h-4 shrink-0" />
-                          <span>Saved to Gallery</span>
-                        </>
-                      ) : (
-                        <>
-                          <Download className="w-4 h-4 shrink-0" />
-                          <span>Save QR to Gallery</span>
-                        </>
-                      )}
-                    </button>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyTableLink(qrTable.code, 'modal')}
+                        className={`min-h-[46px] inline-flex items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold rounded-xl border active:scale-[0.98] transition-all cursor-pointer ${
+                          copiedModalLink
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                            : 'bg-white dark:bg-[#13161D] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border-[#E5E3DC] dark:border-white/[0.12]'
+                        }`}
+                      >
+                        {copiedModalLink ? (
+                          <>
+                            <Check className="w-4 h-4 shrink-0" />
+                            <span>{t.copied}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            <span>{t.copyLink}</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!qrBlob || savingQr}
+                        onClick={handleSaveQrToGallery}
+                        className="min-h-[46px] inline-flex items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+                      >
+                        {qrSavedNotice ? (
+                          <>
+                            <Check className="w-4 h-4 shrink-0" />
+                            <span>Saved</span>
+                          </>
+                        ) : (
+                          <>
+                            <Download className="w-4 h-4 shrink-0" />
+                            <span>Save QR</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenUpgrade?.(
-                          `Print-ready QR card downloads are disabled on ${planName}. Upgrade to Pro to save QR cards.`
-                        )
-                      }
-                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#F5F3EE] bg-[#141720] dark:bg-amber-400 dark:text-[#0B0D11] hover:opacity-90 rounded-xl transition-all cursor-pointer"
-                    >
-                      <span>Upgrade to Pro to Download QR Card</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyTableLink(qrTable.code, 'modal')}
+                        className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold rounded-xl border active:scale-[0.98] transition-all cursor-pointer ${
+                          copiedModalLink
+                            ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                            : 'bg-white dark:bg-[#13161D] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border-[#E5E3DC] dark:border-white/[0.12]'
+                        }`}
+                      >
+                        {copiedModalLink ? (
+                          <>
+                            <Check className="w-4 h-4 shrink-0" />
+                            <span>{t.copied}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            <span>{t.copyLink}</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenUpgrade?.(
+                            `Print-ready QR card downloads are disabled on ${planName}. Upgrade to Pro to save QR cards.`
+                          )
+                        }
+                        className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#F5F3EE] bg-[#141720] dark:bg-amber-400 dark:text-[#0B0D11] hover:opacity-90 rounded-xl transition-all cursor-pointer"
+                      >
+                        <span>Upgrade to Pro to Download QR Card</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </>
