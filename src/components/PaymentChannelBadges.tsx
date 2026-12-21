@@ -120,16 +120,106 @@ export const PaymentChannelsInlineRow: React.FC<PaymentChannelsInlineRowProps> =
   className = '',
 }) => {
   if (!kpayEnabled && !waveEnabled) return null;
+
+  const items: Array<{
+    key: string;
+    node: React.ReactNode;
+  }> = [];
+
+  if (kpayEnabled) {
+    items.push({
+      key: 'kpay',
+      node: (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-white ring-1 ring-[#E5E3DC] dark:ring-white/15 shadow-[0_1px_2px_rgba(20,23,32,0.06)] flex items-center justify-center shrink-0 overflow-hidden p-0.5">
+            <img
+              src={PAYMENT_METHOD_ICON_SRC.kpay}
+              alt="KBZPay"
+              className="h-full w-full object-contain rounded-[5px]"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div className="leading-tight min-w-0">
+            <div className="text-[12.5px] font-bold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+              {full ? 'KBZPay' : 'KPay'}
+            </div>
+            {full && (
+              <div className="text-[10.5px] font-medium text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
+                KPay
+              </div>
+            )}
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  if (waveEnabled) {
+    items.push({
+      key: 'wave',
+      node: (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-[#FDE910] ring-1 ring-[#D9AA00]/45 shadow-[0_1px_2px_rgba(20,23,32,0.08)] flex items-center justify-center shrink-0 overflow-hidden">
+            <img
+              src={PAYMENT_METHOD_ICON_SRC.wave}
+              alt="Wave Money"
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div className="leading-tight min-w-0">
+            <div className="text-[12.5px] font-bold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+              {full ? 'Wave Money' : 'Wave'}
+            </div>
+            {full && (
+              <div className="text-[10.5px] font-medium text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
+                WavePay
+              </div>
+            )}
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  if (label) {
+    items.push({
+      key: 'channel',
+      node: (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-amber-500/12 dark:bg-amber-400/15 ring-1 ring-amber-500/25 dark:ring-amber-400/25 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <MessageCircle className="h-4 w-4" />
+          </div>
+          <div className="leading-tight min-w-0">
+            <div className="text-[12.5px] font-bold tracking-tight text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
+              {label}
+            </div>
+            <div className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+              Verified Channel
+            </div>
+          </div>
+        </div>
+      ),
+    });
+  }
+
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-      {kpayEnabled && <PaymentMethodBadge method="kpay" full={full} />}
-      {waveEnabled && <PaymentMethodBadge method="wave" full={full} />}
-      {label && (
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 dark:text-stone-300">
-          <MessageCircle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span>{label}</span>
-        </span>
-      )}
+    <div
+      className={`inline-flex max-w-full flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#181C24] border border-[#E5E3DC] dark:border-white/[0.08] px-3.5 py-2.5 ${className}`}
+    >
+      {items.map((item, idx) => (
+        <React.Fragment key={item.key}>
+          {idx > 0 && (
+            <span
+              aria-hidden="true"
+              className="hidden sm:block h-7 w-px bg-[#E5E3DC] dark:bg-white/[0.1] shrink-0"
+            />
+          )}
+          {item.node}
+        </React.Fragment>
+      ))}
     </div>
   );
 };

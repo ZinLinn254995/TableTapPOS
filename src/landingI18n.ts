@@ -85,6 +85,44 @@ export interface LandingCopy {
       detail: string;
     }>;
   };
+  smartUpgrade: {
+    sectionLabel: string;
+    heading: string;
+    subheading: string;
+    roleWins: Array<{
+      num: string;
+      role: string;
+      outcome: string;
+      detail: string;
+    }>;
+    positioningOldLabel: string;
+    positioningOldText: string;
+    positioningNewLabel: string;
+    positioningNewText: string;
+    matrixHeading: string;
+    matrixProblemCol: string;
+    matrixSolutionCol: string;
+    matrixRows: Array<{
+      problem: string;
+      solution: string;
+      detail: string;
+    }>;
+    fearsHeading: string;
+    fearsSubheading: string;
+    fears: Array<{
+      question: string;
+      answer: string;
+    }>;
+    zeroRiskEyebrow: string;
+    zeroRiskHeading: string;
+    zeroRiskBody: string;
+    zeroRiskSteps: Array<{
+      num: string;
+      text: string;
+    }>;
+    zeroRiskCta: string;
+    zeroRiskNote: string;
+  };
   capabilities: {
     sectionLabel: string;
     heading: string;
@@ -727,16 +765,16 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       signingIn: 'ဝင်ရောက်နေပါသည်...',
     },
     hero: {
-      eyebrow: 'စားသောက်ဆိုင်၊ ကော်ဖီဆိုင်နှင့် လက်ဖက်ရည်ဆိုင်များအတွက် Smart QR စနစ်',
-      headlinePart1: 'စောင့်စရာမလိုဘဲ QR နဲ့ အမြန်မှာ၊',
-      headlinePart2: 'ဝန်ထမ်းစရိတ်လျှော့ပြီး အမြတ်ပိုကျန်စေပါ',
+      eyebrow: 'Table Tap POS — သင့်ဆိုင်အတွက် Smart Upgrade',
+      headlinePart1: 'ဆိုင်ကို ပြောင်းလဲဖို့မလိုပါဘူး၊',
+      headlinePart2: 'စွမ်းဆောင်ရည်ကိုပဲ မြှင့်တင်လိုက်ပါ',
       subheadline:
-        'Customer တွေ App ဒေါင်းစရာမလိုဘဲ စားပွဲပေါ်က QR ဖတ်ရုံနဲ့ မီးဖိုချောင်ဆီ တိုက်ရိုက်အော်ဒါရောက်ပါတယ်။ လူကျချိန် ဝိတ်တာအပိုခန့်စရာမလိုဘဲ အော်ဒါတိကျမြန်ဆန်လို့ လစဉ်အသားတင်အမြတ် ပိုမိုကျန်ရှိစေမယ့် စနစ်ပါ။',
-      primaryCta: 'အခမဲ့ စတင်အသုံးပြုမည်',
+        'ဝန်ထမ်းတွေကို အစားထိုးဖို့မဟုတ်ပါဘူး — ဝန်ထမ်းတွေရဲ့ အလုပ်ကို ပိုလွယ်ကူစေပြီး လစ်ဟာမှုတွေကို ဖြည့်ဆည်းပေးဖို့ပါ။ လက်ရှိလုပ်နေကျ ပုံစံအတိုင်း စားပွဲအနည်းငယ်မှာ အရင်စမ်းသုံးနိုင်ပြီး Customer ပိုအဆင်ပြေ၊ ဝန်ထမ်းအလုပ်ပိုတွင်၊ ဆိုင်ရှင် ပိုမိုစီမံနိုင်စေပါတယ်။',
+      primaryCta: 'စားပွဲအနည်းငယ်ဖြင့် အခမဲ့စမ်းမည်',
       quickValues: [
+        'လက်ရှိစနစ်ကို ချက်ချင်းမပြောင်းရ',
+        'စားပွဲ ၄ ခုထိ အခမဲ့ စမ်းသုံးနိုင်',
         'App ဒေါင်းစရာမလို (Zero-Login)',
-        'ဝိတ်တာအပိုစရိတ် လျှော့ချနိုင်',
-        'မီးဖိုချောင် Real-Time ချိတ်ဆက်',
       ],
       secondaryNote: 'Simple Way Technology Company Limited မှ စီးပွားဖြစ် ဝန်ဆောင်မှုပေးသည်',
       imageAlt: 'Table Tap စားပွဲတင် QR မီနူးနှင့် အစားအသောက်ပွဲတော်ပြင်ဆင်ထားပုံ',
@@ -762,6 +800,106 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'အခမဲ့ စတင်နိုင်ပြီး လိုအပ်မှ Monthly / Yearly / Lifetime သို့ မြှင့်နိုင်သည်',
         },
       ],
+    },
+    smartUpgrade: {
+      sectionLabel: 'Smart Upgrade · အစားထိုးခြင်း မဟုတ်ပါ',
+      heading: 'ဝန်ထမ်းတွေကို အစားထိုးဖို့မဟုတ်ပါဘူး။ ဝန်ထမ်းတွေရဲ့ လစ်ဟာမှုကို ဖြည့်ဆည်းပေးဖို့ပါ။',
+      subheading:
+        'ဆိုင်အများစုမှာ စနစ်အသစ်ပြောင်းဖို့ စိုးရိမ်ကြတာ သဘာဝပါ။ Table Tap က လက်ရှိဆိုင်လည်ပတ်ပုံကို မပျက်စေဘဲ အရေးကြီးဆုံး အပိုင်းတွေကိုသာ ချောမွေ့အောင် ကူညီပေးပါတယ်။',
+      roleWins: [
+        {
+          num: '01',
+          role: 'Customer တွေ',
+          outcome: 'ပိုအဆင်ပြေမယ်',
+          detail: 'စောင့်စရာမလိုဘဲ QR ဖတ်ရုံနဲ့ မီနူးကြည့်၊ စိတ်ကြိုက်မှာယူ၊ ဝန်ထမ်းခေါ်နိုင်တယ်။',
+        },
+        {
+          num: '02',
+          role: 'ဝန်ထမ်းတွေ',
+          outcome: 'အလုပ်ပိုတွင်မယ်',
+          detail: 'လူကျချိန် Order လိုက်ကောက်ရတာ လျော့ပြီး အမှားနည်းလို့ စိတ်ဖိစီးမှု သက်သာတယ်။',
+        },
+        {
+          num: '03',
+          role: 'ဆိုင်ရှင်တွေ',
+          outcome: 'ပိုမိုစီမံနိုင်မယ်',
+          detail: 'အော်ဒါ၊ မီးဖိုချောင်နဲ့ နေ့စဉ်ရောင်းအားကို တစ်နေရာတည်းက ရှင်းလင်းစွာ သိနိုင်တယ်။',
+        },
+      ],
+      positioningOldLabel: 'အရင်အမြင် (စိုးရိမ်စရာ)',
+      positioningOldText: 'POS System အသစ်တစ်ခုလုံး ပြောင်းသုံးပြီး လက်ရှိပုံစံကို စွန့်လွှတ်ရမယ်။',
+      positioningNewLabel: 'Table Tap Smart Upgrade',
+      positioningNewText: 'လက်ရှိဆိုင်ကို မပြောင်းလဲဘဲ ပိုမိုစနစ်ကျအောင် အဆင့်မြှင့်တင်လိုက်ပါ။',
+      matrixHeading: 'လက်ရှိပြဿနာတွေကို ချက်ချင်း ဖြေရှင်းပေးပုံ',
+      matrixProblemCol: 'လက်ရှိပြဿနာ',
+      matrixSolutionCol: 'Table Tap ရဲ့ ဖြေရှင်းချက်',
+      matrixRows: [
+        {
+          problem: 'ဝန်ထမ်းမအားလို့ Order ယူမပေးနိုင်',
+          solution: 'Customer ကိုယ်တိုင် QR မှာယူနိုင်',
+          detail: 'လူကျချိန်မှာတောင် စားပွဲတိုင်း ချက်ချင်း မှာယူနိုင်လို့ အော်ဒါလွတ်မသွားပါဘူး။',
+        },
+        {
+          problem: 'Order မှားယွင်းခြင်း',
+          solution: 'Digital Order',
+          detail: 'လက်ရေးမရှင်းတာ၊ ပါးစပ်ပြောလွဲတာမျိုး မရှိတော့ဘဲ စာရင်းအတိအကျ ရောက်ပါတယ်။',
+        },
+        {
+          problem: 'မီးဖိုချောင်နဲ့ ဆက်သွယ်မှုလွဲခြင်း',
+          solution: 'Kitchen Order Management',
+          detail: 'Pending → Preparing → Ready အဆင့်တိုင်းကို အချိန်နဲ့တစ်ပြေးညီ မြင်ရပါတယ်။',
+        },
+        {
+          problem: 'Customer က ဝန်ထမ်းခေါ်ရခက်ခြင်း',
+          solution: 'Call Staff',
+          detail: 'ရေထပ်ယူ၊ ဘေလ်ရှင်း၊ အကူအညီလိုတာကို ဖုန်းတစ်ချက်နှိပ်ရုံနဲ့ အသိပေးနိုင်တယ်။',
+        },
+        {
+          problem: 'ဆိုင်ရှင် ရောင်းအားမသိခြင်း',
+          solution: 'Sales Report',
+          detail: 'နေ့စဉ်/အပတ်စဉ် ရောင်းအားနဲ့ ရောင်းအကောင်းဆုံး ဟင်းပွဲတွေကို ရှင်းရှင်းမြင်ရတယ်။',
+        },
+      ],
+      fearsHeading: 'ဆိုင်ရှင်တွေ အမေးများတဲ့ စိုးရိမ်ချက် ၅ ခု',
+      fearsSubheading: 'စနစ်အသစ် မစမ်းမီ သင့်စိတ်ထဲရှိနိုင်တဲ့ မေးခွန်းတွေကို ပွင့်ပွင့်လင်းလင်း ဖြေပေးထားပါတယ်။',
+      fears: [
+        {
+          question: 'ဝန်ထမ်းတွေ သုံးတတ်ပါ့မလား။',
+          answer:
+            'သုံးရတာ အရမ်းလွယ်ပါတယ်။ အော်ဒါအသစ်ဝင်တာကို ကြည့်ပြီး Preparing / Ready / Served ခလုတ်နှိပ်ရုံပဲမို့ စာရင်းဇယားရှုပ်ထွေးမှု မရှိပါဘူး။ မိနစ်အနည်းငယ်အတွင်း ဝန်ထမ်းတိုင်း ကျွမ်းကျင်သွားပါမယ်။',
+        },
+        {
+          question: 'လက်ရှိအလုပ်လုပ်နေတဲ့ပုံစံ ပျက်သွားမလား။',
+          answer:
+            'လုံးဝမပျက်ပါဘူး။ လက်ရှိလက်ခံနေကျ ပါးစပ်ပြောအော်ဒါ၊ ကောင်တာအော်ဒါတွေကို ဆက်သုံးထားနိုင်ပြီး Table Tap ကို လူကျချိန်နဲ့ လစ်ဟာမှုရှိတဲ့ စားပွဲတွေမှာ အားဖြည့်ကူညီပေးတဲ့ စနစ်အဖြစ် တွဲသုံးနိုင်ပါတယ်။',
+        },
+        {
+          question: 'ဆိုင်မှာ အလုပ်ပိုရှုပ်သွားမလား။',
+          answer:
+            'အလုပ်ပိုရှုပ်မယ့်အစား ပိုသက်သာသွားပါတယ်။ စာရွက်လိုက်ရေးတာ၊ မီးဖိုချောင်ကို အော်ပြောရတာ၊ အော်ဒါမှားလို့ ပြန်လုပ်ရတာတွေ လျော့သွားတဲ့အတွက် ဆိုင်အတွင်း ပိုတိတ်ဆိတ်ပြီး စနစ်ကျလာပါမယ်။',
+        },
+        {
+          question: 'ငွေကုန်ပြီး အကျိုးမရှိဖြစ်မလား။',
+          answer:
+            'ဘဏ်ကတ်မလိုဘဲ Free Plan နဲ့ ၀ ကျပ်ကနေ အရင်စမ်းသုံးနိုင်ပါတယ်။ ဆိုင်မှာ တကယ်အလုပ်တွင်ပြီး အကျိုးရှိတာ သေချာမှသာ Pro Plan ကို KBZPay / Wave Money ဖြင့် အဆင့်မြှင့်နိုင်လို့ ဆုံးရှုံးနိုင်ခြေ လုံးဝမရှိပါဘူး။',
+        },
+        {
+          question: 'Customer တွေ လက်ခံပါ့မလား။',
+          answer:
+            'App ဒေါင်းစရာမလို၊ အကောင့်ဖွင့်စရာမလိုဘဲ ကင်မရာနဲ့ QR ဖတ်လိုက်တာနဲ့ ဓာတ်ပုံပါတဲ့ မီနူးတန်းပေါ်လာတာမို့ လူတိုင်း လွယ်လွယ်ကူကူ သုံးနိုင်ပါတယ်။ မဖတ်ချင်တဲ့ ဧည့်သည်တွေအတွက်လည်း ဝန်ထမ်းက ပုံမှန်အတိုင်း ကူညီမှာပေးနိုင်ပါတယ်။',
+        },
+      ],
+      zeroRiskEyebrow: 'ဆုံးရှုံးနိုင်ခြေ သုညနီးပါး',
+      zeroRiskHeading: 'တစ်ဆိုင်လုံး ချက်ချင်းမပြောင်းဘဲ စားပွဲအနည်းငယ်မှာ အရင်စမ်းပါ',
+      zeroRiskBody:
+        'လက်ရှိစနစ်ကို စွန့်လွှတ်စရာ မလိုပါဘူး။ စားပွဲ ၂ ခုကနေ ၄ ခုမှာပဲ QR ကတ်တင်ပြီး အလုပ်ဖြစ်မဖြစ် ကိုယ်တိုင် မြင်တွေ့စမ်းသပ်လိုက်ပါ။',
+      zeroRiskSteps: [
+        { num: '01', text: 'လက်ရှိဆိုင်လည်ပတ်ပုံကို ပုံမှန်အတိုင်း ဆက်ထားပါ' },
+        { num: '02', text: 'စားပွဲ ၂ ခုမှ ၄ ခုမှာ Free Plan QR ကတ်တင်ပြီး စမ်းသုံးပါ' },
+        { num: '03', text: 'ဝန်ထမ်းနဲ့ ဧည့်သည် အဆင်ပြေမှ တစ်ဆိုင်လုံး တိုးချဲ့ပါ' },
+      ],
+      zeroRiskCta: 'Free Plan ဖြင့် စမ်းသုံးကြည့်မည်',
+      zeroRiskNote: 'ဘဏ်ကတ်မလို · အချိန်မရွေး ရပ်နားနိုင် · Auto-Debit မရှိ',
     },
     capabilities: {
       sectionLabel: 'စနစ်၏ စွမ်းဆောင်ရည်များ',
@@ -1025,9 +1163,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         'စက်ပစ္စည်းကုန်ကျစရိတ်၊ ဘာသာစကားပံ့ပိုးမှုနှင့် Pro Plan သက်တမ်းပိုင်းဆိုင်ရာ သံသယများကို ရှင်းလင်းစွာ ဖတ်ရှုနိုင်ပါသည်။',
       items: [
         {
-          question: 'ဆိုင်တစ်ဆိုင်လုံး စနစ်စတင်အသုံးပြုရန် အချိန်ဘယ်လောက်ကြာပြီး ဝန်ထမ်းတွေ သုံးတတ်ပါ့မလဲ။',
+          question: 'ဆိုင်ဖွင့်ပြီး ဟင်းပွဲနှင့် စားပွဲ QR ကတ်များ ပြင်ဆင်ရန် အချိန်ဘယ်လောက်ကြာပါသလဲ။',
           answer:
-            'မိနစ်အနည်းငယ်အတွင်း စတင်နိုင်ပါသည်။ ဆိုင်အချက်အလက်နှင့် ဟင်းပွဲများထည့်သွင်းပြီး Dashboard မှ စားပွဲ QR ကတ်များကို တိုက်ရိုက်ထုတ်ယူကာ စားပွဲပေါ်တင်ရုံသာဖြစ်ပါသည်။ မီးဖိုချောင်နှင့် စားပွဲထိုးဝန်ထမ်းများအတွက် Pending မှ Preparing, Ready, Served နှင့် Paid အထိ ခလုတ်နှိပ်ပြောင်းရုံသာဖြစ်၍ အလွယ်တကူ အသုံးပြုနိုင်ပါသည်။',
+            'မိနစ်အနည်းငယ်အတွင်း အဆင်သင့်ဖြစ်ပါသည်။ ဆိုင်အချက်အလက်နှင့် ဟင်းပွဲများထည့်သွင်းပြီးသည်နှင့် Dashboard မှ စားပွဲနံပါတ်အလိုက် Print-ready QR ကတ်များကို ဖုန်း Gallery ထဲသို့ Save လုပ်နိုင်သလို စားပွဲအော်ဒါလင့်ခ်ကို Copy ကူးပြီးလည်း ချက်ချင်း မျှဝေနိုင်ပါသည်။',
         },
         {
           question: 'စျေးကြီးသည့် POS စက်များ အသစ်ဝယ်ရန် လိုအပ်ပါသလား။',
@@ -1035,9 +1173,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'မလိုအပ်ပါ။ Table Tap သည် PWA စနစ်ဖြစ်သောကြောင့် ဆိုင်တွင်ရှိပြီးသား Android, iPhone, Tablet သို့မဟုတ် Laptop Browser များတွင် Home Screen ပေါ်သို့ တိုက်ရိုက် Install လုပ်၍ အသုံးပြုနိုင်ပါသည်။ ဘောက်ချာထုတ်လိုပါကလည်း ရှိပြီးသား Wi-Fi / LAN (58mm နှင့် 80mm) Thermal Printer များနှင့် ချိတ်ဆက်ထုတ်ယူနိုင်ပါသည်။',
         },
         {
-          question: 'Customer များမှာယူရန် App ဒေါင်းလုဒ်ဆွဲခြင်း သို့မဟုတ် အကောင့်ဖွင့်ခြင်း လိုအပ်ပါသလား။',
+          question: 'ဟင်းပွဲစျေးနှုန်းပြောင်းလဲခြင်း သို့မဟုတ် ပစ္စည်းကုန် (Sold Out) သတ်မှတ်ပါက QR ကတ်အသစ် ပြန်ထုတ်ရပါသလား။',
           answer:
-            'လုံးဝမလိုအပ်ပါ။ Zero-Login စနစ်ဖြစ်သောကြောင့် Customer များသည် ဖုန်းကင်မရာဖြင့် စားပွဲ QR ကို စကင်န်ဖတ်လိုက်ရုံဖြင့် Browser တွင် မီနူးပွင့်လာပြီး ချက်ချင်းမှာယူနိုင်သလို ရေတောင်းခြင်း၊ ဘေလ်ရှင်းခြင်းနှင့် ဝန်ထမ်းခေါ်ခြင်းများကိုလည်း တစ်ချက်နှိပ်၍ ပြုလုပ်နိုင်ပါသည်။',
+            'လုံးဝမလိုပါ။ စားပွဲ QR ကတ်တစ်ခုချင်းစီသည် ဆိုင်၏ Live Menu Link နှင့် ချိတ်ဆက်ထားသောကြောင့် ဟင်းပွဲအသစ်ထည့်ခြင်း၊ စျေးနှုန်း/လျှော့စျေးပြောင်းခြင်း၊ ဓာတ်ပုံလဲခြင်းနှင့် Sold Out ပိတ်ခြင်းများသည် စက္ကန့်ပိုင်းအတွင်း ဧည့်သည်များမြင်ရသည့် မီနူးပေါ်တွင် အလိုအလျောက် အပ်ဒိတ်ဖြစ်သွားပါသည်။',
         },
         {
           question: 'Pro Plan သက်တမ်းကုန်သွားပါက ထည့်သွင်းထားသော ဟင်းပွဲ၊ စားပွဲနှင့် ရောင်းအားမှတ်တမ်းများ ပျက်သွားပါသလား။',
@@ -1111,16 +1249,16 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       signingIn: 'Signing in...',
     },
     hero: {
-      eyebrow: 'Smart QR Ordering for Restaurants, Cafes & Teashops',
-      headlinePart1: 'Instant QR Ordering for Guests.',
-      headlinePart2: 'Lower Staff Costs, Higher Profit for You.',
+      eyebrow: 'Table Tap POS — A Smart Upgrade for Your Shop',
+      headlinePart1: 'Don’t change how your shop runs.',
+      headlinePart2: 'Just upgrade its performance.',
       subheadline:
-        'Guests scan the table QR and send orders straight to your kitchen in seconds—zero app downloads or logins. Handle rush hours with fewer extra waiters, eliminate missed orders, and keep more net profit every month.',
-      primaryCta: 'Start Free Now',
+        'Built to support your staff—never replace them. Fill rush-hour gaps without disrupting your daily routine. Start on just a few tables first so guests order faster, staff work easier, and owners stay in clear control.',
+      primaryCta: 'Try Free on a Few Tables',
       quickValues: [
-        'No App or Login Needed',
-        'Save on Extra Waiter Costs',
-        'Real-Time Kitchen Sync',
+        'Keep your current workflow',
+        'Start free on up to 4 tables',
+        'No app or login needed',
       ],
       secondaryNote: 'Commercial SaaS platform provided by Simple Way Technology Company Limited',
       imageAlt: 'Restaurant dining table featuring Table Tap QR menu standee and freshly served noodle dishes',
@@ -1146,6 +1284,106 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'Start free immediately and upgrade Monthly, Yearly, or Lifetime anytime',
         },
       ],
+    },
+    smartUpgrade: {
+      sectionLabel: 'Smart Upgrade · Not a Replacement',
+      heading: 'Not here to replace your staff—here to fill the gaps and make their work easier.',
+      subheading:
+        'It is completely normal to hesitate before trying new software. Table Tap works alongside your existing routine so you get smoother service without chaos.',
+      roleWins: [
+        {
+          num: '01',
+          role: 'For Guests',
+          outcome: 'Smoother experience',
+          detail: 'Scan the table QR to browse dishes, order anytime, and call staff without waving.',
+        },
+        {
+          num: '02',
+          role: 'For Staff',
+          outcome: 'Get more done',
+          detail: 'Less frantic order-taking and fewer mistakes during peak hours means calmer shifts.',
+        },
+        {
+          num: '03',
+          role: 'For Owners',
+          outcome: 'Clearer control',
+          detail: 'See live orders, kitchen progress, and daily sales reports from one dashboard.',
+        },
+      ],
+      positioningOldLabel: 'Old Mindset',
+      positioningOldText: 'Rip out your current process and switch to a completely new POS.',
+      positioningNewLabel: 'Table Tap Smart Upgrade',
+      positioningNewText: 'Keep your shop as it is—simply upgrade its speed and organization.',
+      matrixHeading: 'Every everyday gap, solved clearly',
+      matrixProblemCol: 'Current Challenge',
+      matrixSolutionCol: 'Table Tap Solution',
+      matrixRows: [
+        {
+          problem: 'Staff too busy to take orders',
+          solution: 'Self-Service QR Ordering',
+          detail: 'Guests order directly from their table even during rush hours—no missed tables.',
+        },
+        {
+          problem: 'Wrong or misheard orders',
+          solution: 'Digital Order',
+          detail: 'No unreadable handwriting or verbal mix-ups; every note arrives accurately.',
+        },
+        {
+          problem: 'Kitchen communication slips',
+          solution: 'Kitchen Order Management',
+          detail: 'Live Pending → Preparing → Ready tracking keeps kitchen and floor aligned.',
+        },
+        {
+          problem: 'Hard for guests to call staff',
+          solution: 'Call Staff',
+          detail: 'One tap for water, bill, or assistance notifies your team immediately.',
+        },
+        {
+          problem: 'No clear view of daily sales',
+          solution: 'Sales Report',
+          detail: 'Track daily/weekly totals and top-selling dishes without manual guesswork.',
+        },
+      ],
+      fearsHeading: '5 Honest Concerns Every Owner Asks',
+      fearsSubheading: 'Clear answers to the worries that matter most before you start.',
+      fears: [
+        {
+          question: 'Will my staff know how to use it?',
+          answer:
+            'Yes. The board is intentionally simple—staff only tap Pending, Preparing, Ready, or Served. No complicated menus or long training sessions needed.',
+        },
+        {
+          question: 'Will it break how we currently work?',
+          answer:
+            'Not at all. You can keep taking walk-up and counter orders the way you always have, using Table Tap alongside your routine to relieve busy-hour pressure.',
+        },
+        {
+          question: 'Will it make the shop more chaotic?',
+          answer:
+            'Quite the opposite. Fewer paper slips, less shouting toward the kitchen, and fewer wrong dishes mean a noticeably calmer, better-organized floor.',
+        },
+        {
+          question: 'What if I spend money and it doesn’t pay off?',
+          answer:
+            'Start on the Free Plan (0 Ks, no credit card). Only upgrade to Pro via KBZPay or Wave Money once you see real results in your own shop.',
+        },
+        {
+          question: 'Will customers actually accept QR ordering?',
+          answer:
+            'There is zero app download and zero sign-up—the photo menu opens straight in their phone camera. And staff can still take orders manually for any guest who prefers it.',
+        },
+      ],
+      zeroRiskEyebrow: 'Lowest-Risk Way to Start',
+      zeroRiskHeading: 'Test on a few tables first—never abandon your system overnight.',
+      zeroRiskBody:
+        'Place QR cards on just 2 to 4 tables to see how smoothly your team and guests respond before rolling it out across your whole shop.',
+      zeroRiskSteps: [
+        { num: '01', text: 'Keep your existing shop workflow running normally' },
+        { num: '02', text: 'Try Free Plan QR cards on 2–4 tables first' },
+        { num: '03', text: 'Expand to all tables only when your team loves it' },
+      ],
+      zeroRiskCta: 'Start Free on 2–4 Tables',
+      zeroRiskNote: 'No credit card · Pause anytime · Zero auto-charges',
     },
     capabilities: {
       sectionLabel: 'Core Capabilities',
@@ -1409,9 +1647,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         'Everything restaurant, cafe, and teashop owners ask about hardware, languages, Pro expiry, and daily operations.',
       items: [
         {
-          question: 'How fast can we launch Table Tap, and is it easy for staff to learn?',
+          question: 'How long does it take to set up dishes and generate table QR cards?',
           answer:
-            'Most shops go live in minutes. Add your dishes, generate printable QR cards for each table, and place them on your tables. Waiters and kitchen staff simply tap clear order stages—Pending, Preparing, Ready, Served, and Paid—with zero complex training required.',
+            'Just a few minutes. Add your shop details and dishes, then save print-ready QR cards straight to your gallery—or copy any table’s direct ordering link to share in chat anytime.',
         },
         {
           question: 'Do we need to buy expensive POS terminals to use Table Tap?',
@@ -1419,9 +1657,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'No special hardware is required. Table Tap runs as an installable Progressive Web App (PWA) so you can add it directly to Android, iPhone, tablets, or desktop browsers. If you print paper bills, it connects to standard 58mm and 80mm Wi-Fi/LAN thermal receipt printers.',
         },
         {
-          question: 'Do diners have to download an app or sign in before ordering?',
+          question: 'If I change prices or mark a dish Sold Out, do I need to reprint QR cards?',
           answer:
-            'Never. Table Tap is strictly Zero-Login for guests. Customers scan the table QR code with their phone camera to browse dishes, add notes, place orders, check live preparation status, and send one-tap service calls for water, the bill, or assistance directly in their browser.',
+            'Never. Every table QR points to your live digital menu link. Updating dish prices, promo discounts, photos, or Sold Out availability refreshes instantaneously on guests’ phones without ever reprinting a single card.',
         },
         {
           question: 'What happens to our menu, order history, and analytics if our Pro Plan expires?',
@@ -1495,16 +1733,16 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       signingIn: 'กำลังเข้าสู่ระบบ...',
     },
     hero: {
-      eyebrow: 'ระบบสั่งอาหารผ่าน QR สำหรับร้านอาหารและคาเฟ่',
-      headlinePart1: 'ลูกค้าสั่งไวผ่าน QR ไม่ต้องรอ',
-      headlinePart2: 'ลดต้นทุนพนักงาน เพิ่มกำไรให้ร้านคุณ',
+      eyebrow: 'Table Tap POS — Smart Upgrade สำหรับร้านของคุณ',
+      headlinePart1: 'ไม่ต้องเปลี่ยนระบบเดิมของร้าน',
+      headlinePart2: 'แค่อัปเกรดประสิทธิภาพให้ดีขึ้น',
       subheadline:
-        'ลูกค้าแค่สแกน QR ที่โต๊ะ ออเดอร์ก็ส่งตรงถึงครัวทันทีโดยไม่ต้องโหลดแอป รับมือช่วงคนเยอะได้โดยไม่ต้องจ้างพนักงานเพิ่ม ลดความผิดพลาดและเพิ่มกำไรสุทธิให้ร้านทุกเดือน',
-      primaryCta: 'เริ่มต้นใช้งานฟรี',
+        'ออกแบบมาเพื่อช่วยงานพนักงาน ไม่ได้มาแทนที่พนักงาน เติมเต็มช่วงที่งานยุ่งโดยไม่กระทบการทำงานเดิม เริ่มทดลองแค่ไม่กี่โต๊ะก่อนได้ เพื่อให้ลูกค้าสะดวกขึ้น พนักงานทำงานง่ายขึ้น และเจ้าของร้านดูแลร้านได้ชัดเจนยิ่งขึ้น',
+      primaryCta: 'ทดลองฟรีแค่ไม่กี่โต๊ะก่อน',
       quickValues: [
+        'ไม่กระทบการทำงานเดิม',
+        'ทดลองฟรีได้สูงสุด 4 โต๊ะ',
         'ไม่ต้องโหลดแอป ไม่ต้องล็อกอิน',
-        'ประหยัดค่าจ้างพนักงานเพิ่ม',
-        'ซิงค์ออเดอร์เข้าครัวเรียลไทม์',
       ],
       secondaryNote: 'แพลตฟอร์ม SaaS เชิงพาณิชย์โดย Simple Way Technology Company Limited',
       imageAlt: 'โต๊ะอาหารพร้อมป้ายตั้งสแกน QR เมนูของ Table Tap และอาหารจานพิเศษ',
@@ -1530,6 +1768,106 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
           detail: 'ทดลองเปิดร้านได้ฟรี และอัปเกรดเป็นรายเดือน รายปี หรือตลอดชีพได้ทุกเมื่อ',
         },
       ],
+    },
+    smartUpgrade: {
+      sectionLabel: 'Smart Upgrade · ไม่ใช่การแทนที่',
+      heading: 'ไม่ได้มาแทนที่พนักงาน แต่มาช่วยเติมเต็มช่วงที่งานยุ่งให้ราบรื่นขึ้น',
+      subheading:
+        'การลังเลก่อนเริ่มใช้ระบบใหม่เป็นเรื่องธรรมดา Table Tap ทำงานควบคู่กับขั้นตอนเดิมของร้านได้ทันทีโดยไม่ทำให้หน้าร้านวุ่นวาย',
+      roleWins: [
+        {
+          num: '01',
+          role: 'ลูกค้า',
+          outcome: 'สะดวกมากขึ้น',
+          detail: 'สแกน QR ดูเมนูพร้อมรูป สั่งอาหารเอง และเรียกพนักงานได้ทันทีไม่ต้องรอ',
+        },
+        {
+          num: '02',
+          role: 'พนักงาน',
+          outcome: 'ทำงานคล่องขึ้น',
+          detail: 'ลดภาระจดออเดอร์ช่วงคนเยอะและลดความผิดพลาด ทำให้ทำงานได้สบายใจขึ้น',
+        },
+        {
+          num: '03',
+          role: 'เจ้าของร้าน',
+          outcome: 'บริหารง่ายขึ้น',
+          detail: 'ติดตามออเดอร์ สถานะในครัว และสรุปยอดขายได้ครบจากหน้าจอเดียว',
+        },
+      ],
+      positioningOldLabel: 'มุมมองเดิม',
+      positioningOldText: 'ต้องรื้อระบบเดิมทิ้งทั้งหมดเพื่อเปลี่ยนไปใช้ POS ใหม่',
+      positioningNewLabel: 'Table Tap Smart Upgrade',
+      positioningNewText: 'ไม่ต้องเปลี่ยนร้านเดิม แค่อัปเกรดความรวดเร็วและความเป็นระบบให้ดีขึ้น',
+      matrixHeading: 'แก้ปัญหาหน้าร้านที่เจอบ่อยให้ชัดเจน',
+      matrixProblemCol: 'ปัญหาที่พบปัจจุบัน',
+      matrixSolutionCol: 'ทางออกด้วย Table Tap',
+      matrixRows: [
+        {
+          problem: 'พนักงานไม่ว่างรับออเดอร์',
+          solution: 'ลูกค้าสแกน QR สั่งเองได้',
+          detail: 'แม้ช่วงคนแน่นทุกโต๊ะก็สั่งได้ทันที ไม่เสียออเดอร์เพราะรอนาน',
+        },
+        {
+          problem: 'ออเดอร์ผิดพลาดหรือตกหล่น',
+          solution: 'Digital Order',
+          detail: 'หมดปัญหาลายมืออ่านยากหรือฟังคลาดเคลื่อน ข้อมูลถึงครัวครบทุกหมายเหตุ',
+        },
+        {
+          problem: 'สื่อสารกับครัวคลาดเคลื่อน',
+          solution: 'Kitchen Order Management',
+          detail: 'อัปเดตสถานะ Pending → Preparing → Ready ให้ครัวและหน้าร้านเข้าใจตรงกัน',
+        },
+        {
+          problem: 'ลูกค้าเรียกพนักงานยาก',
+          solution: 'Call Staff',
+          detail: 'กดเรียกจากโต๊ะครั้งเดียวเพื่อขอน้ำ เช็กบิล หรือขอความช่วยเหลือ',
+        },
+        {
+          problem: 'เจ้าของร้านไม่เห็นยอดขายชัดเจน',
+          solution: 'Sales Report',
+          detail: 'ดูยอดขายรายวัน รายสัปดาห์ และเมนูขายดีได้ทันทีโดยไม่ต้องนั่งรวมเอง',
+        },
+      ],
+      fearsHeading: '5 ข้อกังวลที่เจ้าของร้านถามบ่อย',
+      fearsSubheading: 'คำตอบตรงไปตรงมาสำหรับสิ่งที่คุณอาจกังวลก่อนตัดสินใจเริ่มใช้',
+      fears: [
+        {
+          question: 'พนักงานจะใช้เป็นไหม?',
+          answer:
+            'ใช้ง่ายมากครับ หน้าระบบถูกออกแบบให้กดแค่สถานะ Pending, Preparing, Ready และ Served ไม่ซับซ้อน ใช้เวลาสอนไม่กี่นาทีก็คล่องแล้ว',
+        },
+        {
+          question: 'จะทำให้ขั้นตอนการทำงานเดิมพังไหม?',
+          answer:
+            'ไม่กระทบเลยครับ ร้านยังคงรับออเดอร์หน้าร้านหรือแบบเดิมได้ตามปกติ และใช้ Table Tap เสริมเฉพาะช่วงที่คนเยอะหรือโต๊ะที่ต้องการความเร็ว',
+        },
+        {
+          question: 'ร้านจะวุ่นวายกว่าเดิมไหม?',
+          answer:
+            'กลับกันเลยครับ ลดใบจดกระดาษ ลดการตะโกนส่งออเดอร์เข้าครัว และลดการทำอาหารผิด ทำให้หน้าร้านสงบและเป็นระเบียบมากขึ้น',
+        },
+        {
+          question: 'จะเสียเงินฟรีโดยไม่คุ้มไหม?',
+          answer:
+            'เริ่มจาก Free Plan ได้ฟรีโดยไม่ต้องใช้บัตร เมื่อเห็นผลลัพธ์จริงแล้วค่อยอัปเกรดเป็น Pro ผ่าน KBZPay หรือ Wave Money ได้ทุกเมื่อ',
+        },
+        {
+          question: 'ลูกค้าจะยอมใช้ไหม?',
+          answer:
+            'ไม่ต้องโหลดแอปและไม่ต้องสมัครสมาชิก แค่เปิดกล้องสแกน QR เมนูก็ขึ้นทันที ส่วนลูกค้าที่ไม่สะดวกสแกน พนักงานก็ยังรับออเดอร์ให้ได้เหมือนเดิมครับ',
+        },
+      ],
+      zeroRiskEyebrow: 'เริ่มต้นแบบความเสี่ยงต่ำที่สุด',
+      zeroRiskHeading: 'ไม่ต้องเปลี่ยนทั้งร้านทันที เริ่มทดลองแค่ไม่กี่โต๊ะก่อน',
+      zeroRiskBody:
+        'วางการ์ด QR แค่ 2–4 โต๊ะเพื่อดูว่าพนักงานและลูกค้าตอบรับดีแค่ไหนก่อนขยายไปทั้งร้าน',
+      zeroRiskSteps: [
+        { num: '01', text: 'ใช้ขั้นตอนเดิมของร้านต่อไปได้ตามปกติ' },
+        { num: '02', text: 'วางการ์ด QR ฟรีแค่ 2–4 โต๊ะเพื่อทดลองจริง' },
+        { num: '03', text: 'มั่นใจและทีมชอบแล้วค่อยขยายครบทุกโต๊ะ' },
+      ],
+      zeroRiskCta: 'เริ่มทดลองฟรี 2–4 โต๊ะ',
+      zeroRiskNote: 'ไม่ต้องใช้บัตร · หยุดใช้ได้ทุกเมื่อ · ไม่ตัดเงินอัตโนมัติ',
     },
     capabilities: {
       sectionLabel: 'ความสามารถหลัก',
@@ -1787,9 +2125,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         'ไขข้อสงสัยเรื่องอุปกรณ์ ภาษาที่รองรับ การจัดการพนักงาน และเงื่อนไขเมื่อแพ็กเกจ Pro หมดอายุ',
       items: [
         {
-          question: 'ใช้เวลาติดตั้งนานไหม และพนักงานจะเรียนรู้การใช้งานได้เร็วหรือไม่',
+          question: 'ใช้เวลาตั้งค่ารายการอาหารและสร้างการ์ด QR ประจำโต๊ะนานแค่ไหน',
           answer:
-            'เริ่มต้นใช้งานได้ภายในไม่กี่นาที เพียงเพิ่มรายการอาหารและพิมพ์การ์ด QR ประจำโต๊ะจากแดชบอร์ด ส่วนทีมครัวและพนักงานเสิร์ฟเพียงกดอัปเดตสถานะตามขั้นตอน Pending, Preparing, Ready, Served และ Paid โดยไม่ต้องอบรมซับซ้อน',
+            'เสร็จได้ภายในไม่กี่นาทีครับ เพียงเพิ่มข้อมูลร้านและเมนูอาหาร ก็สามารถบันทึกรูปการ์ด QR พร้อมพิมพ์ประจำแต่ละโต๊ะลงคลังภาพ หรือกดคัดลอกลิงก์สั่งอาหารประจำโต๊ะไปแชร์ให้ผู้อื่นได้ทันที',
         },
         {
           question: 'ต้องซื้อเครื่อง POS ราคาแพงเพิ่มหรือไม่',
@@ -1797,9 +2135,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
             'ไม่จำเป็นครับ Table Tap ทำงานผ่านเว็บเบราว์เซอร์และติดตั้งแบบ PWA บนหน้าจอหลักของ Android, iPhone, แท็บเล็ต หรือโน้ตบุ๊กที่มีอยู่แล้วได้ทันที และหากต้องการพิมพ์ใบเสร็จ ยังรองรับเครื่องพิมพ์ความร้อน Wi-Fi / LAN ขนาด 58mm และ 80mm อีกด้วย',
         },
         {
-          question: 'ลูกค้าต้องดาวน์โหลดแอปหรือสมัครสมาชิกก่อนสั่งอาหารหรือไม่',
+          question: 'หากเปลี่ยนราคาเมนูหรือตั้งเป็น Sold Out ต้องพิมพ์การ์ด QR ใหม่ไหม',
           answer:
-            'ไม่ต้องเลยครับ ระบบออกแบบเป็น Zero-Login ลูกค้าเพียงใช้กล้องมือถือสแกน QR บนโต๊ะเพื่อดูเมนู สั่งอาหาร ติดตามสถานะแบบเรียลไทม์ และกดเรียกพนักงานขอน้ำหรือเช็กบิลได้ทันทีผ่านเบราว์เซอร์',
+            'ไม่ต้องพิมพ์ใหม่เลยครับ เพราะ QR ของแต่ละโต๊ะเชื่อมกับลิงก์เมนูแบบเรียลไทม์ การเพิ่มเมนูใหม่ แก้ราคา/โปรโมชัน เปลี่ยนรูป หรือกด Sold Out จะอัปเดตบนมือถือลูกค้าทันทีโดยอัตโนมัติ',
         },
         {
           question: 'หากแพ็กเกจ Pro หมดอายุ ข้อมูลเมนู โต๊ะ และสถิติยอดขายจะหายหรือไม่',

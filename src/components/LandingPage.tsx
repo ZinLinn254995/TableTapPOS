@@ -48,6 +48,7 @@ import { MobileStickyCtaBar } from './MobileStickyCtaBar';
 import { OwnerProfitSection } from './OwnerProfitSection';
 import { PaymentChannelsInlineRow } from './PaymentChannelBadges';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SmartUpgradeSection } from './SmartUpgradeSection';
 import { ThemeSelector } from './ThemeSelector';
 
 interface LandingPageProps {
@@ -494,6 +495,14 @@ export function LandingPage({
             ))}
           </div>
         </section>
+
+        {/* Smart Upgrade Positioning, Problem → Solution & Fear-Removal */}
+        <SmartUpgradeSection
+          lang={lang}
+          copy={copy.smartUpgrade}
+          signingIn={signingIn}
+          onStartFree={handleOpenAgreementGate}
+        />
 
         {/* Capabilities Asymmetric Bento Grid */}
         <section
