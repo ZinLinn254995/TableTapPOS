@@ -2843,6 +2843,7 @@ function sanitizeSinglePlan(raw: unknown, fallback: PlanConfig): PlanConfig {
     maxTablesPerShop: sanitizeLimitNumber(obj.maxTablesPerShop, fallback.maxTablesPerShop),
     maxMenuItemsPerShop: sanitizeLimitNumber(obj.maxMenuItemsPerShop, fallback.maxMenuItemsPerShop),
     maxGalleryPhotos: sanitizeLimitNumber(obj.maxGalleryPhotos, fallback.maxGalleryPhotos),
+    maxOrderLinksPerShop: sanitizeLimitNumber(obj.maxOrderLinksPerShop, fallback.maxOrderLinksPerShop),
     features: {
       allowCustomGalleryUpload:
         typeof rawFeatures.allowCustomGalleryUpload === 'boolean'

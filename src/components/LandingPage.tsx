@@ -240,6 +240,10 @@ export function LandingPage({
         enabled: plan.maxMenuItemsPerShop !== 0,
       },
       {
+        label: copy.pricing.formatOrderLinks(plan.maxOrderLinksPerShop),
+        enabled: plan.maxOrderLinksPerShop !== 0,
+      },
+      {
         label: copy.pricing.formatGallery(
           plan.maxGalleryPhotos,
           plan.features.allowCustomGalleryUpload

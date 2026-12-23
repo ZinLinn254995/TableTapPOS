@@ -71,6 +71,7 @@ interface OwnerSettingsPanelProps {
   restaurants: Restaurant[];
   menuCount: number;
   tableCount: number;
+  orderLinkCount?: number;
   galleryImages: GalleryImage[];
   loadingGallery?: boolean;
   onGalleryUpdated: (nextImages: GalleryImage[]) => void;
@@ -116,6 +117,7 @@ export function OwnerSettingsPanel({
   restaurants,
   menuCount,
   tableCount,
+  orderLinkCount = 0,
   galleryImages,
   loadingGallery = false,
   onGalleryUpdated,
@@ -482,20 +484,21 @@ export function OwnerSettingsPanel({
             </div>
 
             {/* Clean Flat Quota Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 sm:grid-cols-5">
               {[
                 { label: 'Shops', val: formatQuota(restaurants.length, activePlan.maxShops) },
                 { label: 'Tables', val: formatQuota(tableCount, activePlan.maxTablesPerShop) },
                 { label: 'Dishes', val: formatQuota(menuCount, activePlan.maxMenuItemsPerShop) },
+                { label: 'Links', val: formatQuota(orderLinkCount, activePlan.maxOrderLinksPerShop) },
                 { label: 'Uploads', val: formatQuota(uploadedPhotoCount, activePlan.maxGalleryPhotos) },
               ].map((stat, idx) => (
                 <div
                   key={stat.label}
-                  className={`px-3.5 py-2.5 sm:px-4 border-[#EFECE6] dark:border-white/[0.06] ${
-                    idx % 2 === 1 ? 'border-l' : ''
-                  } ${idx >= 2 ? 'border-t sm:border-t-0' : ''} ${
-                    idx > 0 ? 'sm:border-l' : ''
-                  }`}
+                  className={`px-3.5 py-2.5 sm:px-3.5 border-[#EFECE6] dark:border-white/[0.06] ${
+                    idx === 4 ? 'col-span-2 sm:col-span-1 border-t sm:border-t-0' : ''
+                  } ${idx % 2 === 1 ? 'border-l' : ''} ${
+                    idx >= 2 && idx < 4 ? 'border-t sm:border-t-0' : ''
+                  } ${idx > 0 ? 'sm:border-l' : ''}`}
                 >
                   <p className="text-[10px] font-semibold text-[#7C808B] dark:text-[#7A808E] uppercase tracking-wider">
                     {stat.label}

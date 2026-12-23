@@ -314,9 +314,9 @@ export function OwnerExpensesPanel({
 
   return (
     <div className="flex-1 flex flex-col space-y-3">
-      {/* Header Summary + Primary Add Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2">
+      {/* Header Summary Strip */}
+      <div className="flex items-center">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2 w-full">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
               Today&apos;s Expenses
@@ -334,15 +334,6 @@ export function OwnerExpensesPanel({
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={openAddSheet}
-          className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>Add Expense</span>
-        </button>
       </div>
 
       {actionError && (
@@ -356,7 +347,7 @@ export function OwnerExpensesPanel({
         data-sticky-filter-bar="true"
         className="sticky top-0 z-20 shrink-0 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] space-y-2"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -364,7 +355,7 @@ export function OwnerExpensesPanel({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search expense title, category, or note..."
-              className="w-full h-9 pl-9 pr-8 text-xs bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
+              className="w-full h-9 pl-9 pr-8 text-xs bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
             />
             {searchQuery && (
               <button
@@ -378,33 +369,45 @@ export function OwnerExpensesPanel({
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
-            {(
-              [
-                { id: 'today', label: 'Today' },
-                { id: '7d', label: '7 Days' },
-                { id: '30d', label: '30 Days' },
-                { id: 'all', label: 'All' },
-              ] as Array<{ id: DateRangeFilter; label: string }>
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setRangeFilter(opt.id)}
-                className={`h-8 px-2.5 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
-                  rangeFilter === opt.id
-                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                    : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            onClick={openAddSheet}
+            className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Add<span className="hidden sm:inline"> Expense</span>
+            </span>
+          </button>
         </div>
 
-        {/* Category Filter Strip */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        {/* Date Range & Category Filter Strip */}
+        <div className="-mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {(
+            [
+              { id: 'today', label: 'Today' },
+              { id: '7d', label: '7 Days' },
+              { id: '30d', label: '30 Days' },
+              { id: 'all', label: 'All' },
+            ] as Array<{ id: DateRangeFilter; label: string }>
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setRangeFilter(opt.id)}
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
+                rangeFilter === opt.id
+                  ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                  : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <span
+            aria-hidden="true"
+            className="h-4 w-px bg-[#DFDDD6] dark:bg-white/[0.1] shrink-0 mx-0.5"
+          />
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}

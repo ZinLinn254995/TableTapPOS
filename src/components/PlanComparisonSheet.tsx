@@ -81,6 +81,7 @@ export function PlanComparisonSheet({
       { label: formatLimit(plan.maxShops, 'restaurants'), enabled: plan.maxShops !== 0 },
       { label: formatLimit(plan.maxTablesPerShop, 'tables / shop'), enabled: plan.maxTablesPerShop !== 0 },
       { label: formatLimit(plan.maxMenuItemsPerShop, 'dishes / shop'), enabled: plan.maxMenuItemsPerShop !== 0 },
+      { label: formatLimit(plan.maxOrderLinksPerShop, 'online order links / shop'), enabled: plan.maxOrderLinksPerShop !== 0 },
       {
         label: plan.features.allowCustomGalleryUpload
           ? formatLimit(plan.maxGalleryPhotos, 'custom photo uploads')

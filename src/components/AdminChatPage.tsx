@@ -655,13 +655,13 @@ export function AdminChatPage({
               className="sticky top-0 z-20 shrink-0 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-xl p-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] space-y-2.5"
             >
               <div className="relative">
-                <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={inboxSearch}
                   onChange={(e) => setInboxSearch(e.target.value)}
                   placeholder="Search customer, Gmail, or chat history..."
-                  className="w-full h-10 pl-9 pr-3 text-xs bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
+                  className="w-full h-9 pl-9 pr-8 text-xs bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
                 />
               </div>
 

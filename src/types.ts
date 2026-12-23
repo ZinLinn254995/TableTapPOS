@@ -682,6 +682,8 @@ export interface PlanConfig {
   maxMenuItemsPerShop: number;
   /** -1 means Unlimited (counts custom uploaded photos) */
   maxGalleryPhotos: number;
+  /** -1 means Unlimited */
+  maxOrderLinksPerShop: number;
   features: PlanFeatures;
 }
 
@@ -811,6 +813,7 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
     maxTablesPerShop: 4,
     maxMenuItemsPerShop: 12,
     maxGalleryPhotos: 5,
+    maxOrderLinksPerShop: 4,
     features: {
       allowCustomGalleryUpload: true,
       allowLiveServiceCalls: true,
@@ -831,6 +834,7 @@ export const DEFAULT_PLATFORM_PLANS: PlatformPlansConfig = {
     maxTablesPerShop: -1,
     maxMenuItemsPerShop: -1,
     maxGalleryPhotos: -1,
+    maxOrderLinksPerShop: -1,
     features: {
       allowCustomGalleryUpload: true,
       allowLiveServiceCalls: true,

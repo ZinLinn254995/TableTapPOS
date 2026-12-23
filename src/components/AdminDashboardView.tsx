@@ -130,7 +130,7 @@ const FEATURE_LABELS: Array<{
 ];
 
 const QUOTA_FIELDS: Array<{
-  key: 'maxShops' | 'maxTablesPerShop' | 'maxMenuItemsPerShop' | 'maxGalleryPhotos';
+  key: 'maxShops' | 'maxTablesPerShop' | 'maxMenuItemsPerShop' | 'maxGalleryPhotos' | 'maxOrderLinksPerShop';
   label: string;
   defaultIfFinite: number;
 }> = [
@@ -138,6 +138,7 @@ const QUOTA_FIELDS: Array<{
   { key: 'maxTablesPerShop', label: 'Max Tables per Shop', defaultIfFinite: 10 },
   { key: 'maxMenuItemsPerShop', label: 'Max Dishes per Shop', defaultIfFinite: 25 },
   { key: 'maxGalleryPhotos', label: 'Max Custom Gallery Photos', defaultIfFinite: 15 },
+  { key: 'maxOrderLinksPerShop', label: 'Max Order Links per Shop', defaultIfFinite: 4 },
 ];
 
 export function AdminDashboardView({
@@ -1374,7 +1375,7 @@ export function AdminDashboardView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search name, Gmail, or shop..."
-                  className="w-full h-9 pl-8.5 pr-3 text-xs sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+                  className="w-full h-9 pl-9 pr-8 text-xs bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
                 />
               </div>
 

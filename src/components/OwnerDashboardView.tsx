@@ -1863,6 +1863,8 @@ export function OwnerDashboardView({
               onPreviewOnlineOrder={(linkId) =>
                 onPreviewCustomerMenu(activeShop.id, undefined, 'links', linkId)
               }
+              activePlan={activePlan}
+              onOpenUpgrade={openUpgradeSheet}
             />
           )}
 
@@ -1889,6 +1891,7 @@ export function OwnerDashboardView({
               restaurants={restaurants}
               menuCount={menuItems.length}
               tableCount={tables.length}
+              orderLinkCount={orderLinks.length}
               galleryImages={galleryImages}
               loadingGallery={loadingGallery}
               onGalleryUpdated={handleGalleryUpdated}

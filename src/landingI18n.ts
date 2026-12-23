@@ -216,6 +216,7 @@ export interface LandingCopy {
     formatShops: (count: number) => string;
     formatTables: (count: number) => string;
     formatDishes: (count: number) => string;
+    formatOrderLinks: (count: number) => string;
     formatGallery: (count: number, allowed: boolean) => string;
     featureServiceCalls: string;
     featureQrDownload: string;
@@ -307,8 +308,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
       title: 'ယခုဗားရှင်းတွင် အဓိက တိုးမြှင့်ထားသော အချက်များ',
       bullets: [
         'Pro သက်တမ်းကုန်ပြီးနောက် Graceful Pause တွင် ဒေတာ အနည်းဆုံး ၁၂ လ ထိန်းသိမ်းမှုနှင့် ကြိုတင်အသိပေး Archive မူဝါဒ ထည့်သွင်းထားပါသည်။',
-        'MMK ငွေပေးချေမှုအတွက် စနစ်ချို့ယွင်းမှု ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းပေးမည့် Refund စည်းမျဉ်းကို တိကျစွာ ဖော်ပြထားပါသည်။',
-        'PDPA နှင့်အညီ Support Chat မှတစ်ဆင့် ရက် ၃၀ အတွင်း Data Export နှင့် အကောင့်အပြီးဖျက်သိမ်းခွင့် ထည့်သွင်းထားပါသည်။',
+        'Online Order Link များ (အမည်၊ ဖုန်းနံပါတ်၊ ပို့ဆောင်ရန်လိပ်စာ/Maps လင့်ခ်)၊ Expense မှတ်တမ်းနှင့် Browser အသိပေးချက် (Notifications) ဆိုင်ရာ ကိုယ်ရေးအချက်အလက် ရှင်းလင်းချက်များ ဖြည့်စွက်ထားပါသည်။',
+        'Free / Pro Plan ကန့်သတ်ချက်များ (Online Order Link Free=4 / Pro=Unlimited)၊ MMK ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းမှုနှင့် PDPA Data Export/Delete အခွင့်အရေးများကို တိကျစွာ ဖော်ပြထားပါသည်။',
       ],
     },
     reconsentBanner: {
@@ -337,19 +338,19 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '၁။ စုဆောင်းသော အချက်အလက်များ',
-            body: 'ဆိုင်ရှင်များအနေဖြင့် Google Sign-In ဖြင့် ဝင်ရောက်သည့်အခါ အမည်နှင့် အီးမေးလ်လိပ်စာတို့ကို အကောင့်အတည်ပြုရန်နှင့် ဆိုင်စီမံခန့်ခွဲရန်အတွက်သာ သိမ်းဆည်းပါသည်။ ဧည့်သည်များသည် QR စကင်န်ဖတ်၍ မှာယူရာတွင် ကိုယ်ရေးအကောင့်ဖွင့်ရန် မလိုအပ်ဘဲ မှာယူသည့် ဟင်းပွဲနှင့် စားပွဲနံပါတ်ကိုသာ သက်ဆိုင်ရာဆိုင်၏ မီးဖိုချောင်သို့ ပေးပို့ပါသည်။',
+            body: 'ဆိုင်ရှင်များအနေဖြင့် Google Sign-In ဖြင့် ဝင်ရောက်သည့်အခါ အမည်နှင့် အီးမေးလ်လိပ်စာတို့ကို အကောင့်အတည်ပြုရန်နှင့် ဆိုင်စီမံခန့်ခွဲရန်အတွက်သာ သိမ်းဆည်းပါသည်။ ဆိုင်တွင်း QR စကင်န်ဖတ်၍ မှာယူသော ဧည့်သည်များသည် အကောင့်ဖွင့်ရန် မလိုအပ်ဘဲ မှာယူသည့် ဟင်းပွဲနှင့် စားပွဲနံပါတ်ကိုသာ ပေးပို့ပါသည်။ Online Order Link မှတစ်ဆင့် ပို့ဆောင်ရန် (Delivery) မှာယူသော ဧည့်သည်များအတွက်မူ အော်ဒါပို့ဆောင်ပေးနိုင်ရန် ဧည့်သည်ထည့်သွင်းသော အမည်၊ ဖုန်းနံပါတ်၊ ပို့ဆောင်ရန်လိပ်စာ (သို့မဟုတ် Google Maps လင့်ခ်) နှင့် မှတ်ချက်တို့ကို သက်ဆိုင်ရာဆိုင်ထံသို့သာ ပေးပို့ပါသည်။',
           },
           {
             heading: '၂။ ဒေတာအသုံးပြုမှုနှင့် ပြင်ပသို့ မမျှဝေခြင်း',
-            body: 'စုဆောင်းထားသော ဆိုင်မီနူး၊ အော်ဒါမှတ်တမ်း၊ နေ့စဉ်ရောင်းအားခွဲခြမ်းစိတ်ဖြာမှု (Sales Analytics) နှင့် Support Chat အချက်အလက်များကို ဝန်ဆောင်မှုပေးရန်နှင့် နည်းပညာပံ့ပိုးမှုပေးရန်အတွက်သာ အသုံးပြုပါသည်။ မည်သည့် ပြင်ပကြော်ငြာကုမ္ပဏီ သို့မဟုတ် တတိယအဖွဲ့အစည်းထံသို့မျှ ရောင်းချခြင်း၊ ငှားရမ်းခြင်း မပြုပါ။',
+            body: 'စုဆောင်းထားသော ဆိုင်မီနူး၊ အော်ဒါမှတ်တမ်း၊ Online Order Link များ၊ ဆိုင်အသုံးစရိတ်မှတ်တမ်း (Expenses)၊ နေ့စဉ်ရောင်းအား/အမြတ် ခွဲခြမ်းစိတ်ဖြာမှု (Sales Analytics) နှင့် Support Chat အချက်အလက်များကို ဝန်ဆောင်မှုပေးရန်နှင့် နည်းပညာပံ့ပိုးမှုပေးရန်အတွက်သာ အသုံးပြုပါသည်။ မည်သည့် ပြင်ပကြော်ငြာကုမ္ပဏီ သို့မဟုတ် တတိယအဖွဲ့အစည်းထံသို့မျှ ရောင်းချခြင်း၊ ငှားရမ်းခြင်း မပြုပါ။',
           },
           {
             heading: '၃။ ဒေတာပိုင်ဆိုင်မှုနှင့် ဖျက်ပစ်ပိုင်ခွင့်',
-            body: 'ဆိုင်ရှင်များသည် မိမိတို့ထည့်သွင်းထားသော ဆိုင်အချက်အလက်၊ မီနူး၊ စားပွဲဒေတာနှင့် ရောင်းအားမှတ်တမ်းများကို အပြည့်အဝ ပိုင်ဆိုင်ပါသည်။ Order History မှ ဘောက်ချာအဟောင်းများကို Safe Archive (သိမ်းဆည်းဖွက်ထားခြင်း) ပြုလုပ်ပါက History စာရင်းရှင်းလင်းသွားသော်လည်း Analytics ရောင်းအားကိန်းဂဏန်းများ ၁၀၀% မပျက်ဘဲ ကျန်ရှိနေမည်ဖြစ်ပြီး၊ Permanent Delete ဖြင့် အပြီးဖျက်မှသာ History နှင့် Analytics နှစ်ခုလုံးမှ ဖယ်ရှားပေးမည်ဖြစ်ပါသည်။ Settings > My Restaurants မှတစ်ဆင့် ဆိုင်နှင့် ဒေတာအားလုံးကိုလည်း အချိန်မရွေး အပြီးတိုင် ဖျက်ပစ်နိုင်ပါသည်။',
+            body: 'ဆိုင်ရှင်များသည် မိမိတို့ထည့်သွင်းထားသော ဆိုင်အချက်အလက်၊ မီနူး၊ စားပွဲဒေတာ၊ Online Order Link များ၊ အသုံးစရိတ်မှတ်တမ်း (Expenses) နှင့် ရောင်းအားမှတ်တမ်းများကို အပြည့်အဝ ပိုင်ဆိုင်ပါသည်။ Order History မှ ဘောက်ချာအဟောင်းများကို Safe Archive (သိမ်းဆည်းဖွက်ထားခြင်း) ပြုလုပ်ပါက History စာရင်းရှင်းလင်းသွားသော်လည်း Analytics ရောင်းအားကိန်းဂဏန်းများ ၁၀၀% မပျက်ဘဲ ကျန်ရှိနေမည်ဖြစ်ပြီး၊ Permanent Delete ဖြင့် အပြီးဖျက်မှသာ History နှင့် Analytics နှစ်ခုလုံးမှ ဖယ်ရှားပေးမည်ဖြစ်ပါသည်။ Settings > My Restaurants မှတစ်ဆင့် ဆိုင်နှင့် ဒေတာအားလုံးကိုလည်း အချိန်မရွေး အပြီးတိုင် ဖျက်ပစ်နိုင်ပါသည်။',
           },
           {
-            heading: '၄။ လုံခြုံရေးနှင့် Browser Local Storage',
-            body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ Landing Page ဘာသာစကားရွေးချယ်မှု၊ Theme နှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် ယာယီသိမ်းဆည်းပါသည်။',
+            heading: '၄။ လုံခြုံရေး၊ Browser Local Storage နှင့် အသိပေးချက်များ',
+            body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ Landing Page ဘာသာစကားရွေးချယ်မှု၊ Theme၊ အော်ဒါအသံသတိပေးချက် ချိန်ညှိမှုနှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် သိမ်းဆည်းပါသည်။ Browser / System Push Notifications များကို ဆိုင်ရှင်မှ ကိုယ်တိုင် ခွင့်ပြုချက် (Permission) ပေးထားမှသာ အော်ဒါအသစ်နှင့် ဧည့်သည်ခေါ်ဆိုမှုများအတွက် ပြသပေးပါမည်။',
           },
           {
             heading: '၅။ ဒေတာပြန်လည်တောင်းယူခွင့်နှင့် အကောင့်အပြီးဖျက်သိမ်းခွင့် (PDPA)',
@@ -369,7 +370,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '၁။ စီးပွားဖြစ် အသုံးပြုခွင့်လိုင်စင်',
-            body: 'Simple Way Technology Company Limited သည် စာရင်းသွင်းအသုံးပြုသူ ဆိုင်ရှင်များအား ရွေးချယ်ထားသော Free (Today တိုက်ရိုက် Analytics ပါဝင်) သို့မဟုတ် Pro Plan (7D, 30D, All-Time Analytics နှင့် CSV Export ပါဝင်) ကန့်သတ်ချက်များအတွင်း Table Tap စနစ်ကို စီးပွားဖြစ် ဆိုင်လုပ်ငန်းများတွင် အသုံးပြုခွင့် ပေးအပ်ပါသည်။ Application စနစ်မျက်နှာပြင်တစ်ခုလုံးကို English Default ဘာသာစကားဖြင့် တည်ဆောက်ထားပြီး ဆိုင်ရှင်များအနေဖြင့် မီနူးအမည်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။',
+            body: 'Simple Way Technology Company Limited သည် စာရင်းသွင်းအသုံးပြုသူ ဆိုင်ရှင်များအား ရွေးချယ်ထားသော Free (Today တိုက်ရိုက် Analytics နှင့် Online Order Link အများဆုံး ၄ ခု ပါဝင်) သို့မဟုတ် Pro Plan (7D, 30D, All-Time Analytics၊ CSV Export နှင့် Online Order Link အကန့်အသတ်မရှိ ပါဝင်) ကန့်သတ်ချက်များအတွင်း Table Tap စနစ်နှင့် Expense မှတ်တမ်းတင်စနစ်ကို စီးပွားဖြစ် ဆိုင်လုပ်ငန်းများတွင် အသုံးပြုခွင့် ပေးအပ်ပါသည်။ Application စနစ်မျက်နှာပြင်တစ်ခုလုံးကို English Default ဘာသာစကားဖြင့် တည်ဆောက်ထားပြီး ဆိုင်ရှင်များအနေဖြင့် မီနူးအမည်များကို မိမိတို့နှစ်သက်ရာ ဘာသာစကားဖြင့် ထည့်သွင်းအသုံးပြုနိုင်ပါသည်။',
           },
           {
             heading: '၂။ ဆိုင်ရှင်၏ တာဝန်ဝတ္တရားများ',
@@ -385,7 +386,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '၅။ ဝန်ဆောင်မှုတည်ငြိမ်မှုနှင့် ငွေရှင်းမှုတိကျခြင်း',
-            body: 'Cloud စနစ်ကို ၂၄ နာရီ တည်ငြိမ်စွာ အသုံးပြုနိုင်ရန် အကောင်းဆုံး ထိန်းသိမ်းပေးထားသော်လည်း ဆိုင်တွင်း Wi-Fi/အင်တာနက်ပြတ်တောက်မှု သို့မဟုတ် Thermal Printer စက်ချို့ယွင်းမှုများအတွက် ကုမ္ပဏီမှ တာဝန်မယူပါ။ Analytics နေ့စဉ်ရောင်းအားစာရင်းနှင့် CSV Export များသည် ဆိုင်လုပ်ငန်းစီမံခန့်ခွဲမှုအတွက်ဖြစ်ပြီး ဧည့်သည်နှင့် ငွေရှင်းခြင်းဆိုင်ရာ အခွန်နှင့် စာရင်းကိုက်ညီမှုတို့ကို ဆိုင်ရှင်မှသာ အတည်ပြုစီမံရပါမည်။',
+            body: 'Cloud စနစ်ကို ၂၄ နာရီ တည်ငြိမ်စွာ အသုံးပြုနိုင်ရန် အကောင်းဆုံး ထိန်းသိမ်းပေးထားသော်လည်း ဆိုင်တွင်း Wi-Fi/အင်တာနက်ပြတ်တောက်မှု၊ Thermal Printer စက်ချို့ယွင်းမှု သို့မဟုတ် အသုံးပြုသူ၏ Browser Notification ကန့်သတ်ချက်များအတွက် ကုမ္ပဏီမှ တာဝန်မယူပါ။ Analytics ရောင်းအား/အမြတ်စာရင်း၊ Expense မှတ်တမ်းနှင့် CSV Export များသည် ဆိုင်လုပ်ငန်းစီမံခန့်ခွဲမှုအတွက်ဖြစ်ပြီး ဧည့်သည်နှင့် ငွေရှင်းခြင်းဆိုင်ရာ အခွန်နှင့် စာရင်းကိုက်ညီမှုတို့ကို ဆိုင်ရှင်မှသာ အတည်ပြုစီမံရပါမည်။',
           },
         ],
       },
@@ -397,11 +398,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '၁။ Plan စျေးနှုန်းနှင့် စာရင်းသွင်းခြင်း',
-            body: 'Free နှင့် Pro Plan တို့၏ လစဉ်၊ နှစ်စဉ်နှင့် တစ်သက်တာ (Lifetime) ဈေးနှုန်းများအပြင် ဆိုင်/စားပွဲ/မီနူး ကန့်သတ်ချက်များနှင့် Analytics & CSV Export ခွင့်ပြုချက်များကို Admin Plan Settings မှ သတ်မှတ်ထားသည့်အတိုင်း Landing Page နှင့် Settings တို့တွင် ပွင့်လင်းမြင်သာစွာ ဖော်ပြထားပါသည်။',
+            body: 'Free နှင့် Pro Plan တို့၏ လစဉ်၊ နှစ်စဉ်နှင့် တစ်သက်တာ (Lifetime) ဈေးနှုန်းများအပြင် ဆိုင်/စားပွဲ/မီနူး/Online Order Link/ဓာတ်ပုံ ကန့်သတ်ချက်များနှင့် Analytics & CSV Export ခွင့်ပြုချက်များကို Admin Plan Settings မှ သတ်မှတ်ထားသည့်အတိုင်း Landing Page နှင့် Settings တို့တွင် ပွင့်လင်းမြင်သာစွာ ဖော်ပြထားပါသည်။',
           },
           {
             heading: '၂။ Pro Plan ဖွင့်လှစ်ခြင်းနှင့် သက်တမ်းကုန်ဆုံးခြင်း',
-            body: 'Pro Plan (လစဉ် / နှစ်စဉ် / Lifetime) အသုံးပြုလိုပါက Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် ငွေပေးချေမှုအတည်ပြုပြီး ချက်ချင်းဖွင့်လှစ်နိုင်ပါသည်။ လစဉ် သို့မဟုတ် နှစ်စဉ် Pro သက်တမ်းကုန်ဆုံးသည့်အခါ ထည့်သွင်းထားသော ဆိုင်၊ စားပွဲ၊ ဟင်းပွဲဒေတာနှင့် ရောင်းအား Analytics မှတ်တမ်းအဟောင်းများကို မဖျက်ပစ်ဘဲ Free Plan ကန့်သတ်ချက် (Today Live Analytics) အတွင်းသာ ဆက်လက်ဖွင့်လှစ်ပေးပြီး 7D/30D/All-Time Analytics၊ CSV Export နှင့် ကျော်လွန်နေသော အပိုဆိုင်/စားပွဲ/ဟင်းပွဲများကို သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။',
+            body: 'Pro Plan (လစဉ် / နှစ်စဉ် / Lifetime) အသုံးပြုလိုပါက Dashboard အတွင်းရှိ Admin Support Chat မှတစ်ဆင့် ငွေပေးချေမှုအတည်ပြုပြီး ချက်ချင်းဖွင့်လှစ်နိုင်ပါသည်။ လစဉ် သို့မဟုတ် နှစ်စဉ် Pro သက်တမ်းကုန်ဆုံးသည့်အခါ ထည့်သွင်းထားသော ဆိုင်၊ စားပွဲ၊ ဟင်းပွဲ၊ Online Order Link များ၊ Expense မှတ်တမ်းနှင့် ရောင်းအား Analytics မှတ်တမ်းအဟောင်းများကို မဖျက်ပစ်ဘဲ Free Plan ကန့်သတ်ချက် (Today Live Analytics) အတွင်းသာ ဆက်လက်ဖွင့်လှစ်ပေးပြီး 7D/30D/All-Time Analytics၊ CSV Export၊ Link အသစ်ဖန်တီးခွင့်နှင့် ကျော်လွန်နေသော အပိုဆိုင်/စားပွဲ/ဟင်းပွဲများကို သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။',
           },
           {
             heading: '၃။ ပယ်ဖျက်ခြင်းနှင့် ငွေပြန်အမ်းခြင်း စည်းမျဉ်း',
@@ -429,11 +430,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '၁။ ခွင့်ပြုထားသော စီးပွားရေးလုပ်ငန်းများ',
-            body: 'Table Tap ကို တရားဝင် စားသောက်ဆိုင်များ၊ ကော်ဖီဆိုင်များ၊ လက်ဖက်ရည်ဆိုင်များ၊ Bar နှင့် Food Court လုပ်ငန်းများတွင် ဧည့်သည်မီနူးနှင့် အော်ဒါစီမံခန့်ခွဲမှုအတွက် အသုံးပြုရန် ရည်ရွယ်ပါသည်။',
+            body: 'Table Tap ကို တရားဝင် စားသောက်ဆိုင်များ၊ ကော်ဖီဆိုင်များ၊ လက်ဖက်ရည်ဆိုင်များ၊ Bar နှင့် Food Court လုပ်ငန်းများတွင် ဆိုင်တွင်း QR မီနူးနှင့် Online Delivery/Pickup Order Link အော်ဒါစီမံခန့်ခွဲမှုအတွက် အသုံးပြုရန် ရည်ရွယ်ပါသည်။',
           },
           {
             heading: '၂။ တားမြစ်ထားသော လုပ်ဆောင်ချက်များ',
-            body: 'တရားမဝင် ပစ္စည်းများ ရောင်းချခြင်း၊ မသင့်တော်သော ဓာတ်ပုံ/စာသားများ တင်ခြင်း၊ ပြုပြင်ထားသော သို့မဟုတ် အတုအပပြုလုပ်ထားသော KBZPay / Wave Money ငွေလွှဲစလစ်များ ပေးပို့ခြင်း၊ Plan ကန့်သတ်ချက်များကို နည်းပညာဖြင့် ကျော်လွှားရန် ကြိုးပမ်းခြင်းနှင့် Server ဝန်ပိစေမည့် Spam အော်ဒါပို့ခြင်းများကို တင်းကျပ်စွာ တားမြစ်ပါသည်။ စလစ်အတုပေးပို့မှု တွေ့ရှိပါက အကောင့်ကို ချက်ချင်း ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းပါမည်။',
+            body: 'တရားမဝင် ပစ္စည်းများ ရောင်းချခြင်း၊ မသင့်တော်သော ဓာတ်ပုံ/စာသားများ တင်ခြင်း၊ Online Order Link မှ ရရှိထားသော ဧည့်သည်၏ ဖုန်းနံပါတ်/လိပ်စာကို အော်ဒါပို့ဆောင်မှုမှလွဲ၍ အလွဲသုံးစားပြုခြင်း သို့မဟုတ် Spam မက်ဆေ့ခ်ျပို့ခြင်း၊ ပြုပြင်ထားသော သို့မဟုတ် အတုအပပြုလုပ်ထားသော KBZPay / Wave Money ငွေလွှဲစလစ်များ ပေးပို့ခြင်း၊ Plan ကန့်သတ်ချက်များကို နည်းပညာဖြင့် ကျော်လွှားရန် ကြိုးပမ်းခြင်းနှင့် Server ဝန်ပိစေမည့် Spam အော်ဒါပို့ခြင်းများကို တင်းကျပ်စွာ တားမြစ်ပါသည်။ စလစ်အတုပေးပို့မှု တွေ့ရှိပါက အကောင့်ကို ချက်ချင်း ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းပါမည်။',
           },
           {
             heading: '၃။ စီးပွားဖြစ် နည်းပညာပံ့ပိုးမှုနှင့် ငွေပေးချေမှု အတည်ပြုချိန်',
@@ -457,8 +458,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
       title: 'What changed in this policy update',
       bullets: [
         'Added explicit 12-month Graceful Pause data retention guarantee with prior notice before archiving inactive accounts.',
-        'Clarified MMK billing rules: non-refundable once activated, with 7-day verification for billing or critical technical errors.',
-        'Added PDPA-aligned Data Export and permanent account deletion requests fulfilled within 30 calendar days via Support Chat.',
+        'Disclosed Online Order Link delivery fields (name, phone, address/Maps link), Expense Tracking records, and optional browser order notifications.',
+        'Clarified plan quotas (including Online Order Links: Free=4 / Pro=Unlimited), MMK 7-day verification rules, and 30-day PDPA export/deletion rights.',
       ],
     },
     reconsentBanner: {
@@ -487,19 +488,19 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. Information We Collect',
-            body: 'When shop owners sign in via Google Authentication, we store their verified name and email address solely for account identity, multi-branch ownership, and subscription management. Dining guests do not create accounts; only table codes, ordered items, and optional kitchen notes are transmitted to the restaurant.',
+            body: 'When shop owners sign in via Google Authentication, we store their verified name and email address solely for account identity, multi-branch ownership, and subscription management. Dine-in QR guests do not create accounts; only table codes, ordered items, and optional kitchen notes are transmitted. For online delivery orders placed through shareable Online Order Links, customer-entered name, phone number, delivery address (or optional Google Maps link), and order notes are collected solely so the restaurant can fulfill the order.',
           },
           {
             heading: '2. Purpose & Non-Disclosure',
-            body: 'Merchant menus, order tickets, daily sales analytics, dish/table rollups, archived order records, and support conversations are used strictly to operate Table Tap services and provide customer support. Simple Way Technology Company Limited never sells, rents, or brokers merchant or diner data to third-party advertisers.',
+            body: 'Merchant menus, order tickets, online order links, expense logs, daily sales & profit analytics, dish/table rollups, archived order records, and support conversations are used strictly to operate Table Tap services and provide customer support. Simple Way Technology Company Limited never sells, rents, or brokers merchant or diner data to third-party advertisers.',
           },
           {
             heading: '3. Data Ownership, Safe Archiving & Permanent Deletion',
-            body: 'Merchants retain full ownership of their restaurant profiles, menus, operational orders, and analytics records. Using Safe Archive in Order History hides older receipts from the History tab while preserving 100% of your Sales Analytics totals, whereas Permanent Deletion removes selected orders from both History and Analytics. Owners can also permanently delete any restaurant and its subcollections (menu items, tables, orders, service requests, and archived history) anytime from Settings > My Restaurants.',
+            body: 'Merchants retain full ownership of their restaurant profiles, menus, operational orders, online order links, expense logs, and analytics records. Using Safe Archive in Order History hides older receipts from the History tab while preserving 100% of your Sales Analytics totals, whereas Permanent Deletion removes selected orders from both History and Analytics. Owners can also permanently delete any restaurant and its subcollections (menu items, tables, order links, expenses, orders, service requests, and archived history) anytime from Settings > My Restaurants.',
           },
           {
-            heading: '4. Encryption & Local Storage',
-            body: 'All traffic uses HTTPS encryption with server-forced Firestore security rules. Browser localStorage is used strictly for landing page language selection, interface theme preferences, and temporary guest receipt tracking.',
+            heading: '4. Encryption, Local Storage & Optional Notifications',
+            body: 'All traffic uses HTTPS encryption with server-forced Firestore security rules. Browser localStorage is used strictly for landing page language selection, interface theme preferences, audio alert preferences, and temporary guest receipt tracking. Optional browser/system push notifications run via a local service worker only after explicit permission is granted by the merchant.',
           },
           {
             heading: '5. Data Export & Account Deletion Rights (PDPA Alignment)',
@@ -519,7 +520,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. Commercial License Grant',
-            body: 'Simple Way Technology Company Limited grants subscribing merchants a non-exclusive, non-transferable license to use the Table Tap web application—including live Today analytics on Free or 7D/30D/All-Time analytics and CSV export on Pro—across the shops, tables, menu items, and features permitted by their active plan. The application interface operates in English by default, while merchants may enter menu items and notes in any Unicode script.',
+            body: 'Simple Way Technology Company Limited grants subscribing merchants a non-exclusive, non-transferable license to use the Table Tap web application—including expense logging, live Today analytics and up to 4 Online Order Links on Free, or 7D/30D/All-Time analytics, CSV export, and unlimited Online Order Links on Pro—across the shops, tables, menu items, and features permitted by their active plan. The application interface operates in English by default, while merchants may enter menu items and notes in any Unicode script.',
           },
           {
             heading: '2. Merchant Obligations',
@@ -535,7 +536,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '5. Platform Availability, Analytics & Pricing Accuracy',
-            body: 'While we maintain high-availability cloud hosting, Simple Way Technology Company Limited is not liable for dining room Wi-Fi outages, local ISP disruptions, or third-party thermal printer hardware faults. Sales Analytics dashboards, daily revenue rollups, and CSV exports are provided as operational reporting tools; merchants remain responsible for verifying order totals, statutory tax filings, and final payment collection.',
+            body: 'While we maintain high-availability cloud hosting, Simple Way Technology Company Limited is not liable for dining room Wi-Fi outages, local ISP disruptions, third-party thermal printer hardware faults, or browser/OS notification restrictions. Sales Analytics dashboards, Expense/Net Profit calculations, daily revenue rollups, and CSV exports are provided as operational reporting tools; merchants remain responsible for verifying order totals, statutory tax filings, and final payment collection.',
           },
         ],
       },
@@ -547,11 +548,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. Live Pricing & Plan Quotas',
-            body: 'Monthly, yearly, and one-time Lifetime pricing in MMK—along with shop, table, menu item, gallery quotas, and Multi-Day Analytics / CSV Export toggles—reflect the active rates published in the platform Admin Plan Settings.',
+            body: 'Monthly, yearly, and one-time Lifetime pricing in MMK—along with shop, table, menu item, online order link, gallery quotas, and Multi-Day Analytics / CSV Export toggles—reflect the active rates published in the platform Admin Plan Settings.',
           },
           {
             heading: '2. Activation, Renewal & Expiry',
-            body: 'Pro plan upgrades (Monthly, Yearly, or Lifetime) are confirmed directly through the in-dashboard Admin Support Chat. If a timed paid period expires without renewal, all existing restaurant records, order history, and historical sales analytics stay safely preserved while guest ordering returns to Free plan limits, multi-day analytics & CSV export pause back to Today live metrics, and excess shops, tables, or dishes remain temporarily paused until renewal.',
+            body: 'Pro plan upgrades (Monthly, Yearly, or Lifetime) are confirmed directly through the in-dashboard Admin Support Chat. If a timed paid period expires without renewal, all existing restaurant records, online order links, expense logs, order history, and historical sales analytics stay safely preserved while guest ordering returns to Free plan limits, multi-day analytics & CSV export pause back to Today live metrics, creating new order links beyond the Free quota pauses, and excess shops, tables, or dishes remain temporarily paused until renewal.',
           },
           {
             heading: '3. Cancellation & Refunds',
@@ -579,11 +580,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. Permitted Hospitality Operations',
-            body: 'Table Tap is designed exclusively for legitimate restaurants, cafes, teahouses, bars, bakeries, and food courts operating dine-in or pickup QR ordering.',
+            body: 'Table Tap is designed exclusively for legitimate restaurants, cafes, teahouses, bars, bakeries, and food courts operating dine-in QR ordering or shareable online delivery/pickup order links.',
           },
           {
             heading: '2. Prohibited Conduct',
-            body: 'Users must not list prohibited or illegal goods, upload abusive media, submit forged or altered KBZPay/Wave Money payment screenshots, conduct automated scraping, generate fake spam orders, or attempt unauthorized access to another merchant’s tenant data. Fraudulent payment slips result in immediate suspension or termination.',
+            body: 'Users must not list prohibited or illegal goods, upload abusive media, misuse or spam customer phone numbers or delivery addresses collected via Online Order Links, submit forged or altered KBZPay/Wave Money payment screenshots, conduct automated scraping, generate fake spam orders, or attempt unauthorized access to another merchant’s tenant data. Fraudulent payment slips result in immediate suspension or termination.',
           },
           {
             heading: '3. Commercial Merchant Support & Verification Hours',
@@ -607,8 +608,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
       title: 'สรุปการอัปเดตในนโยบายฉบับนี้',
       bullets: [
         'เพิ่มการรับประกันเก็บข้อมูลในสถานะ Graceful Pause อย่างน้อย 12 เดือน พร้อมแจ้งเตือนล่วงหน้าก่อนจัดเก็บถาวร',
-        'ระบุความชัดเจนเรื่องค่าบริการ MMK ที่เปิดใช้งานแล้ว และสิทธิ์ตรวจสอบกรณีระบบขัดข้องหรือเรียกเก็บผิดพลาดภายใน 7 วัน',
-        'เพิ่มสิทธิ์การขอส่งออกข้อมูล (Data Export) และการลบบัญชีถาวรตามแนวทาง PDPA ผ่าน Support Chat ภายใน 30 วัน',
+        'ระบุรายละเอียดข้อมูลการจัดส่งจาก Online Order Link (ชื่อ เบอร์โทร ที่อยู่/ลิงก์ Maps) บันทึกค่าใช้จ่าย (Expenses) และการแจ้งเตือนผ่านเบราว์เซอร์',
+        'ระบุความชัดเจนของโควตาแพ็กเกจ (รวม Online Order Link Free=4 / Pro=ไม่จำกัด) การตรวจสอบ MMK 7 วัน และสิทธิ์ Data Export/ลบข้อมูลตาม PDPA ภายใน 30 วัน',
       ],
     },
     reconsentBanner: {
@@ -637,19 +638,19 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. ข้อมูลที่เราจัดเก็บ',
-            body: 'เมื่อเจ้าของร้านเข้าสู่ระบบด้วย Google ระบบจะจัดเก็บชื่อและอีเมลเพื่อยืนยันตัวตนและจัดการสิทธิ์ร้านค้าเท่านั้น สำหรับลูกค้าที่สแกน QR บนโต๊ะไม่จำเป็นต้องสมัครบัญชี ระบบส่งเฉพาะหมายเลขโต๊ะ รายการอาหาร และหมายเหตุถึงห้องครัวของร้านนั้นๆ',
+            body: 'เมื่อเจ้าของร้านเข้าสู่ระบบด้วย Google ระบบจะจัดเก็บชื่อและอีเมลเพื่อยืนยันตัวตนและจัดการสิทธิ์ร้านค้าเท่านั้น สำหรับลูกค้าที่สแกน QR บนโต๊ะไม่จำเป็นต้องสมัครบัญชี ระบบส่งเฉพาะหมายเลขโต๊ะ รายการอาหาร และหมายเหตุถึงห้องครัวของร้านนั้นๆ ส่วนคำสั่งซื้อเดลิเวอรีผ่าน Online Order Link จะเก็บชื่อ เบอร์โทรศัพท์ ที่อยู่จัดส่ง (หรือลิงก์ Google Maps) และหมายเหตุที่ลูกค้ากรอกไว้เพื่อใช้จัดส่งให้ลูกค้าเท่านั้น',
           },
           {
             heading: '2. วัตถุประสงค์และการไม่เปิดเผยข้อมูล',
-            body: 'ข้อมูลเมนู ออเดอร์ ข้อมูลวิเคราะห์ยอดขายรายวัน (Sales Analytics) ประวัติออเดอร์ที่จัดเก็บ และแชตช่วยเหลือใช้เพื่อการให้บริการและสนับสนุนการใช้งาน Table Tap เท่านั้น Simple Way Technology Company Limited จะไม่จำหน่าย ให้เช่า หรือเผยแพร่ข้อมูลแก่ผู้ลงโฆษณาภายนอก',
+            body: 'ข้อมูลเมนู ออเดอร์ ลิงก์สั่งออนไลน์ บันทึกค่าใช้จ่าย (Expenses) ข้อมูลวิเคราะห์ยอดขายและกำไร (Sales Analytics) ประวัติออเดอร์ที่จัดเก็บ และแชตช่วยเหลือใช้เพื่อการให้บริการและสนับสนุนการใช้งาน Table Tap เท่านั้น Simple Way Technology Company Limited จะไม่จำหน่าย ให้เช่า หรือเผยแพร่ข้อมูลแก่ผู้ลงโฆษณาภายนอก',
           },
           {
             heading: '3. กรรมสิทธิ์ การจัดเก็บอย่างปลอดภัย และสิทธิ์ในการลบข้อมูล',
-            body: 'เจ้าของร้านเป็นเจ้าของข้อมูลร้าน เมนู ประวัติออเดอร์ และข้อมูล Analytics ทั้งหมด การใช้ฟีเจอร์ Safe Archive ในหน้า Order History จะซ่อนบิลเก่าออกจากหน้า History โดยยังคงตัวเลขยอดขายใน Analytics ไว้ครบถ้วน 100% ส่วนการลบถาวร (Permanent Delete) จะลบข้อมูลที่เลือกออกจากทั้ง History และ Analytics นอกจากนี้สามารถลบร้านและข้อมูลย่อยทั้งหมดออกจากระบบได้ถาวรทุกเมื่อผ่าน Settings > My Restaurants',
+            body: 'เจ้าของร้านเป็นเจ้าของข้อมูลร้าน เมนู ลิงก์สั่งออนไลน์ บันทึกค่าใช้จ่าย ประวัติออเดอร์ และข้อมูล Analytics ทั้งหมด การใช้ฟีเจอร์ Safe Archive ในหน้า Order History จะซ่อนบิลเก่าออกจากหน้า History โดยยังคงตัวเลขยอดขายใน Analytics ไว้ครบถ้วน 100% ส่วนการลบถาวร (Permanent Delete) จะลบข้อมูลที่เลือกออกจากทั้ง History และ Analytics นอกจากนี้สามารถลบร้านและข้อมูลย่อยทั้งหมดออกจากระบบได้ถาวรทุกเมื่อผ่าน Settings > My Restaurants',
           },
           {
-            heading: '4. การเข้ารหัสและการจัดเก็บในเบราว์เซอร์',
-            body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษาของหน้าแรก ธีมสี และใบเสร็จออเดอร์ชั่วคราวของลูกค้า',
+            heading: '4. การเข้ารหัส การจัดเก็บในเบราว์เซอร์ และการแจ้งเตือน',
+            body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษาของหน้าแรก ธีมสี ค่าเสียงแจ้งเตือน และใบเสร็จออเดอร์ชั่วคราวของลูกค้า การแจ้งเตือนผ่านเบราว์เซอร์/ระบบ (Push Notifications) จะทำงานเฉพาะเมื่อเจ้าของร้านอนุญาตสิทธิ์ด้วยตนเองเท่านั้น',
           },
           {
             heading: '5. สิทธิ์ในการขอรับข้อมูลและการลบบัญชีถาวร (PDPA)',
@@ -669,7 +670,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. สิทธิ์การใช้งานเชิงพาณิชย์',
-            body: 'Simple Way Technology Company Limited มอบสิทธิ์การใช้งานระบบ Table Tap รวมถึง Analytics ยอดขายแบบเรียลไทม์ (Today สำหรับ Free หรือ 7D/30D/All-Time และ CSV สำหรับ Pro) แก่เจ้าของร้านตามขอบเขตจำนวนร้าน โต๊ะ รายการอาหาร และฟีเจอร์ของแพ็กเกจที่ใช้งานอยู่ โดยอินเทอร์เฟซใช้ภาษาอังกฤษเป็นค่าเริ่มต้น และร้านค้าสามารถกรอกชื่อเมนูหรือหมายเหตุเป็นภาษาใดก็ได้',
+            body: 'Simple Way Technology Company Limited มอบสิทธิ์การใช้งานระบบ Table Tap รวมถึงการบันทึกค่าใช้จ่าย (Expenses) Analytics ยอดขายแบบเรียลไทม์ และลิงก์สั่งออนไลน์ (Free: Today + สูงสุด 4 ลิงก์ หรือ Pro: 7D/30D/All-Time, CSV Export + ไม่จำกัดลิงก์) แก่เจ้าของร้านตามขอบเขตจำนวนร้าน โต๊ะ รายการอาหาร และฟีเจอร์ของแพ็กเกจที่ใช้งานอยู่ โดยอินเทอร์เฟซใช้ภาษาอังกฤษเป็นค่าเริ่มต้น และร้านค้าสามารถกรอกชื่อเมนูหรือหมายเหตุเป็นภาษาใดก็ได้',
           },
           {
             heading: '2. ความรับผิดชอบของผู้ประกอบการ',
@@ -685,7 +686,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '5. ความเสถียรของระบบ รายงาน Analytics และความถูกต้องในการคิดเงิน',
-            body: 'บริษัทดูแลระบบคลาวด์ให้พร้อมใช้งานอย่างเต็มความสามารถ แต่ไม่รับผิดชอบต่อปัญหาอินเทอร์เน็ตภายในร้านหรือความขัดข้องของเครื่องพิมพ์ความร้อน รายงาน Sales Analytics รายวันและไฟล์ส่งออก CSV จัดทำขึ้นเพื่อช่วยบริหารจัดการร้าน โดยเจ้าของร้านเป็นผู้ตรวจสอบความถูกต้องของยอดบิล ภาษี และเอกสารทางบัญชีด้วยตนเอง',
+            body: 'บริษัทดูแลระบบคลาวด์ให้พร้อมใช้งานอย่างเต็มความสามารถ แต่ไม่รับผิดชอบต่อปัญหาอินเทอร์เน็ตภายในร้าน ความขัดข้องของเครื่องพิมพ์ความร้อน หรือข้อจำกัดการแจ้งเตือนของเบราว์เซอร์/อุปกรณ์ รายงาน Sales Analytics รายวัน การคำนวณกำไรสุทธิจาก Expenses และไฟล์ส่งออก CSV จัดทำขึ้นเพื่อช่วยบริหารจัดการร้าน โดยเจ้าของร้านเป็นผู้ตรวจสอบความถูกต้องของยอดบิล ภาษี และเอกสารทางบัญชีด้วยตนเอง',
           },
         ],
       },
@@ -697,11 +698,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. อัตราค่าบริการและโควตาแพ็กเกจ',
-            body: 'ราคาแพ็กเกจแบบรายเดือน รายปี และตลอดชีพ (Lifetime) ในสกุลเงิน MMK รวมถึงโควตาจำนวนร้าน โต๊ะ เมนู ภาพถ่าย และสิทธิ์ใช้งาน Multi-Day Analytics & CSV Export แสดงผลตรงตามค่าที่กำหนดล่าสุดในระบบ Admin Plan Settings',
+            body: 'ราคาแพ็กเกจแบบรายเดือน รายปี และตลอดชีพ (Lifetime) ในสกุลเงิน MMK รวมถึงโควตาจำนวนร้าน โต๊ะ เมนู ลิงก์สั่งออนไลน์ ภาพถ่าย และสิทธิ์ใช้งาน Multi-Day Analytics & CSV Export แสดงผลตรงตามค่าที่กำหนดล่าสุดในระบบ Admin Plan Settings',
           },
           {
             heading: '2. การเปิดใช้งานและการหมดอายุ',
-            body: 'การอัปเกรดหรือต่ออายุ Pro Plan (รายเดือน / รายปี / ตลอดชีพ) ดำเนินการผ่าน Admin Support Chat ภายในแดชบอร์ด หากแพ็กเกจแบบมีกำหนดระยะเวลาหมดอายุ ข้อมูลร้าน เมนู ประวัติออเดอร์ และข้อมูลยอดขาย Analytics เดิมจะไม่ถูกลบ โดยสิทธิ์การใช้งานจะกลับสู่โควตา Free Plan (ดู Analytics แบบเรียลไทม์เฉพาะวันนี้) และฟีเจอร์ 7D/30D/All-Time, CSV รวมถึงร้าน โต๊ะ หรือรายการอาหารที่เกินโควตาจะถูกพักการใช้งานชั่วคราวจนกว่าจะต่ออายุ',
+            body: 'การอัปเกรดหรือต่ออายุ Pro Plan (รายเดือน / รายปี / ตลอดชีพ) ดำเนินการผ่าน Admin Support Chat ภายในแดชบอร์ด หากแพ็กเกจแบบมีกำหนดระยะเวลาหมดอายุ ข้อมูลร้าน เมนู ลิงก์สั่งออนไลน์ บันทึกค่าใช้จ่าย ประวัติออเดอร์ และข้อมูลยอดขาย Analytics เดิมจะไม่ถูกลบ โดยสิทธิ์การใช้งานจะกลับสู่โควตา Free Plan (ดู Analytics แบบเรียลไทม์เฉพาะวันนี้) และฟีเจอร์ 7D/30D/All-Time, CSV การสร้างลิงก์ใหม่เกินโควตา Free รวมถึงร้าน โต๊ะ หรือรายการอาหารที่เกินโควตาจะถูกพักการใช้งานชั่วคราวจนกว่าจะต่ออายุ',
           },
           {
             heading: '3. การยกเลิกและการคืนเงิน',
@@ -729,11 +730,11 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
         clauses: [
           {
             heading: '1. ธุรกิจที่รองรับ',
-            body: 'Table Tap ออกแบบมาสำหรับร้านอาหาร คาเฟ่ ร้านน้ำชา เบเกอรี่ บาร์ และศูนย์อาหารที่ให้บริการสั่งอาหารผ่าน QR อย่างถูกกฎหมาย',
+            body: 'Table Tap ออกแบบมาสำหรับร้านอาหาร คาเฟ่ ร้านน้ำชา เบเกอรี่ บาร์ และศูนย์อาหารที่ให้บริการสั่งอาหารผ่าน QR ในร้านหรือ Online Order Link แบบถูกกฎหมาย',
           },
           {
             heading: '2. พฤติกรรมต้องห้าม',
-            body: 'ห้ามจำหน่ายสินค้าผิดกฎหมาย อัปโหลดสื่อที่ไม่เหมาะสม ส่งสลิปปลอมหรือดัดแปลงสลิป KBZPay/Wave Money ใช้บอตดูดข้อมูล สร้างออเดอร์สแปม หรือพยายามเข้าถึงข้อมูลของร้านค้าอื่นโดยไม่ได้รับอนุญาต การส่งสลิปปลอมจะถูกระงับหรือยกเลิกบัญชีทันที',
+            body: 'ห้ามจำหน่ายสินค้าผิดกฎหมาย อัปโหลดสื่อที่ไม่เหมาะสม นำเบอร์โทรหรือที่อยู่จัดส่งของลูกค้าจาก Online Order Link ไปใช้ในทางที่ผิดหรือส่งสแปม ส่งสลิปปลอมหรือดัดแปลงสลิป KBZPay/Wave Money ใช้บอตดูดข้อมูล สร้างออเดอร์สแปม หรือพยายามเข้าถึงข้อมูลของร้านค้าอื่นโดยไม่ได้รับอนุญาต การส่งสลิปปลอมจะถูกระงับหรือยกเลิกบัญชีทันที',
           },
           {
             heading: '3. การสนับสนุนลูกค้าธุรกิจและเวลาตรวจสอบการชำระเงิน',
@@ -1039,9 +1040,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
         {
           num: '03',
-          title: 'လူကျချိန် အော်ဒါမလွတ်ဘဲ ရောင်းအားနှင့် Analytics စောင့်ကြည့်နိုင်မှု',
+          title: 'အော်ဒါမလွတ်ဘဲ ရောင်းအား၊ Expense နှင့် အသားတင်အမြတ် စောင့်ကြည့်နိုင်မှု',
           description:
-            'ဝိတ်တာမနိုင်လို့ ဧည့်သည်စိတ်ပျက်ပြန်ထွက်သွားတာမျိုး မဖြစ်တော့ဘဲ စားပွဲအဝင်အထွက် မြန်လာသလို နေ့စဉ်ဝင်ငွေနှင့် ရောင်းအားကောင်းဟင်းပွဲများကို Analytics မှ တိုက်ရိုက်စစ်ဆေးနိုင်ပါသည်။',
+            'လူကျချိန် စားပွဲအဝင်အထွက် မြန်ဆန်ပြီး Online Order Link များမှပါ Delivery အော်ဒါလက်ခံနိုင်သလို နေ့စဉ်ဝင်ငွေ၊ အသုံးစရိတ် (Expenses) နှင့် အသားတင်အမြတ်ကို Analytics မှ တိုက်ရိုက်စစ်ဆေးနိုင်ပါသည်။',
         },
         {
           num: '04',
@@ -1101,6 +1102,10 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         count < 0 ? 'စားပွဲအရေအတွက် အကန့်အသတ်မရှိ QR ထုတ်နိုင်မှု' : `တစ်ဆိုင်လျှင် စားပွဲ ${count} ဝိုင်းအထိ QR ထုတ်နိုင်မှု`,
       formatDishes: (count) =>
         count < 0 ? 'ဟင်းပွဲအရေအတွက် အကန့်အသတ်မရှိ' : `တစ်ဆိုင်လျှင် ဟင်းပွဲ ${count} မျိုးအထိ`,
+      formatOrderLinks: (count) =>
+        count < 0
+          ? 'အွန်လိုင်းအော်ဒါ Link အကန့်အသတ်မရှိ ဖန်တီးနိုင်မှု'
+          : `တစ်ဆိုင်လျှင် အွန်လိုင်းအော်ဒါ Link ${count} ခုအထိ ဖန်တီးနိုင်မှု`,
       formatGallery: (count, allowed) =>
         !allowed
           ? 'အခြေခံ မီနူးဓာတ်ပုံများသာ အသုံးပြုနိုင်မှု'
@@ -1180,12 +1185,17 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         {
           question: 'Pro Plan သက်တမ်းကုန်သွားပါက ထည့်သွင်းထားသော ဟင်းပွဲ၊ စားပွဲနှင့် ရောင်းအားမှတ်တမ်းများ ပျက်သွားပါသလား။',
           answer:
-            'မပျက်သွားပါ။ Pro Plan သက်တမ်းကုန်ဆုံးသည့်အခါ သင့်ဆိုင်ဒေတာ၊ Order History နှင့် ယခင်ရောင်းအား Analytics မှတ်တမ်းအားလုံးကို လုံခြုံစွာ သိမ်းဆည်းပေးထားပါသည်။ Free Plan ကန့်သတ်ချက်အတွင်းရှိ စားပွဲ၊ ဟင်းပွဲနှင့် Today Live Analytics ကို ဆက်လက်သုံးနိုင်ပြီး 7D/30D/All-Time Analytics၊ CSV Export နှင့် ကျော်လွန်နေသော အပိုင်းများကိုသာ သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။ Monthly, Yearly သို့မဟုတ် Lifetime Plan ဖြင့် အချိန်မရွေး ပြန်ဖွင့်နိုင်ပါသည်။',
+            'မပျက်သွားပါ။ Pro Plan သက်တမ်းကုန်ဆုံးသည့်အခါ သင့်ဆိုင်ဒေတာ၊ Online Order Link များ၊ Expense မှတ်တမ်း၊ Order History နှင့် ယခင်ရောင်းအား Analytics မှတ်တမ်းအားလုံးကို လုံခြုံစွာ သိမ်းဆည်းပေးထားပါသည်။ Free Plan ကန့်သတ်ချက်အတွင်းရှိ စားပွဲ၊ ဟင်းပွဲ၊ Link များနှင့် Today Live Analytics ကို ဆက်လက်သုံးနိုင်ပြီး 7D/30D/All-Time Analytics၊ CSV Export နှင့် ကျော်လွန်နေသော အပိုင်းများကိုသာ သက်တမ်းပြန်မတိုးမချင်း ယာယီပိတ်ထားပေးမည်ဖြစ်ပါသည်။ Monthly, Yearly သို့မဟုတ် Lifetime Plan ဖြင့် အချိန်မရွေး ပြန်ဖွင့်နိုင်ပါသည်။',
         },
         {
-          question: 'Sales Analytics နှင့် Order History Archive လုပ်ခြင်းက ဘယ်လိုအလုပ်လုပ်ပါသလဲ။',
+          question: 'Online Order Links (Delivery/Pickup) နှင့် အရေအတွက် ကန့်သတ်ချက်က ဘယ်လိုလဲ။',
           answer:
-            'Free Plan တွင် ယနေ့ (Today) တိုက်ရိုက်ရောင်းအားနှင့် လူကြိုက်အများဆုံး ဟင်းပွဲများကို ကြည့်နိုင်ပြီး Pro Plan တွင် 7D, 30D, All-Time ဇယားများ၊ နေ့စဉ်ဝင်ငွေစာရင်းနှင့် CSV Export တို့ပါ ရရှိပါမည်။ Order History တွင် ဘောက်ချာအဟောင်းများ များလာပါက Safe Archive ဖြင့် History စာရင်းမှ ဖွက်ထားနိုင်ပြီး Analytics ရောင်းအားကိန်းဂဏန်းများကို ၁၀၀% မထိခိုက်စေဘဲ ထိန်းသိမ်းပေးထားပါသည်။',
+            'Facebook, Viber သို့မဟုတ် Telegram တွင် မျှဝေရန် သက်တမ်းသတ်မှတ်ချက်ပါသော Online Order Link များ ဖန်တီးနိုင်ပြီး ဧည့်သည်က အမည်၊ ဖုန်းနံပါတ်နှင့် ပို့ဆောင်ရန်လိပ်စာ (သို့မဟုတ် Google Maps လင့်ခ်) ထည့်၍ အော်ဒါတင်နိုင်ပါသည်။ Free Plan တွင် တစ်ဆိုင်လျှင် Link 4 ခုအထိ ဖန်တီးနိုင်ပြီး Pro Plan တွင် အကန့်အသတ်မရှိ ဖန်တီးနိုင်ပါသည်။',
+        },
+        {
+          question: 'Sales Analytics၊ Expenses နှင့် Order History Archive လုပ်ခြင်းက ဘယ်လိုအလုပ်လုပ်ပါသလဲ။',
+          answer:
+            'ဆိုင်အသုံးစရိတ်များကို Expenses တွင် မှတ်တမ်းတင်၍ ရောင်းအားနှင့် ချိန်ကိုက်ကာ အသားတင်အမြတ်ကို ကြည့်နိုင်ပါသည်။ Free Plan တွင် ယနေ့ (Today) တိုက်ရိုက်ရောင်းအားနှင့် လူကြိုက်အများဆုံး ဟင်းပွဲများကို ကြည့်နိုင်ပြီး Pro Plan တွင် 7D, 30D, All-Time ဇယားများ၊ နေ့စဉ်ဝင်ငွေစာရင်းနှင့် CSV Export တို့ပါ ရရှိပါမည်။ Order History တွင် ဘောက်ချာအဟောင်းများကို Safe Archive ဖြင့် ဖွက်ထားနိုင်ပြီး Analytics ရောင်းအားကိန်းဂဏန်းများ ၁၀၀% မထိခိုက်ဘဲ ကျန်ရှိနေမည်ဖြစ်ပါသည်။',
         },
         {
           question: 'Landing Page နှင့် App စနစ်တွင် မည်သည့် ဘာသာစကားကို အသုံးပြုထားပါသလဲ။',
@@ -1523,9 +1533,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
         {
           num: '03',
-          title: 'Faster Table Turnover & Live Revenue Analytics',
+          title: 'Online Order Links, Expense Tracking & Net Profit Analytics',
           description:
-            'Guests order the second they sit down during rush hour—driving higher sales while Sales Analytics shows peak hours, top dishes, and daily revenue in real time.',
+            'Turn tables faster during rush hour, accept delivery orders via shareable Online Order Links, and track daily revenue minus expenses in real-time Analytics.',
         },
         {
           num: '04',
@@ -1585,6 +1595,10 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         count < 0 ? 'Unlimited QR-enabled tables' : `Up to ${count} QR tables / shop`,
       formatDishes: (count) =>
         count < 0 ? 'Unlimited digital menu items' : `Up to ${count} dishes / shop`,
+      formatOrderLinks: (count) =>
+        count < 0
+          ? 'Unlimited online order links'
+          : `Up to ${count} online order links / shop`,
       formatGallery: (count, allowed) =>
         !allowed
           ? 'Starter gallery photos only'
@@ -1664,12 +1678,17 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         {
           question: 'What happens to our menu, order history, and analytics if our Pro Plan expires?',
           answer:
-            'Your shop data, order history, and historical sales analytics stay completely safe. When a Pro Plan expires, tables and dishes within the Free quota plus Today live analytics remain active, while 7D/30D/All-Time analytics, CSV export, and excess branches, tables, or dishes gracefully pause without deletion until you renew.',
+            'Your shop data, online order links, expense logs, order history, and historical sales analytics stay completely safe. When a Pro Plan expires, tables, dishes, and links within the Free quota plus Today live analytics remain active, while 7D/30D/All-Time analytics, CSV export, creating new links past the Free limit, and excess branches, tables, or dishes gracefully pause without deletion until you renew.',
         },
         {
-          question: 'How do Sales Analytics and Safe History Archiving work together?',
+          question: 'How do Online Order Links work, and what are the Free vs Pro limits?',
           answer:
-            'Free includes live Today revenue, order totals, and top-dish metrics; Pro unlocks 7D, 30D, and All-Time trends, daily summary rollups, and 1-click CSV export. When your Order History grows large, Safe Archive hides older receipts from the History tab while preserving 100% of your Sales Analytics figures—whereas Permanent Delete removes records from both.',
+            'Create shareable ordering links with custom expiry times (1 hour to No expiry) for Facebook, Viber, or Telegram delivery orders. Customers enter their name, phone number, and delivery address (or Google Maps link) directly on your menu. Free Plan includes up to 4 online order links per shop, while Pro Plan unlocks unlimited links.',
+        },
+        {
+          question: 'How do Expense Tracking, Sales Analytics, and Safe History Archiving work together?',
+          answer:
+            'Log daily shop costs in Expenses to track real Net Profit alongside live sales. Free includes live Today revenue, order totals, and top-dish metrics; Pro unlocks 7D, 30D, and All-Time trends, daily summary rollups, and 1-click CSV export. When your Order History grows large, Safe Archive hides older receipts while preserving 100% of your Sales Analytics figures—whereas Permanent Delete removes records from both.',
         },
         {
           question: 'Which languages are used on the landing page versus inside the app?',
@@ -2001,9 +2020,9 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         },
         {
           num: '03',
-          title: 'หมุนเวียนโต๊ะไว พร้อมดูยอดขาย Analytics แบบเรียลไทม์',
+          title: 'รับออเดอร์ออนไลน์ บันทึกค่าใช้จ่าย และดูกำไรสุทธิแบบเรียลไทม์',
           description:
-            'ลูกค้าสั่งได้ทันทีที่นั่งโต๊ะ หมุนเวียนโต๊ะได้เร็วขึ้น พร้อมติดตามช่วงเวลาพีค เมนูทำเงิน และยอดขายรายวันผ่าน Analytics ได้ตลอดเวลา',
+            'หมุนเวียนโต๊ะได้ไวขึ้น รับออเดอร์เดลิเวอรีผ่าน Online Order Link พร้อมบันทึกค่าใช้จ่ายรายวัน (Expenses) เพื่อดูยอดขายและกำไรสุทธิใน Analytics ได้ตลอดเวลา',
         },
         {
           num: '04',
@@ -2063,6 +2082,10 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         count < 0 ? 'สร้าง QR ประจำโต๊ะได้ไม่จำกัดจำนวน' : `สร้าง QR ได้สูงสุด ${count} โต๊ะ / ร้าน`,
       formatDishes: (count) =>
         count < 0 ? 'เพิ่มรายการเมนูได้ไม่จำกัด' : `เพิ่มรายการเมนูได้สูงสุด ${count} รายการ / ร้าน`,
+      formatOrderLinks: (count) =>
+        count < 0
+          ? 'สร้างลิงก์สั่งออนไลน์ได้ไม่จำกัด'
+          : `สร้างลิงก์สั่งออนไลน์ได้สูงสุด ${count} ลิงก์ / ร้าน`,
       formatGallery: (count, allowed) =>
         !allowed
           ? 'ใช้ได้เฉพาะคลังภาพเริ่มต้น'
@@ -2142,12 +2165,17 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
         {
           question: 'หากแพ็กเกจ Pro หมดอายุ ข้อมูลเมนู โต๊ะ และสถิติยอดขายจะหายหรือไม่',
           answer:
-            'ข้อมูลร้านค้า ประวัติออเดอร์ และสถิติยอดขาย Analytics เดิมจะไม่สูญหายครับ เมื่อแพ็กเกจ Pro หมดอายุ โต๊ะ เมนูในโควตา Free และ Analytics วันนี้แบบเรียลไทม์ยังใช้งานได้ตามปกติ ส่วนรายงาน 7D/30D/All-Time, CSV Export และรายการที่เกินโควตา Free จะถูกพักชั่วคราวโดยไม่ถูกลบจนกว่าจะต่ออายุ',
+            'ข้อมูลร้านค้า ลิงก์สั่งออนไลน์ บันทึกค่าใช้จ่าย ประวัติออเดอร์ และสถิติยอดขาย Analytics เดิมจะไม่สูญหายครับ เมื่อแพ็กเกจ Pro หมดอายุ โต๊ะ เมนู และลิงก์ในโควตา Free รวมถึง Analytics วันนี้แบบเรียลไทม์ยังใช้งานได้ตามปกติ ส่วนรายงาน 7D/30D/All-Time, CSV Export การสร้างลิงก์เพิ่มเกินโควตา และรายการที่เกินโควตา Free จะถูกพักชั่วคราวโดยไม่ถูกลบจนกว่าจะต่ออายุ',
         },
         {
-          question: 'ระบบ Sales Analytics และการจัดเก็บประวัติออเดอร์ (Safe Archive) ทำงานอย่างไร',
+          question: 'Online Order Links ทำงานอย่างไร และจำกัดจำนวนเท่าไรในแพ็กเกจ Free/Pro',
           answer:
-            'แพ็กเกจ Free ดูยอดขายและเมนูขายดีของวันนี้ (Today) ได้แบบเรียลไทม์ ส่วน Pro ปลดล็อกกราฟ 7D, 30D, All-Time สรุปยอดรายวัน และส่งออก CSV ในคลิกเดียว ในหน้า Order History เจ้าของร้านสามารถใช้ Safe Archive เพื่อซ่อนบิลเก่าให้หน้าจอดูสะอาดตาโดยไม่กระทบตัวเลขยอดขายใน Analytics เลย (ส่วน Permanent Delete จะลบออกจากทั้งสองหน้า)',
+            'สามารถสร้างลิงก์สั่งอาหารแบบกำหนดวันหมดอายุได้สำหรับแชร์ทาง Facebook, LINE หรือแชตลูกค้า โดยลูกค้ากรอกชื่อ เบอร์โทร และที่อยู่จัดส่ง (หรือลิงก์ Google Maps) ได้ทันที แพ็กเกจ Free สร้างได้สูงสุด 4 ลิงก์ต่อร้าน และแพ็กเกจ Pro สร้างได้ไม่จำกัดครับ',
+        },
+        {
+          question: 'ระบบบันทึกค่าใช้จ่าย (Expenses), Sales Analytics และ Safe Archive ทำงานอย่างไร',
+          answer:
+            'เจ้าของร้านบันทึกต้นทุนรายวันใน Expenses เพื่อดูยอดขายหักค่าใช้จ่ายเป็นกำไรสุทธิได้ทันที แพ็กเกจ Free ดูยอดขายและเมนูขายดีวันนี้ (Today) แบบเรียลไทม์ ส่วน Pro ปลดล็อกกราฟ 7D, 30D, All-Time และส่งออก CSV ในหน้า Order History สามารถใช้ Safe Archive ซ่อนบิลเก่าโดยไม่กระทบตัวเลขยอดขายใน Analytics เลยครับ',
         },
         {
           question: 'หน้าแรกและตัวแอปพลิเคชันใช้งานภาษาใด และพิมพ์เมนูเป็นภาษาไทยได้หรือไม่',

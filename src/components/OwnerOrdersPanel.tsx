@@ -1059,7 +1059,7 @@ export function OwnerOrdersPanel({
     <div className="flex-1 flex flex-col space-y-3">
       {/* Two-Metric Financial Bar */}
       <div className="flex items-center">
-        <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2 w-full sm:w-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2 w-full">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
               Paid Revenue
@@ -1256,13 +1256,13 @@ export function OwnerOrdersPanel({
           {/* Row 1: Single-line Search + Printer + Manage Sheet Trigger */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search order #, table, dish..."
-                className="w-full h-10 pl-9 pr-2.5 text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
+                className="w-full h-9 pl-9 pr-8 text-xs bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
               />
             </div>
 
@@ -1272,7 +1272,7 @@ export function OwnerOrdersPanel({
                 setPrintSheetState({ open: true, order: null, tab: 'setup' })
               }
               title="Wi-Fi / LAN Thermal Printer Setup"
-              className="h-10 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+              className="h-9 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
             >
               <Printer className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="hidden sm:inline">Printer</span>
@@ -1287,9 +1287,9 @@ export function OwnerOrdersPanel({
                 aria-label="Manage or clear history"
                 title="Manage or clear history"
                 onClick={() => setClearMenuMode('options')}
-                className="h-10 w-10 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
+                className="h-9 w-9 sm:w-auto sm:px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold bg-white dark:bg-[#13161D] text-[#4A4E59] dark:text-[#C8CCD6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl transition-colors whitespace-nowrap cursor-pointer shrink-0"
               >
-                <Archive className="w-4 h-4 shrink-0" />
+                <Archive className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">Manage</span>
               </button>
             )}
