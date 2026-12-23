@@ -490,8 +490,8 @@ export function OwnerOrderLinksPanel({
 
   return (
     <div className="flex-1 flex flex-col space-y-3">
-      {/* Top Action & Summary Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* Top Summary Strip */}
+      <div className="flex items-center">
         <div className="inline-flex items-center gap-3 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2">
           <div>
             <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6]">Active Links</p>
@@ -506,34 +506,36 @@ export function OwnerOrderLinksPanel({
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={openCreateSheet}
-          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>Create Link</span>
-        </button>
       </div>
 
-      {/* Sticky Search & Status Filters (pushes Main Header out) */}
+      {/* Sticky Search + Create Link + Status Filters (pushes Main Header out) */}
       <div
         data-sticky-filter-bar="true"
-        className="sticky top-0 z-20 shrink-0 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center gap-2"
+        className="sticky top-0 z-20 shrink-0 -mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 py-2 bg-[#F5F4F0]/92 dark:bg-[#0B0D11]/92 backdrop-blur-xl border-b border-[#E5E3DC]/60 dark:border-white/[0.06] space-y-2.5"
       >
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search link code or customer label..."
-            className="w-full h-10 pl-9 pr-3 text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search link code or label..."
+              className="w-full h-[42px] pl-9 pr-3 text-base sm:text-sm bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 transition-colors"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={openCreateSheet}
+            className="h-[42px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Create Link</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="-mx-3.5 px-3.5 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {(
             [
               { id: 'all', label: `All ${counts.total}` },
@@ -548,10 +550,10 @@ export function OwnerOrderLinksPanel({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`h-9 px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                    : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#9499A6] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40'
+                    : 'bg-transparent text-[#646873] dark:text-[#9499A6] hover:bg-white/70 dark:hover:bg-[#13161D]'
                 }`}
               >
                 {tab.label}

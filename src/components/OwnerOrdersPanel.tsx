@@ -128,7 +128,6 @@ export function OwnerOrdersPanel({
 }: OwnerOrdersPanelProps) {
 
   const [selectedStage, setSelectedStage] = useState<StageFilter>('all');
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'table' | 'online'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'paid' | 'cancelled'>('all');
   const [historyDateFilter, setHistoryDateFilter] = useState('');
@@ -191,7 +190,6 @@ export function OwnerOrdersPanel({
     setShowArchived(false);
     setHistoryStatusFilter('all');
     setHistoryDateFilter('');
-    setSourceFilter('all');
     setDispatchOrder(null);
     setDispatchError(null);
     let cancelled = false;
@@ -225,28 +223,17 @@ export function OwnerOrdersPanel({
     const history: Order[] = [];
     let paidRevenue = 0;
     let openBills = 0;
-    let allActiveCount = 0;
-    let onlineActiveCount = 0;
-    let tableActiveCount = 0;
 
     for (const order of orders) {
-      const isOnline = isOnlineDeliveryOrder(order);
       const isActive =
         order.status === 'pending' ||
         order.status === 'preparing' ||
         order.status === 'ready' ||
         order.status === 'served';
 
-      if (isActive) {
-        allActiveCount += 1;
-        if (isOnline) onlineActiveCount += 1;
-        else tableActiveCount += 1;
-      } else {
+      if (!isActive) {
         history.push(order);
       }
-
-      if (sourceFilter === 'online' && !isOnline) continue;
-      if (sourceFilter === 'table' && isOnline) continue;
 
       if (order.status === 'paid') {
         paidRevenue += order.totalAmount;
@@ -273,13 +260,10 @@ export function OwnerOrdersPanel({
       served,
       history,
       activeCount: pending.length + preparing.length + ready.length + served.length,
-      allActiveCount,
-      onlineActiveCount,
-      tableActiveCount,
       paidRevenue,
       openBills,
     };
-  }, [orders, sourceFilter]);
+  }, [orders]);
 
   const archiveState = useMemo(() => {
     const merged = mergeHistoryArchiveState(restaurant.id, archiveMarkers);
@@ -341,9 +325,6 @@ export function OwnerOrdersPanel({
     const base = showArchived ? archivedHistoryOrders : activeHistoryOrders;
     const q = searchQuery.trim().toLowerCase();
     return base.filter((order) => {
-      const isOnline = isOnlineDeliveryOrder(order);
-      if (sourceFilter === 'online' && !isOnline) return false;
-      if (sourceFilter === 'table' && isOnline) return false;
       if (historyStatusFilter !== 'all' && order.status !== historyStatusFilter) {
         return false;
       }
@@ -366,7 +347,6 @@ export function OwnerOrdersPanel({
     showArchived,
     archivedHistoryOrders,
     activeHistoryOrders,
-    sourceFilter,
     historyStatusFilter,
     historyDateFilter,
     searchQuery,
@@ -729,11 +709,11 @@ export function OwnerOrdersPanel({
     },
     {
       key: 'served',
-      title: sourceFilter === 'online' ? 'On the Way' : sourceFilter === 'table' ? 'To Pay' : 'Served / Delivery',
+      title: 'Served / Delivery',
       items: grouped.served,
       dotColor: 'bg-indigo-500',
       accentText: 'text-indigo-700 dark:text-indigo-400',
-      emptyText: sourceFilter === 'online' ? 'No orders out for delivery' : 'No unpaid served orders',
+      emptyText: 'No unpaid served orders',
     },
   ];
 
@@ -820,43 +800,46 @@ export function OwnerOrdersPanel({
       >
         <div>
           {/* Ticket Header */}
-          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[#EFECE6] dark:border-white/[0.06]">
-            <div className="flex items-center gap-2 min-w-0">
-              <div
-                className={`px-2 py-0.5 rounded-lg border font-mono text-xs sm:text-sm font-bold tracking-tight shrink-0 tabular-nums ${stageStyle.tableTile}`}
-              >
-                {order.tableCode}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
-                    {order.orderNumber}
-                  </span>
-                  {isDelivery && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 text-[10px] font-bold uppercase tracking-wide shrink-0">
-                      <Bike className="w-2.5 h-2.5 shrink-0" />
-                      <span>Delivery</span>
-                    </span>
-                  )}
-                  {order.guestLabel && (
-                    <span className="text-xs text-[#646873] dark:text-[#9499A6] truncate">
-                      · {order.guestLabel}
-                    </span>
-                  )}
+          <div className="space-y-1.5 pb-2.5 border-b border-[#EFECE6] dark:border-white/[0.06]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <div
+                  className={`px-2 py-0.5 rounded-lg border font-mono text-xs sm:text-sm font-bold tracking-tight shrink-0 tabular-nums whitespace-nowrap ${stageStyle.tableTile}`}
+                >
+                  {order.tableCode}
                 </div>
-                <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
-                  {formatClockTime(order)} · {itemCount} {t.itemsCount}
-                </p>
+                {isDelivery && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 text-[10px] font-bold uppercase tracking-wide shrink-0 whitespace-nowrap">
+                    <Bike className="w-2.5 h-2.5 shrink-0" />
+                    <span>Delivery</span>
+                  </span>
+                )}
+              </div>
+
+              <div
+                className={`inline-flex items-center gap-1 text-xs font-mono font-semibold tabular-nums shrink-0 whitespace-nowrap ${
+                  isDelayed ? 'text-rose-600 dark:text-rose-400' : 'text-[#646873] dark:text-[#9499A6]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>{formatElapsed(order, nowMs)}</span>
               </div>
             </div>
 
-            <div
-              className={`inline-flex items-center gap-1 text-xs font-mono font-semibold tabular-nums shrink-0 pt-0.5 ${
-                isDelayed ? 'text-rose-600 dark:text-rose-400' : 'text-[#646873] dark:text-[#9499A6]'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>{formatElapsed(order, nowMs)}</span>
+            <div className="space-y-0.5">
+              <div className="flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap">
+                <span className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+                  {order.orderNumber}
+                </span>
+                <span className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums whitespace-nowrap">
+                  · {formatClockTime(order)} · {itemCount} {t.itemsCount}
+                </span>
+              </div>
+              {order.guestLabel && (
+                <p className="text-xs text-[#646873] dark:text-[#9499A6] break-words">
+                  {order.guestLabel}
+                </p>
+              )}
             </div>
           </div>
 
@@ -1074,9 +1057,9 @@ export function OwnerOrdersPanel({
 
   return (
     <div className="flex-1 flex flex-col space-y-3">
-      {/* Two-Metric Financial Bar + Order Source Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2">
+      {/* Two-Metric Financial Bar */}
+      <div className="flex items-center">
+        <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2 w-full sm:w-auto">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
               Paid Revenue
@@ -1093,61 +1076,6 @@ export function OwnerOrdersPanel({
               {formatCurrency(grouped.openBills, restaurant.currency)}
             </p>
           </div>
-        </div>
-
-        <div className="inline-flex items-center gap-1 p-1 bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-xl self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setSourceFilter('all')}
-            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              sourceFilter === 'all'
-                ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
-                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-            }`}
-          >
-            <span>All</span>
-            <span className="font-mono text-[11px] tabular-nums opacity-75">
-              {grouped.allActiveCount}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSourceFilter('table')}
-            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              sourceFilter === 'table'
-                ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
-                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-            }`}
-          >
-            <Utensils className="w-3 h-3 shrink-0" />
-            <span>Tables</span>
-            <span className="font-mono text-[11px] tabular-nums opacity-75">
-              {grouped.tableActiveCount}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSourceFilter('online')}
-            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              sourceFilter === 'online'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-            }`}
-          >
-            <Bike className="w-3.5 h-3.5 shrink-0" />
-            <span>Online</span>
-            <span
-              className={`font-mono text-[11px] font-bold tabular-nums ${
-                sourceFilter === 'online'
-                  ? 'text-white'
-                  : grouped.onlineActiveCount > 0
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'opacity-60'
-              }`}
-            >
-              {grouped.onlineActiveCount}
-            </span>
-          </button>
         </div>
       </div>
 
@@ -1524,51 +1452,67 @@ export function OwnerOrdersPanel({
                           key={order.id}
                           className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 space-y-2"
                         >
-                          <div className="flex items-start justify-between gap-2.5">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] shrink-0">
-                                {order.tableCode}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate tabular-nums flex items-center gap-1.5 flex-wrap">
-                                  <span>{order.orderNumber}</span>
-                                  {isOnlineDeliveryOrder(order) && (
-                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-sans text-[10px] font-bold uppercase">
-                                      <Bike className="w-2.5 h-2.5 shrink-0" />
-                                      <span>Delivery</span>
-                                    </span>
-                                  )}
-                                  {order.guestLabel && (
-                                    <span className="font-sans font-normal text-[#646873] dark:text-[#9499A6]">
-                                      · {order.guestLabel}
-                                    </span>
-                                  )}
-                                </p>
-                                <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
-                                  {formatClockTime(order)}
-                                  {order.riderName ? ` · Rider: ${order.riderName}` : ''}
-                                </p>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span className="px-2 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] shrink-0 whitespace-nowrap">
+                                  {order.tableCode}
+                                </span>
+                                {isOnlineDeliveryOrder(order) && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-sans text-[10px] font-bold uppercase shrink-0 whitespace-nowrap">
+                                    <Bike className="w-2.5 h-2.5 shrink-0" />
+                                    <span>Delivery</span>
+                                  </span>
+                                )}
                               </div>
+
+                              <span
+                                className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 whitespace-nowrap ${
+                                  order.status === 'cancelled'
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-emerald-700 dark:text-emerald-400'
+                                }`}
+                              >
+                                {order.status === 'cancelled' ? (
+                                  <XCircle className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <Banknote className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span>
+                                  {order.status === 'paid' && isOnlineDeliveryOrder(order)
+                                    ? 'Delivered'
+                                    : getStatusLabel(order.status)}
+                                </span>
+                              </span>
                             </div>
 
-                            <span
-                              className={`inline-flex items-center gap-1 text-xs font-semibold shrink-0 ${
-                                order.status === 'cancelled'
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-emerald-700 dark:text-emerald-400'
-                              }`}
-                            >
-                              {order.status === 'cancelled' ? (
-                                <XCircle className="w-3.5 h-3.5 shrink-0" />
-                              ) : (
-                                <Banknote className="w-3.5 h-3.5 shrink-0" />
+                            <div className="space-y-0.5">
+                              <div className="flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap">
+                                <span className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+                                  {order.orderNumber}
+                                </span>
+                                <span className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums whitespace-nowrap">
+                                  · {formatClockTime(order)}
+                                </span>
+                              </div>
+                              {(order.guestLabel || order.riderName) && (
+                                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                                  {order.guestLabel && (
+                                    <span className="font-medium break-words">
+                                      {order.guestLabel}
+                                    </span>
+                                  )}
+                                  {order.guestLabel && order.riderName && (
+                                    <span aria-hidden="true">·</span>
+                                  )}
+                                  {order.riderName && (
+                                    <span className="text-indigo-600 dark:text-indigo-400 font-medium whitespace-nowrap">
+                                      Rider: {order.riderName}
+                                    </span>
+                                  )}
+                                </p>
                               )}
-                              <span>
-                                {order.status === 'paid' && isOnlineDeliveryOrder(order)
-                                  ? 'Delivered'
-                                  : getStatusLabel(order.status)}
-                              </span>
-                            </span>
+                            </div>
                           </div>
 
                           <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">

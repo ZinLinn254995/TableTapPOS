@@ -1796,48 +1796,56 @@ export function CustomerMenuView({
                             className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-4 space-y-3.5 shadow-[0_1px_3px_rgba(20,23,32,0.04)] dark:shadow-none"
                           >
                             {/* Order Header */}
-                            <div className="flex items-start justify-between gap-2.5">
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
-                                  <span>{order.orderNumber}</span>
-                                  <span className="text-[#D8D4CA] dark:text-white/25" aria-hidden="true">
-                                    ·
-                                  </span>
-                                  <span className="text-[#4A4E59] dark:text-[#C8CCD6]">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-1 font-mono text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 px-2 py-0.5 rounded-lg border ${
+                                    isDelivery
+                                      ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20'
+                                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#4A4E59] dark:text-[#C8CCD6] border-[#E5E3DC] dark:border-white/[0.08]'
+                                  }`}
+                                >
+                                  {isDelivery && <Bike className="w-3 h-3 shrink-0" />}
+                                  <span>
                                     {isDelivery ? 'Delivery' : t.tableLabel} {order.tableCode}
                                   </span>
+                                </span>
+
+                                <span
+                                  className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 whitespace-nowrap ${accent.text}`}
+                                >
+                                  {order.status === 'preparing' ? (
+                                    <ChefHat className="w-3.5 h-3.5 shrink-0" />
+                                  ) : order.status === 'served' ? (
+                                    isDelivery ? (
+                                      <Bike className="w-3.5 h-3.5 shrink-0" />
+                                    ) : (
+                                      <Banknote className="w-3.5 h-3.5 shrink-0" />
+                                    )
+                                  ) : (
+                                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <span>{getOrderStatusDisplayLabel(order.status, isDelivery)}</span>
+                                </span>
+                              </div>
+
+                              <div className="space-y-0.5">
+                                <div className="flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap">
+                                  <span className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+                                    {order.orderNumber}
+                                  </span>
+                                  {timeStr && (
+                                    <span className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums whitespace-nowrap">
+                                      · {timeStr}
+                                    </span>
+                                  )}
                                 </div>
-                                {(timeStr || order.guestLabel?.trim()) && (
-                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                                    {timeStr && <span className="shrink-0">{timeStr}</span>}
-                                    {timeStr && order.guestLabel?.trim() && (
-                                      <span aria-hidden="true">·</span>
-                                    )}
-                                    {order.guestLabel?.trim() && (
-                                      <span className="font-sans font-normal whitespace-pre-wrap break-words">
-                                        {order.guestLabel.trim()}
-                                      </span>
-                                    )}
+                                {order.guestLabel?.trim() && (
+                                  <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] break-words">
+                                    {order.guestLabel.trim()}
                                   </p>
                                 )}
                               </div>
-
-                              <span
-                                className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${accent.text}`}
-                              >
-                                {order.status === 'preparing' ? (
-                                  <ChefHat className="w-3.5 h-3.5 shrink-0" />
-                                ) : order.status === 'served' ? (
-                                  isDelivery ? (
-                                    <Bike className="w-3.5 h-3.5 shrink-0" />
-                                  ) : (
-                                    <Banknote className="w-3.5 h-3.5 shrink-0" />
-                                  )
-                                ) : (
-                                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                                )}
-                                <span>{getOrderStatusDisplayLabel(order.status, isDelivery)}</span>
-                              </span>
                             </div>
 
                             {/* 5-Step Progress Bar */}
@@ -2064,49 +2072,64 @@ export function CustomerMenuView({
                             key={order.id}
                             className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-4 space-y-2.5 shadow-[0_1px_2px_rgba(20,23,32,0.03)] dark:shadow-none"
                           >
-                            <div className="flex items-start justify-between gap-2.5">
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
-                                  <span>{order.orderNumber}</span>
-                                  <span className="text-[#D8D4CA] dark:text-white/25" aria-hidden="true">
-                                    ·
-                                  </span>
-                                  <span className="text-[#646873] dark:text-[#9499A6]">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-1 font-mono text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 px-2 py-0.5 rounded-lg border ${
+                                    isDelivery
+                                      ? 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20'
+                                      : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08]'
+                                  }`}
+                                >
+                                  {isDelivery && <Bike className="w-3 h-3 shrink-0" />}
+                                  <span>
                                     {isDelivery ? 'Delivery' : t.tableLabel} {order.tableCode}
                                   </span>
+                                </span>
+
+                                <span
+                                  className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 whitespace-nowrap ${
+                                    isCancelled ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
+                                  }`}
+                                >
+                                  {isCancelled ? (
+                                    <XCircle className="w-3.5 h-3.5 shrink-0" />
+                                  ) : (
+                                    <Banknote className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <span>{getOrderStatusDisplayLabel(order.status, isDelivery)}</span>
+                                </span>
+                              </div>
+
+                              <div className="space-y-0.5">
+                                <div className="flex items-baseline gap-x-1.5 gap-y-0.5 flex-wrap">
+                                  <span className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+                                    {order.orderNumber}
+                                  </span>
+                                  {timeStr && (
+                                    <span className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums whitespace-nowrap">
+                                      · {timeStr}
+                                    </span>
+                                  )}
                                 </div>
-                                {(timeStr || order.guestLabel?.trim() || order.riderName) && (
-                                  <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                                    {timeStr && <span className="shrink-0">{timeStr}</span>}
-                                    {timeStr && (order.guestLabel?.trim() || order.riderName) && (
-                                      <span aria-hidden="true">·</span>
-                                    )}
+                                {(order.guestLabel?.trim() || order.riderName) && (
+                                  <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                                     {order.guestLabel?.trim() && (
-                                      <span className="font-sans font-normal whitespace-pre-wrap break-words">
+                                      <span className="break-words">
                                         {order.guestLabel.trim()}
                                       </span>
                                     )}
+                                    {order.guestLabel?.trim() && order.riderName && (
+                                      <span aria-hidden="true">·</span>
+                                    )}
                                     {order.riderName && (
-                                      <span className="font-sans font-normal text-indigo-600 dark:text-indigo-400">
-                                        {order.guestLabel?.trim() ? '· ' : ''}Rider: {order.riderName}
+                                      <span className="text-indigo-600 dark:text-indigo-400 font-medium whitespace-nowrap">
+                                        Rider: {order.riderName}
                                       </span>
                                     )}
                                   </p>
                                 )}
                               </div>
-
-                              <span
-                                className={`inline-flex items-center gap-1 text-xs font-bold shrink-0 ${
-                                  isCancelled ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
-                                }`}
-                              >
-                                {isCancelled ? (
-                                  <XCircle className="w-3.5 h-3.5 shrink-0" />
-                                ) : (
-                                  <Banknote className="w-3.5 h-3.5 shrink-0" />
-                                )}
-                                <span>{getOrderStatusDisplayLabel(order.status, isDelivery)}</span>
-                              </span>
                             </div>
 
                             <ul className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1.5 text-xs">
