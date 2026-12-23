@@ -18,6 +18,7 @@ import {
   BLUEPRINT_LIMITS,
   formatCurrency,
   getAllowedTableIdsByPlan,
+  isQrOrderingEnabled,
   type DiningTable,
   type Order,
   type PlanConfig,
@@ -44,6 +45,7 @@ interface OwnerTablesQrPanelProps {
   onTakeTableOrder: (tableCode: string) => void;
   activePlan?: PlanConfig;
   onOpenUpgrade?: (reason?: string) => void;
+  onOpenSettings?: () => void;
 }
 
 function drawRoundedRect(
@@ -86,7 +88,9 @@ export function OwnerTablesQrPanel({
   onTakeTableOrder,
   activePlan,
   onOpenUpgrade,
+  onOpenSettings,
 }: OwnerTablesQrPanelProps) {
+  const qrChannelPaused = !isQrOrderingEnabled(restaurant);
   const maxTables = activePlan?.maxTablesPerShop ?? -1;
   const tableLimitReached = maxTables >= 0 && tables.length >= maxTables;
   const allowedTableIds = useMemo(
@@ -694,7 +698,7 @@ export function OwnerTablesQrPanel({
             </div>
           ) : (
             <div className="min-w-0 space-y-0.5">
-              <p className="text-[13.5px] sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
+              <p className="text-[13.5px] sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.7]">
                 {table.label}
               </p>
               <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] truncate">
@@ -864,6 +868,23 @@ export function OwnerTablesQrPanel({
           </div>
         )}
       </div>
+
+      {qrChannelPaused && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+            <span className="font-bold">QR Table Ordering is Off:</span> Table QR scans and Call Staff are currently paused in Ordering Channels.
+          </p>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="h-8 px-3 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-lg transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
+            >
+              Open Settings
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Plan Limit Pause Notice (non-destructive) */}
       {pausedTableCount > 0 && (
@@ -1170,7 +1191,7 @@ export function OwnerTablesQrPanel({
                     <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE]">
                       {qrTable.isActive ? 'Table Enabled' : 'Table Temporarily Disabled'}
                     </p>
-                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5 leading-[1.7]">
                       {qrTable.isActive
                         ? 'Guests can scan this table QR & place orders'
                         : 'QR ordering paused for this table — data & QR stay saved'}

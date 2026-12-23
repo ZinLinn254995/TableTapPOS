@@ -1517,7 +1517,7 @@ export function AdminDashboardView({
 
                                 <div className="flex items-center gap-1.5">
                                   <span
-                                    className={`text-xs font-bold leading-snug ${
+                                    className={`text-xs font-bold leading-[1.7] ${
                                       hasRealName
                                         ? 'text-[#141720] dark:text-[#F5F3EE]'
                                         : 'text-[#646873] dark:text-[#9499A6] italic'
@@ -1554,7 +1554,7 @@ export function AdminDashboardView({
                               <div className="flex items-center gap-1.5">
                                 <Store className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
                                 {u.shops.length > 0 ? (
-                                  <span className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-snug lg:max-w-[180px] lg:truncate">
+                                  <span className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-[1.7] lg:max-w-[180px] lg:truncate">
                                     {u.shops.map((s) => s.name).join(' · ')}
                                     {u.shops.length > 1 && (
                                       <span className="ml-1 font-mono text-[10px] font-medium text-[#7C808B] dark:text-[#7A808E] tabular-nums">

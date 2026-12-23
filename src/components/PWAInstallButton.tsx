@@ -159,7 +159,7 @@ export function PWAInstallButton({
               <div className="w-10 h-10 rounded-xl bg-amber-500/12 dark:bg-amber-400/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center shrink-0">
                 {isIOS ? <Share className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
               </div>
-              <h3 className={`text-base font-bold text-[#141720] dark:text-[#F5F3EE] ${activeLang === 'my' ? 'leading-[1.5]' : 'leading-snug'}`}>
+              <h3 className={`text-base font-bold text-[#141720] dark:text-[#F5F3EE] ${activeLang === 'my' ? 'leading-[1.7]' : 'leading-snug'}`}>
                 {dialogTitle}
               </h3>
             </div>

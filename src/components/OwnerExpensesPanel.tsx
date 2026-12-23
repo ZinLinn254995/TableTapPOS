@@ -534,7 +534,7 @@ export function OwnerExpensesPanel({
                               </div>
 
                               <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-snug group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors lg:max-w-[200px] lg:truncate">
+                                <span className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-[1.7] group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors lg:max-w-[200px] lg:truncate">
                                   {exp.title}
                                 </span>
 
@@ -552,7 +552,7 @@ export function OwnerExpensesPanel({
 
                           {/* 2. Category */}
                           <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
-                            <span className="text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] py-0.5 leading-snug">
+                            <span className="text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] py-0.5 leading-[1.7]">
                               {getExpenseCategoryLabel(exp.category)}
                             </span>
                           </td>
@@ -723,7 +723,7 @@ export function OwnerExpensesPanel({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Supplier name, receipt reference, or details..."
-                className="w-full min-h-[68px] px-3.5 py-2.5 text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none"
+                className="w-full min-h-[76px] px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none"
               />
             </div>
 

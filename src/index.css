@@ -2,20 +2,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", "Pyidaungsu", "Myanmar Text", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Pyidaungsu", "Myanmar Text", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Noto Sans Myanmar", "Pyidaungsu", "Myanmar Text", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", "Pyidaungsu", "Myanmar Text", "Sukhumvit Set", "Thonburi", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --leading-tight: 1.25;
-  --leading-snug: 1.375;
-  --leading-normal: 1.5;
-  --leading-relaxed: 1.625;
+  --leading-tight: 1.55;
+  --leading-snug: 1.7;
+  --leading-normal: 1.85;
+  --leading-relaxed: 1.95;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    line-height: 1.5;
+    line-height: 1.7;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
@@ -51,7 +51,7 @@
 
   h1, h2, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
     text-wrap: balance;
   }
 
@@ -71,12 +71,21 @@
   }
 }
 
+/* Keep generous Burmese vertical rhythm inside text inputs/textareas even if utility classes are applied */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  line-height: 2;
+}
+
 /* Give overflow:hidden text utilities vertical room so tall Myanmar ascenders & descenders never clip */
 .truncate,
+.line-clamp-1,
 .line-clamp-2,
-.line-clamp-3 {
-  padding-block: 0.18em;
-  margin-block: -0.18em;
+.line-clamp-3,
+.line-clamp-4 {
+  padding-block: 0.24em;
+  margin-block: -0.24em;
 }
 
 /* Native mobile PWA safe-area & horizontal scroller helpers */

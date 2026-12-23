@@ -488,7 +488,7 @@ export function OwnerMenuPanel({
                           </div>
 
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-snug group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors lg:max-w-[200px] lg:truncate">
+                            <span className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] py-0.5 leading-[1.7] group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors lg:max-w-[200px] lg:truncate">
                               {item.name}
                             </span>
 
@@ -516,7 +516,7 @@ export function OwnerMenuPanel({
 
                       {/* 2. Category */}
                       <td className="px-3.5 py-2 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
-                        <span className="text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] py-0.5 leading-snug">
+                        <span className="text-xs font-medium text-[#4A4E59] dark:text-[#C8CCD6] py-0.5 leading-[1.7]">
                           {item.category}
                         </span>
                       </td>
@@ -777,7 +777,7 @@ export function OwnerMenuPanel({
                   maxLength={BLUEPRINT_LIMITS.ITEM_DESC_MAX}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
+                  className="w-full min-h-[48px] max-h-[164px] px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
                 />
               </div>
             </div>

@@ -54,14 +54,14 @@ export function MobileStickyCtaBar({
         <div className="min-w-0 flex-1">
           <p
             className={`text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate ${
-              lang === 'my' ? 'leading-[1.6]' : 'leading-snug'
+              lang === 'my' ? 'leading-[1.7]' : 'leading-snug'
             }`}
           >
             {copy.title}
           </p>
           <p
             className={`text-[11px] opacity-75 text-[#565A66] dark:text-[#A3A8B5] truncate ${
-              lang === 'my' ? 'leading-[1.55]' : 'leading-snug'
+              lang === 'my' ? 'leading-[1.7]' : 'leading-snug'
             }`}
           >
             {copy.subtitle}

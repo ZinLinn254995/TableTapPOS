@@ -153,7 +153,7 @@ export function PolicyAgreementGate({
                   v{previousAgreement.version} → v{CURRENT_POLICY_VERSION}
                 </span>
               </div>
-              <p className="text-xs text-[#565A66] dark:text-[#C8CCD6] leading-[1.65]">
+              <p className="text-xs text-[#565A66] dark:text-[#C8CCD6] leading-[1.85]">
                 {bundle.reconsentBanner.description}
               </p>
               <div className="pt-1 border-t border-amber-500/20 space-y-1.5">
@@ -164,7 +164,7 @@ export function PolicyAgreementGate({
                   {bundle.changeHighlights.bullets.map((bullet) => (
                     <li
                       key={bullet}
-                      className="flex items-start gap-2 text-[11px] text-[#565A66] dark:text-[#A3A8B5] leading-[1.6]"
+                      className="flex items-start gap-2 text-[11px] text-[#565A66] dark:text-[#A3A8B5] leading-[1.8]"
                     >
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0 mt-1.5" />
                       <span>{bullet}</span>

@@ -858,7 +858,7 @@ export function OwnerOrdersPanel({
                       {item.quantity}×
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-snug">
+                      <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-[1.7]">
                         {item.name}
                       </p>
                       {item.note && (
@@ -887,43 +887,48 @@ export function OwnerOrdersPanel({
             const delivery = parseDeliveryNote(order.note);
             if (delivery) {
               return (
-                <div className="mt-1 px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1.5 text-xs text-[#141720] dark:text-[#F5F3EE]">
-                  <p className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+                <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1.5 text-xs">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#646873] dark:text-[#9499A6] flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    <span>Online Delivery</span>
+                    <span>Delivery Details</span>
                   </p>
-                  {delivery.phone && (
-                    <a
-                      href={`tel:${delivery.phone}`}
-                      className="inline-flex items-center gap-1.5 font-mono font-semibold text-sky-700 dark:text-sky-400 hover:underline"
-                    >
-                      <Phone className="w-3.5 h-3.5 shrink-0" />
-                      <span>{delivery.phone}</span>
-                    </a>
-                  )}
                   {delivery.address && (
-                    <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE] whitespace-pre-wrap break-words leading-snug">
+                    <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE] whitespace-pre-wrap break-words leading-[1.8]">
                       {delivery.address}
                     </p>
                   )}
-                  {delivery.mapsUrl && (
-                    <a
-                      href={delivery.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
-                    >
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {delivery.lat !== null && delivery.lng !== null
-                          ? `Open Map (${delivery.lat.toFixed(4)}, ${delivery.lng.toFixed(4)})`
-                          : 'Open Google Maps'}
-                      </span>
-                    </a>
+                  {(delivery.phone || delivery.mapsUrl) && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+                      {delivery.phone && (
+                        <a
+                          href={`tel:${delivery.phone}`}
+                          className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
+                        >
+                          <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                          <span>{delivery.phone}</span>
+                        </a>
+                      )}
+                      {delivery.mapsUrl && (
+                        <a
+                          href={delivery.mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
+                        >
+                          <MapPin className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                          <span>
+                            {delivery.lat !== null && delivery.lng !== null
+                              ? `Open Map (${delivery.lat.toFixed(4)}, ${delivery.lng.toFixed(4)})`
+                              : 'Open Google Maps'}
+                          </span>
+                        </a>
+                      )}
+                    </div>
                   )}
                   {delivery.note && (
-                    <p className="text-[11px] text-[#4A4E59] dark:text-[#C8CCD6] whitespace-pre-wrap break-words">
-                      <span className="font-semibold">Note:</span> {delivery.note}
+                    <p className="text-xs text-[#646873] dark:text-[#9499A6] whitespace-pre-wrap break-words leading-[1.75]">
+                      <span className="font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">Note:</span>{' '}
+                      {delivery.note}
                     </p>
                   )}
                 </div>
@@ -931,27 +936,37 @@ export function OwnerOrdersPanel({
             }
             if (!order.note) return null;
             return (
-              <div className="mt-1 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-900 dark:text-amber-200 whitespace-pre-wrap break-words">
-                <span className="font-semibold">{t.orderNoteLabel}:</span> {order.note}
+              <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] text-xs text-[#4A4E59] dark:text-[#C8CCD6] whitespace-pre-wrap break-words leading-[1.8]">
+                <span className="font-semibold text-[#141720] dark:text-[#F5F3EE]">
+                  {t.orderNoteLabel}:
+                </span>{' '}
+                {order.note}
               </div>
             );
           })()}
 
           {isDelivery && order.status === 'served' && (
-            <div className="mt-2 px-3 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-between gap-2 text-xs">
+            <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 text-xs">
               <div className="min-w-0 space-y-0.5">
-                <p className="font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5">
-                  <Bike className="w-3.5 h-3.5 shrink-0" />
+                <p className="flex items-center gap-1.5 text-[#141720] dark:text-[#F5F3EE] font-medium">
+                  <Bike className="w-3.5 h-3.5 text-[#646873] dark:text-[#9499A6] shrink-0" />
                   <span className="truncate">
-                    {order.riderName ? `Rider: ${order.riderName}` : 'Out for Delivery'}
+                    {order.riderName ? (
+                      <>
+                        <span className="text-[#646873] dark:text-[#9499A6] font-normal">Rider: </span>
+                        <span className="font-semibold">{order.riderName}</span>
+                      </>
+                    ) : (
+                      'Out for Delivery'
+                    )}
                   </span>
                 </p>
                 {order.riderPhone && (
                   <a
                     href={`tel:${order.riderPhone}`}
-                    className="inline-flex items-center gap-1 font-mono font-semibold text-sky-700 dark:text-sky-400 hover:underline"
+                    className="inline-flex items-center gap-1.5 pl-5 font-mono text-[11px] font-medium text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
                   >
-                    <Phone className="w-3 h-3 shrink-0" />
+                    <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
                     <span>{order.riderPhone}</span>
                   </a>
                 )}
@@ -960,7 +975,7 @@ export function OwnerOrdersPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => openDispatchSheet(order)}
-                className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-indigo-800 dark:text-indigo-200 bg-white dark:bg-[#13161D] border border-indigo-500/30 hover:border-indigo-500/60 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+                className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/25 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
               >
                 {order.riderName ? 'Change' : 'Assign'}
               </button>

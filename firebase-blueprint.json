@@ -93,7 +93,7 @@
         },
         "isActive": {
           "type": "boolean",
-          "description": "Whether the restaurant is currently open for public QR menu browsing and ordering."
+          "description": "Master open flag kept true when at least one ordering channel (QR or Link) is enabled."
         },
         "createdAt": {
           "type": "string",

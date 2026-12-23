@@ -41,8 +41,10 @@ import {
   getItemDiscountPercent,
   getOrderDiscountSummary,
   hasValidPromoPrice,
+  isLinkOrderingEnabled,
   isOnlineDeliveryOrder,
   isOrderLinkExpired,
+  isQrOrderingEnabled,
   type CartEntry,
   type DiningTable,
   type MenuItem,
@@ -76,6 +78,7 @@ import {
   sanitizeCode,
   subscribeToCustomerHistory,
   subscribeToRestaurant,
+  subscribeToRestaurantOrderingChannels,
 } from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
@@ -525,22 +528,49 @@ export function CustomerMenuView({
         if (!liveShop) return;
         setPausedByRules(false);
         setRestaurant((prev) => {
+          const prevChannelEnabled = prev
+            ? isOnlineMode
+              ? isLinkOrderingEnabled(prev)
+              : isQrOrderingEnabled(prev)
+            : true;
+          const nextChannelEnabled = isOnlineMode
+            ? isLinkOrderingEnabled(liveShop)
+            : isQrOrderingEnabled(liveShop);
           const wasInactive = prev ? !prev.isActive : false;
-          if (!liveShop.isActive) {
+          if (!nextChannelEnabled) {
             setCartOpen(false);
             setServiceSheetOpen(false);
             setActiveDish(null);
-          } else if (wasInactive) {
+          } else if (wasInactive && liveShop.isActive) {
             void Promise.all([
               fetchPublicMenuItems(restaurantId),
               fetchPublicTables(restaurantId),
+              onlineLinkId
+                ? getPublicOrderLink(restaurantId, onlineLinkId).catch(() => null)
+                : Promise.resolve(null),
             ])
-              .then(([items, shopTables]) => {
+              .then(([items, shopTables, linkDoc]) => {
                 setMenuItems(items);
                 setTables(shopTables);
-                if (!initialTableCode && shopTables.length > 0) {
+                if (onlineLinkId) {
+                  setOnlineLink(linkDoc);
+                  setOnlineLinkLoaded(true);
+                  setOnlineLinkNowMs(Date.now());
+                  if (linkDoc?.code) setSelectedTable(linkDoc.code);
+                } else if (!initialTableCode && shopTables.length > 0) {
                   setSelectedTable((curr) => (curr && curr !== 'COUNTER' ? curr : shopTables[0].code));
                 }
+              })
+              .catch(() => {
+                // Ignore transient error
+              });
+          } else if (!prevChannelEnabled && nextChannelEnabled && onlineLinkId) {
+            void getPublicOrderLink(restaurantId, onlineLinkId)
+              .then((linkDoc) => {
+                setOnlineLink(linkDoc);
+                setOnlineLinkLoaded(true);
+                setOnlineLinkNowMs(Date.now());
+                if (linkDoc?.code) setSelectedTable(linkDoc.code);
               })
               .catch(() => {
                 // Ignore transient error
@@ -554,9 +584,43 @@ export function CustomerMenuView({
       }
     );
     return unsub;
-  }, [restaurantId, initialTableCode]);
+  }, [restaurantId, initialTableCode, isOnlineMode, onlineLinkId]);
 
   const isShopActive = Boolean(restaurant?.isActive);
+  const [channelFlags, setChannelFlags] = useState<{
+    qrOrderingEnabled: boolean;
+    linkOrderingEnabled: boolean;
+  }>({ qrOrderingEnabled: true, linkOrderingEnabled: true });
+
+  useEffect(() => {
+    if (!isShopActive) return;
+    const unsub = subscribeToRestaurantOrderingChannels(
+      restaurantId,
+      (channels) => {
+        setChannelFlags(channels);
+        const enabledForMode = isOnlineMode
+          ? channels.linkOrderingEnabled
+          : channels.qrOrderingEnabled;
+        if (!enabledForMode) {
+          setCartOpen(false);
+          setServiceSheetOpen(false);
+          setActiveDish(null);
+        }
+      },
+      () => {
+        // Ignore transient read errors if shop pauses
+      }
+    );
+    return unsub;
+  }, [restaurantId, isShopActive, isOnlineMode]);
+
+  const isQrChannelEnabled = Boolean(
+    isShopActive && channelFlags.qrOrderingEnabled && restaurant?.qrOrderingEnabled !== false
+  );
+  const isLinkChannelEnabled = Boolean(
+    isShopActive && channelFlags.linkOrderingEnabled && restaurant?.linkOrderingEnabled !== false
+  );
+  const isCurrentChannelEnabled = isOnlineMode ? isLinkChannelEnabled : isQrChannelEnabled;
 
   useEffect(() => {
     if (!isShopActive) {
@@ -738,6 +802,7 @@ export function CustomerMenuView({
   );
   const isOrderingEffectiveActive = Boolean(
     restaurant?.isActive &&
+      isCurrentChannelEnabled &&
       !isShopPausedByPlan &&
       !isTableDisabledByOwner &&
       !isTablePausedByPlan &&
@@ -1144,7 +1209,7 @@ export function CustomerMenuView({
               {t.shopClosedTitle}
             </h1>
             <p className="text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed mb-5">
-              QR table ordering is currently paused. Please order directly with our staff or check back shortly.
+              This restaurant is currently not accepting orders. Please order directly with our staff or check back shortly.
             </p>
             <div className="space-y-2.5">
               <button
@@ -1310,29 +1375,29 @@ export function CustomerMenuView({
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/95 via-[#0B0D11]/35 to-transparent" />
 
             {/* Bottom Shop Title, Open State & Cuisine Overlay */}
-            <div className="absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-8 sm:px-5 sm:pb-4 text-[#F5F3EE]">
+            <div className="absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-10 sm:px-5 sm:pb-4 text-[#F5F3EE]">
               <div className="flex items-baseline justify-between gap-2.5">
-                <h1 className="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate leading-[1.38]">
+                <h1 className="font-display text-lg sm:text-2xl font-extrabold text-white truncate leading-[1.72]">
                   {restaurant.name}
                 </h1>
                 <span
                   className={`inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${
-                    restaurant.isActive ? 'text-emerald-300' : 'text-white/70'
+                    isCurrentChannelEnabled ? 'text-emerald-300' : 'text-white/70'
                   }`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      restaurant.isActive ? 'bg-emerald-400' : 'bg-white/50'
+                      isCurrentChannelEnabled ? 'bg-emerald-400' : 'bg-white/50'
                     }`}
                   />
                   <span>
-                    {restaurant.isActive ? 'Open now' : 'Paused'}
+                    {isCurrentChannelEnabled ? 'Open now' : 'Paused'}
                   </span>
                 </span>
               </div>
 
               {(restaurant.cuisine || restaurant.city) && (
-                <p className="text-[11.5px] sm:text-xs font-medium text-white/80 truncate mt-2 sm:mt-2.5">
+                <p className="text-[11.5px] sm:text-xs font-medium text-white/80 truncate mt-1.5 leading-[1.7]">
                   {restaurant.cuisine}
                   {restaurant.cuisine && restaurant.city ? ' · ' : ''}
                   {restaurant.city}
@@ -1341,13 +1406,29 @@ export function CustomerMenuView({
             </div>
           </div>
 
-          {restaurant.tagline && (
-            <div className="px-4 py-3 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0]/65 dark:bg-[#1B1F29]/45">
-              <p className="text-xs text-[#4A4E59] dark:text-[#C8CCD6] line-clamp-2 leading-relaxed whitespace-pre-wrap break-words">
-                {restaurant.tagline}
-              </p>
-            </div>
-          )}
+          {(() => {
+            const cleanShopPhone = (restaurant.phone || '').trim();
+            const dialableShopPhone = cleanShopPhone.replace(/[^\d+]/g, '');
+            if (!restaurant.tagline && !cleanShopPhone) return null;
+            return (
+              <div className="px-4 py-3 sm:px-5 border-b border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0]/65 dark:bg-[#1B1F29]/45 space-y-2">
+                {restaurant.tagline && (
+                  <p className="text-xs text-[#4A4E59] dark:text-[#C8CCD6] line-clamp-2 leading-relaxed whitespace-pre-wrap break-words">
+                    {restaurant.tagline}
+                  </p>
+                )}
+                {cleanShopPhone && (
+                  <a
+                    href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 active:opacity-80 transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span className="font-mono tabular-nums tracking-tight">{cleanShopPhone}</span>
+                  </a>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Table Selector & Staff Call Bar (or Online Order Badge) */}
           <div className="px-4 py-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-[#13161D]">
@@ -1525,7 +1606,7 @@ export function CustomerMenuView({
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold truncate leading-[1.45]">
+                <p className="text-xs font-bold truncate leading-[1.7]">
                   {activeTableServiceCall.status === 'acknowledged'
                     ? t.serviceAckStatus
                     : t.servicePendingStatus}
@@ -1572,7 +1653,7 @@ export function CustomerMenuView({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className={`text-xs font-bold truncate leading-[1.45] ${latestActiveAccent.text}`}>
+                        <p className={`text-xs font-bold truncate leading-[1.7] ${latestActiveAccent.text}`}>
                           {getOrderStatusDisplayLabel(latestActiveOrder.status, latestIsDelivery)}
                           {!latestIsDelivery && latestActiveOrder.status === 'served' ? ' · Unpaid' : ''}
                           {latestIsDelivery &&
@@ -1623,7 +1704,7 @@ export function CustomerMenuView({
                 <Banknote className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.45]">
+                <p className="text-xs font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.7]">
                   {`${historyGuestOrders.length} Paid Customer History record(s)`}
                 </p>
                 <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
@@ -1649,48 +1730,60 @@ export function CustomerMenuView({
               <h2 className="font-display text-base sm:text-lg font-bold text-[#141720] dark:text-[#F5F3EE]">
                 {!restaurant.isActive
                   ? t.shopClosedTitle
-                  : isShopPausedByPlan
-                    ? 'Location Temporarily Paused'
-                    : isOnlineMode
-                      ? !onlineLinkLoaded
-                        ? 'Checking Order Link...'
-                        : isOnlineLinkExpiredNow
-                          ? 'Order Link Expired'
-                          : isOnlineLinkDisabled
-                            ? 'Order Link Temporarily Disabled'
-                            : 'Invalid Order Link'
-                      : isTableDisabledByOwner
-                        ? 'Table Temporarily Unavailable'
-                        : 'Table QR Temporarily Paused'}
+                  : !isCurrentChannelEnabled
+                    ? isOnlineMode
+                      ? 'Online Link Ordering Paused'
+                      : 'QR Table Ordering Paused'
+                    : isShopPausedByPlan
+                      ? 'Location Temporarily Paused'
+                      : isOnlineMode
+                        ? !onlineLinkLoaded
+                          ? 'Checking Order Link...'
+                          : isOnlineLinkExpiredNow
+                            ? 'Order Link Expired'
+                            : isOnlineLinkDisabled
+                              ? 'Order Link Temporarily Disabled'
+                              : 'Invalid Order Link'
+                        : isTableDisabledByOwner
+                          ? 'Table Temporarily Unavailable'
+                          : 'Table QR Temporarily Paused'}
               </h2>
               <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed">
                 {!restaurant.isActive
-                  ? 'QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.'
-                  : isShopPausedByPlan
-                    ? 'This restaurant location is temporarily paused until the owner renews their Pro subscription or adjusts active shop limits.'
-                    : isOnlineMode
-                      ? !onlineLinkLoaded
-                        ? 'Please wait a moment while we verify this online ordering link.'
-                        : isOnlineLinkExpiredNow
-                          ? 'This online ordering link has expired. Please contact the restaurant to request a new link.'
-                          : isOnlineLinkDisabled
-                            ? 'This online ordering link is temporarily disabled by the restaurant. Please check back later or contact us.'
-                            : 'This online ordering link could not be found or has been removed.'
-                      : isTableDisabledByOwner
-                        ? `Table ${targetTableRecord?.code || initialTableCode || selectedTable} is temporarily unavailable for QR ordering. Please ask our staff for assistance or choose another table.`
-                        : `QR ordering for Table ${initialTableCode || selectedTable} is temporarily paused under the restaurant’s current Free plan table limit.`}
+                  ? 'Both QR table ordering and online link ordering are temporarily paused by this restaurant. Please check back shortly.'
+                  : !isCurrentChannelEnabled
+                    ? isOnlineMode
+                      ? 'Online link ordering is temporarily paused by this restaurant. Please check back shortly or contact the shop directly.'
+                      : 'QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.'
+                    : isShopPausedByPlan
+                      ? 'This restaurant location is temporarily paused until the owner renews their Pro subscription or adjusts active shop limits.'
+                      : isOnlineMode
+                        ? !onlineLinkLoaded
+                          ? 'Please wait a moment while we verify this online ordering link.'
+                          : isOnlineLinkExpiredNow
+                            ? 'This online ordering link has expired. Please contact the restaurant to request a new link.'
+                            : isOnlineLinkDisabled
+                              ? 'This online ordering link is temporarily disabled by the restaurant. Please check back later or contact us.'
+                              : 'This online ordering link could not be found or has been removed.'
+                        : isTableDisabledByOwner
+                          ? `Table ${targetTableRecord?.code || initialTableCode || selectedTable} is temporarily unavailable for QR ordering. Please ask our staff for assistance or choose another table.`
+                          : `QR ordering for Table ${initialTableCode || selectedTable} is temporarily paused under the restaurant’s current Free plan table limit.`}
               </p>
             </div>
 
             {isOwnerSession && (
               <div className="max-w-sm mx-auto px-3.5 py-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs text-[#4A4E59] dark:text-[#C8CCD6] leading-relaxed">
                 {!restaurant.isActive
-                  ? 'Owner Preview — Guests see this paused notice until you re-enable QR ordering in Settings.'
-                  : isOnlineMode
-                    ? 'Owner Preview — Customers see this notice until you extend expiry or re-enable this link in Links.'
-                    : isTableDisabledByOwner
-                      ? 'Owner Preview — Guests scanning this table QR see this notice until you re-enable the table in Tables.'
-                      : 'Owner Notice — Your data is safe. Renew Pro Plan (or pause/remove extras in Settings) to re-enable guest ordering here.'}
+                  ? 'Owner Preview — Guests see this paused notice until you turn on QR or Link ordering in Settings.'
+                  : !isCurrentChannelEnabled
+                    ? isOnlineMode
+                      ? 'Owner Preview — Online link customers see this paused notice until you re-enable Link Online Ordering in Settings.'
+                      : 'Owner Preview — Guests scanning table QR codes see this paused notice until you re-enable QR Table Ordering in Settings.'
+                    : isOnlineMode
+                      ? 'Owner Preview — Customers see this notice until you extend expiry or re-enable this link in Links.'
+                      : isTableDisabledByOwner
+                        ? 'Owner Preview — Guests scanning this table QR see this notice until you re-enable the table in Tables.'
+                        : 'Owner Notice — Your data is safe. Renew Pro Plan (or pause/remove extras in Settings) to re-enable guest ordering here.'}
               </div>
             )}
 
@@ -1700,18 +1793,26 @@ export function CustomerMenuView({
                   type="button"
                   onClick={() =>
                     onReturnToDashboard?.(
-                      isOnlineMode ? 'links' : isTableDisabledByOwner ? 'tables' : 'settings'
+                      !restaurant.isActive || !isCurrentChannelEnabled
+                        ? 'settings'
+                        : isOnlineMode
+                          ? 'links'
+                          : isTableDisabledByOwner
+                            ? 'tables'
+                            : 'settings'
                     )
                   }
                   className="w-full sm:w-auto flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-4 h-4 shrink-0" />
                   <span>
-                    {isOnlineMode
-                      ? 'Open in Links'
-                      : isTableDisabledByOwner
-                        ? 'Open in Tables'
-                        : 'Open in Settings'}
+                    {!restaurant.isActive || !isCurrentChannelEnabled
+                      ? 'Open in Settings'
+                      : isOnlineMode
+                        ? 'Open in Links'
+                        : isTableDisabledByOwner
+                          ? 'Open in Tables'
+                          : 'Open in Settings'}
                   </span>
                 </button>
               ) : (
@@ -1861,7 +1962,7 @@ export function CustomerMenuView({
                                         }`}
                                       />
                                       <p
-                                        className={`text-[10px] leading-[1.55] truncate text-center ${
+                                        className={`text-[10px] leading-[1.7] truncate text-center ${
                                           completed
                                             ? 'text-[#141720] dark:text-[#F5F3EE] font-semibold'
                                             : 'text-[#7C808B] dark:text-[#7A808E]'
@@ -1885,7 +1986,7 @@ export function CustomerMenuView({
                                           ? `Out for Delivery · ${order.riderName}`
                                           : 'Your order is on the way!'}
                                       </p>
-                                      <p className="text-[11px] text-indigo-800/80 dark:text-indigo-200/80 mt-0.5 leading-snug">
+                                      <p className="text-[11px] text-indigo-800/80 dark:text-indigo-200/80 mt-1 leading-[1.7]">
                                         {riderPhone
                                           ? 'Please keep your phone nearby. You can call the rider directly below.'
                                           : 'Please keep your phone nearby for our delivery rider.'}
@@ -2377,7 +2478,7 @@ export function CustomerMenuView({
                 {groupedSections.map((section) => (
                   <section key={section.category} className="space-y-2.5">
                     <div className="flex items-baseline justify-between px-1">
-                      <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45]">
+                      <h2 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.7]">
                         {section.category}
                       </h2>
                       <span className="font-mono text-xs font-semibold text-[#7C808B] dark:text-[#7A808E] tabular-nums">
@@ -2420,7 +2521,7 @@ export function CustomerMenuView({
                                   {(item.isPopular || !item.isAvailable) && (
                                     <div className="flex items-center gap-1.5 text-[11px] font-semibold mb-0.5">
                                       {item.isPopular && (
-                                        <span className="text-amber-700 dark:text-amber-400 leading-[1.4]">
+                                        <span className="text-amber-700 dark:text-amber-400 leading-[1.65]">
                                           {t.popularTag}
                                         </span>
                                       )}
@@ -2430,23 +2531,23 @@ export function CustomerMenuView({
                                         </span>
                                       )}
                                       {!item.isAvailable && (
-                                        <span className="text-rose-600 dark:text-rose-400 leading-[1.4]">
+                                        <span className="text-rose-600 dark:text-rose-400 leading-[1.65]">
                                           {t.soldOutTag}
                                         </span>
                                       )}
                                     </div>
                                   )}
 
-                                  <h3 className="text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45] line-clamp-2 break-words">
+                                  <h3 className="text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.7] line-clamp-2 break-words">
                                     {item.name}
                                   </h3>
                                   {item.nameEn && (
-                                    <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] leading-[1.45] truncate mt-0.5">
+                                    <p className="text-[11.5px] text-[#646873] dark:text-[#9499A6] leading-[1.7] truncate mt-1">
                                       {item.nameEn}
                                     </p>
                                   )}
                                   {item.description && (
-                                    <p className="text-[12px] text-[#646873] dark:text-[#9499A6] leading-[1.48] line-clamp-2 break-words mt-1">
+                                    <p className="text-[12px] text-[#646873] dark:text-[#9499A6] leading-[1.82] line-clamp-2 break-words mt-1.5">
                                       {item.description}
                                     </p>
                                   )}
@@ -2551,7 +2652,7 @@ export function CustomerMenuView({
                                 {(item.isPopular || !item.isAvailable) && (
                                   <div className="flex flex-wrap items-center gap-1.5 text-xs mb-1">
                                     {item.isPopular && (
-                                      <span className="text-amber-700 dark:text-amber-400 font-semibold leading-[1.5]">
+                                      <span className="text-amber-700 dark:text-amber-400 font-semibold leading-[1.65]">
                                         {t.popularTag}
                                       </span>
                                     )}
@@ -2561,23 +2662,23 @@ export function CustomerMenuView({
                                       </span>
                                     )}
                                     {!item.isAvailable && (
-                                      <span className="text-rose-600 dark:text-rose-400 font-semibold leading-[1.5]">
+                                      <span className="text-rose-600 dark:text-rose-400 font-semibold leading-[1.65]">
                                         {t.soldOutTag}
                                       </span>
                                     )}
                                   </div>
                                 )}
 
-                                <h3 className="text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45] break-words">
+                                <h3 className="text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.7] break-words">
                                   {item.name}
                                 </h3>
                                 {item.nameEn && (
-                                  <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[1.5] break-words mt-0.5">
+                                  <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[1.75] break-words mt-1">
                                     {item.nameEn}
                                   </p>
                                 )}
                                 {item.description && (
-                                  <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[1.6] mt-1.5 line-clamp-2 break-words">
+                                  <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[1.85] mt-1.5 line-clamp-2 break-words">
                                     {item.description}
                                   </p>
                                 )}
@@ -2814,7 +2915,7 @@ export function CustomerMenuView({
                 <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-0.5">
                   {activeDish.category}
                 </p>
-                <h3 className="text-lg font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.4]">
+                <h3 className="text-lg font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.7]">
                   {activeDish.name}
                 </h3>
                 {activeDish.nameEn && (
@@ -2963,7 +3064,7 @@ export function CustomerMenuView({
                     <li key={`${entry.item.id}-${idx}`} className="py-2.5 first:pt-0">
                       <div className="flex items-start justify-between gap-2.5">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-snug">
+                          <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-[1.7]">
                             {entry.item.name}
                           </p>
                           {entry.note && (
@@ -3110,7 +3211,7 @@ export function CustomerMenuView({
                             if (submitError) setSubmitError(null);
                           }}
                           placeholder="Street, building, township or paste Google Maps link"
-                          className="w-full min-h-[56px] max-h-[128px] px-3 py-2 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none"
+                          className="w-full min-h-[64px] max-h-[144px] px-3 py-2 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none"
                         />
                         {parsedDeliveryAddress?.mapsUrl ? (
                           <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-400">
@@ -3149,7 +3250,7 @@ export function CustomerMenuView({
                         value={guestName}
                         onChange={(e) => setGuestName(e.target.value)}
                         placeholder={t.guestNamePlaceholder}
-                        className="w-full min-h-[42px] max-h-[128px] px-3 py-2 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
+                        className="w-full min-h-[48px] max-h-[144px] px-3 py-2 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
                       />
                     </div>
                   )}
@@ -3170,7 +3271,7 @@ export function CustomerMenuView({
                           ? 'Landmark, floor, call on arrival, or kitchen note...'
                           : t.orderNotePlaceholder
                       }
-                      className="w-full min-h-[42px] max-h-[128px] px-3 py-2 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
+                      className="w-full min-h-[48px] max-h-[144px] px-3 py-2 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
                     />
                   </div>
                 </div>
@@ -3313,7 +3414,7 @@ export function CustomerMenuView({
                                 }`}
                               />
                               <p
-                                className={`text-[10px] leading-[1.6] truncate text-center ${
+                                className={`text-[10px] leading-[1.7] truncate text-center ${
                                   completed
                                     ? 'text-[#141720] dark:text-[#F5F3EE] font-semibold'
                                     : 'text-[#7C808B] dark:text-[#7A808E]'
@@ -3574,7 +3675,7 @@ export function CustomerMenuView({
               value={serviceNote}
               onChange={(e) => setServiceNote(e.target.value)}
               placeholder={t.serviceNotePlaceholder}
-              className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
+              className="w-full min-h-[48px] max-h-[164px] px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
             />
           </div>
 
@@ -3619,7 +3720,7 @@ export function CustomerMenuView({
                 <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
                   {POLICY_BUNDLES[guestLegalLang].guestOrderNotice.sheetSubtitle}
                 </p>
-                <h2 className="font-display text-base font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-snug">
+                <h2 className="font-display text-base font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-1 leading-[1.7]">
                   {POLICY_BUNDLES[guestLegalLang].documents[guestLegalDoc].title}
                 </h2>
               </div>

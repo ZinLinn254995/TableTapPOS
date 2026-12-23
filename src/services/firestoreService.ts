@@ -408,6 +408,116 @@ export async function updateRestaurantDetails(
   }
 }
 
+export const QR_CHANNEL_LINK_ID = 'sys-ch-qr';
+export const LINK_CHANNEL_LINK_ID = 'sys-ch-link';
+
+export function isOrderingChannelDocId(docId: string): boolean {
+  return docId === QR_CHANNEL_LINK_ID || docId === LINK_CHANNEL_LINK_ID;
+}
+
+export function subscribeToRestaurantOrderingChannels(
+  restaurantId: string,
+  onData: (channels: { qrOrderingEnabled: boolean; linkOrderingEnabled: boolean }) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId)) {
+    return () => undefined;
+  }
+  let qrState = true;
+  let linkState = true;
+  const emit = () => {
+    onData({ qrOrderingEnabled: qrState, linkOrderingEnabled: linkState });
+  };
+
+  const unsubQr = onSnapshot(
+    doc(db, 'restaurants', restaurantId, 'orderLinks', QR_CHANNEL_LINK_ID),
+    (snap) => {
+      qrState = snap.exists() ? snap.data()?.isActive !== false : true;
+      emit();
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+
+  const unsubLink = onSnapshot(
+    doc(db, 'restaurants', restaurantId, 'orderLinks', LINK_CHANNEL_LINK_ID),
+    (snap) => {
+      linkState = snap.exists() ? snap.data()?.isActive !== false : true;
+      emit();
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+
+  return () => {
+    unsubQr();
+    unsubLink();
+  };
+}
+
+async function upsertOrderingChannelDoc(
+  restaurantId: string,
+  ownerId: string,
+  channel: 'qr' | 'link',
+  enabled: boolean
+): Promise<void> {
+  const linkId = channel === 'qr' ? QR_CHANNEL_LINK_ID : LINK_CHANNEL_LINK_ID;
+  const ref = doc(db, 'restaurants', restaurantId, 'orderLinks', linkId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    if (snap.data()?.isActive === enabled) return;
+    await updateDoc(ref, {
+      isActive: enabled,
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    await setDoc(ref, {
+      restaurantId,
+      ownerId,
+      code: channel === 'qr' ? 'CH-QR' : 'CH-LINK',
+      label: channel === 'qr' ? 'QR Table Ordering' : 'Link Online Ordering',
+      isActive: enabled,
+      expiresAtMs: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
+export async function updateRestaurantOrderingStatus(
+  restaurantId: string,
+  ownerId: string,
+  channels: {
+    qrOrderingEnabled: boolean;
+    linkOrderingEnabled: boolean;
+  }
+): Promise<{
+  isActive: boolean;
+  qrOrderingEnabled: boolean;
+  linkOrderingEnabled: boolean;
+}> {
+  const path = `restaurants/${restaurantId}`;
+  const qrOrderingEnabled = Boolean(channels.qrOrderingEnabled);
+  const linkOrderingEnabled = Boolean(channels.linkOrderingEnabled);
+  const isActive = qrOrderingEnabled || linkOrderingEnabled;
+  try {
+    await Promise.all([
+      upsertOrderingChannelDoc(restaurantId, ownerId, 'qr', qrOrderingEnabled),
+      upsertOrderingChannelDoc(restaurantId, ownerId, 'link', linkOrderingEnabled),
+    ]);
+    await updateDoc(doc(db, 'restaurants', restaurantId), {
+      isActive,
+      updatedAt: serverTimestamp(),
+    });
+    restaurantCache.delete(restaurantId);
+    return { isActive, qrOrderingEnabled, linkOrderingEnabled };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function toggleRestaurantActive(restaurantId: string, isActive: boolean): Promise<void> {
   const path = `restaurants/${restaurantId}`;
   try {
@@ -1040,6 +1150,7 @@ export async function fetchOwnerOrderLinks(
     );
     const snap = await getDocs(q);
     return snap.docs
+      .filter((d) => !isOrderingChannelDocId(d.id))
       .map((d) => ({ id: d.id, ...(d.data() as Omit<OrderLink, 'id'>) }))
       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
   } catch (error) {

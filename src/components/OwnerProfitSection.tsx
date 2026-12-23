@@ -27,14 +27,14 @@ export function OwnerProfitSection({
 
   const h2Typo =
     lang === 'my'
-      ? 'leading-[1.68] tracking-normal'
+      ? 'leading-[1.75] tracking-normal'
       : lang === 'th'
         ? 'leading-[1.42] tracking-normal'
         : 'leading-[1.28] tracking-tight';
 
   const h3Typo =
     lang === 'my'
-      ? 'leading-[1.65] tracking-normal'
+      ? 'leading-[1.72] tracking-normal'
       : lang === 'th'
         ? 'leading-[1.45] tracking-normal'
         : 'leading-[1.35]';

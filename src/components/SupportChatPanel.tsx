@@ -408,7 +408,7 @@ export function SupportChatPanel({
               </div>
               <span
                 className={`text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] truncate ${
-                  helpLang === 'my' ? 'leading-[1.5]' : ''
+                  helpLang === 'my' ? 'leading-[1.75]' : ''
                 }`}
               >
                 {SUPPORT_INFO_COPY[helpLang].headerLabel}
@@ -969,7 +969,7 @@ export function SupportChatPanel({
             onChange={(e) => setDraft(e.target.value)}
             onPaste={handleTextareaPaste}
             placeholder="Write a message"
-            className="flex-1 min-h-[44px] max-h-[148px] px-4 py-2 text-sm bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.12] rounded-[22px] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
+            className="flex-1 min-h-[48px] max-h-[164px] px-4 py-2 leading-[2] text-sm bg-white/95 dark:bg-[#181C24]/95 backdrop-blur-md text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.12] rounded-[22px] shadow-[0_8px_24px_rgba(20,23,32,0.10)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
           />
 
           <button

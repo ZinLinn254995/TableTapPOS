@@ -14,14 +14,14 @@ export function FaqSection({ lang, copy, signingIn, onStartFree }: FaqSectionPro
 
   const h2Typo =
     lang === 'my'
-      ? 'leading-[1.68] tracking-normal'
+      ? 'leading-[1.75] tracking-normal'
       : lang === 'th'
         ? 'leading-[1.42] tracking-normal'
         : 'leading-[1.28] tracking-tight';
 
   const questionTypo =
     lang === 'my'
-      ? 'leading-[1.68] tracking-normal'
+      ? 'leading-[1.75] tracking-normal'
       : lang === 'th'
         ? 'leading-[1.5] tracking-normal'
         : 'leading-[1.4]';

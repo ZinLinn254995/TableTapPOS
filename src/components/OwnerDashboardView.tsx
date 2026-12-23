@@ -76,6 +76,7 @@ import {
   subscribeToOwnerOrders,
   subscribeToOwnerSubscription,
   subscribeToPlatformPlans,
+  subscribeToRestaurantOrderingChannels,
   subscribeToSupportChatMessages,
   subscribeToUserAdminAccess,
   updateServiceRequestStatus,
@@ -274,6 +275,38 @@ export function OwnerDashboardView({
 
   const activeShop = restaurants.find((r) => r.id === selectedShopId) || restaurants[0] || null;
   const activeShopId = activeShop?.id ?? null;
+  const [channelFlagsByShop, setChannelFlagsByShop] = useState<
+    Record<string, { qrOrderingEnabled: boolean; linkOrderingEnabled: boolean }>
+  >({});
+  useEffect(() => {
+    if (!authReady || !uid || !activeShopId) return;
+    const unsub = subscribeToRestaurantOrderingChannels(
+      activeShopId,
+      (channels) => {
+        setChannelFlagsByShop((prev) => ({ ...prev, [activeShopId]: channels }));
+      },
+      () => {
+        // Ignore transient permission errors
+      }
+    );
+    return unsub;
+  }, [authReady, uid, activeShopId]);
+  const activeShopChannels = activeShopId ? channelFlagsByShop[activeShopId] : undefined;
+  const activeShopWithChannels = useMemo(
+    () =>
+      activeShop
+        ? {
+            ...activeShop,
+            qrOrderingEnabled: activeShop.isActive
+              ? (activeShopChannels?.qrOrderingEnabled ?? activeShop.qrOrderingEnabled ?? true)
+              : false,
+            linkOrderingEnabled: activeShop.isActive
+              ? (activeShopChannels?.linkOrderingEnabled ?? activeShop.linkOrderingEnabled ?? true)
+              : false,
+          }
+        : null,
+    [activeShop, activeShopChannels]
+  );
   const activeShopNameRef = useRef<string>(activeShop?.name || 'Table Tap');
   activeShopNameRef.current = activeShop?.name || 'Table Tap';
 
@@ -1837,34 +1870,36 @@ export function OwnerDashboardView({
             />
           )}
 
-          {activeShop && activeTab === 'tables' && (
+          {activeShopWithChannels && activeTab === 'tables' && (
             <OwnerTablesQrPanel
-              restaurant={activeShop}
+              restaurant={activeShopWithChannels}
               ownerId={user.uid}
               tables={tables}
               orders={foodOrders}
               onRefresh={loadShopSubdata}
               onTakeTableOrder={(tableCode) =>
-                onPreviewCustomerMenu(activeShop.id, tableCode, 'tables')
+                onPreviewCustomerMenu(activeShopWithChannels.id, tableCode, 'tables')
               }
               activePlan={activePlan}
               onOpenUpgrade={openUpgradeSheet}
+              onOpenSettings={() => setActiveTab('settings')}
             />
           )}
 
-          {activeShop && activeTab === 'links' && (
+          {activeShopWithChannels && activeTab === 'links' && (
             <OwnerOrderLinksPanel
-              restaurant={activeShop}
+              restaurant={activeShopWithChannels}
               ownerId={user.uid}
               orderLinks={orderLinks}
               orders={foodOrders}
               loading={loadingOrderLinks}
               onRefresh={loadShopSubdata}
               onPreviewOnlineOrder={(linkId) =>
-                onPreviewCustomerMenu(activeShop.id, undefined, 'links', linkId)
+                onPreviewCustomerMenu(activeShopWithChannels.id, undefined, 'links', linkId)
               }
               activePlan={activePlan}
               onOpenUpgrade={openUpgradeSheet}
+              onOpenSettings={() => setActiveTab('settings')}
             />
           )}
 
@@ -1884,10 +1919,10 @@ export function OwnerDashboardView({
             />
           )}
 
-          {activeShop && activeTab === 'settings' && (
+          {activeShopWithChannels && activeTab === 'settings' && (
             <OwnerSettingsPanel
               user={user}
-              activeShop={activeShop}
+              activeShop={activeShopWithChannels}
               restaurants={restaurants}
               menuCount={menuItems.length}
               tableCount={tables.length}
@@ -1901,6 +1936,15 @@ export function OwnerDashboardView({
               onSelectShop={(shopId) => setSelectedShopId(shopId)}
               onCreateNewShop={handleStartCreateShop}
               onShopUpdated={loadShops}
+              onOrderingChannelsChange={(channels) => {
+                setChannelFlagsByShop((prev) => ({
+                  ...prev,
+                  [activeShopWithChannels.id]: {
+                    qrOrderingEnabled: channels.qrOrderingEnabled,
+                    linkOrderingEnabled: channels.linkOrderingEnabled,
+                  },
+                }));
+              }}
               onShopDeleted={handleShopDeleted}
               onPreviewMenu={() =>
                 onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings')

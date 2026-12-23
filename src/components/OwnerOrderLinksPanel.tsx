@@ -15,6 +15,7 @@ import {
 import {
   BLUEPRINT_LIMITS,
   formatCurrency,
+  isLinkOrderingEnabled,
   isOrderLinkExpired,
   isWithinPlanLimit,
   type Order,
@@ -42,6 +43,7 @@ interface OwnerOrderLinksPanelProps {
   onPreviewOnlineOrder: (linkId: string) => void;
   activePlan?: PlanConfig;
   onOpenUpgrade?: (reason?: string) => void;
+  onOpenSettings?: () => void;
 }
 
 type LinkStatusFilter = 'all' | 'active' | 'expired' | 'disabled';
@@ -132,7 +134,9 @@ export function OwnerOrderLinksPanel({
   onPreviewOnlineOrder,
   activePlan,
   onOpenUpgrade,
+  onOpenSettings,
 }: OwnerOrderLinksPanelProps) {
+  const linkChannelPaused = !isLinkOrderingEnabled(restaurant);
   const maxOrderLinks = activePlan?.maxOrderLinksPerShop ?? -1;
   const planName = activePlan?.name || 'Free Plan';
   const linkLimitReached = maxOrderLinks >= 0 && !isWithinPlanLimit(orderLinks.length, maxOrderLinks);
@@ -600,6 +604,23 @@ export function OwnerOrderLinksPanel({
           })}
         </div>
       </div>
+
+      {linkChannelPaused && (
+        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+            <span className="font-bold">Link Online Ordering is Off:</span> All shared online order links are currently paused in Ordering Channels.
+          </p>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="h-8 px-3 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-lg whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
+            >
+              Open Settings
+            </button>
+          )}
+        </div>
+      )}
 
       {linkLimitExceeded && (
         <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

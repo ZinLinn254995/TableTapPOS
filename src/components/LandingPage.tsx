@@ -282,14 +282,14 @@ export function LandingPage({
 
   const h2Typo =
     lang === 'my'
-      ? 'leading-[1.62] tracking-normal'
+      ? 'leading-[1.72] tracking-normal'
       : lang === 'th'
         ? 'leading-[1.42] tracking-normal'
         : 'leading-[1.28] tracking-tight';
 
   const h3Typo =
     lang === 'my'
-      ? 'leading-[1.6] tracking-normal'
+      ? 'leading-[1.7] tracking-normal'
       : lang === 'th'
         ? 'leading-[1.45] tracking-normal'
         : 'leading-[1.35]';
@@ -1056,7 +1056,7 @@ export function LandingPage({
                     <div className="space-y-2">
                       <h3
                         className={`font-display text-lg sm:text-xl font-extrabold text-[#141720] dark:text-[#F5F3EE] ${
-                          lang === 'my' ? 'leading-[1.6]' : 'leading-snug'
+                          lang === 'my' ? 'leading-[1.72]' : 'leading-snug'
                         }`}
                       >
                         {copy.pricing.paymentBanner.title}
@@ -1350,7 +1350,7 @@ export function LandingPage({
                 <p className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400 truncate">
                   {copy.policiesSection.documents[activePolicyId].effectiveLabel}
                 </p>
-                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.4]">
+                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-1 leading-[1.7]">
                   {copy.policiesSection.documents[activePolicyId].title}
                 </h3>
               </div>
@@ -1389,7 +1389,7 @@ export function LandingPage({
             <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 flex-1">
               {copy.policiesSection.documents[activePolicyId].clauses.map((clause) => (
                 <div key={clause.heading} className="space-y-1.5">
-                  <h4 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.5]">
+                  <h4 className="font-display text-sm font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.75]">
                     {clause.heading}
                   </h4>
                   <p className="text-sm text-[#565A66] dark:text-[#A3A8B5] leading-[1.85]">
@@ -1476,14 +1476,14 @@ export function LandingPage({
                 <p className="text-[11px] text-[#7C808B] dark:text-[#8E94A3]">
                   {copy.policiesSection.documents[agreementPreviewPolicyId].effectiveLabel}
                 </p>
-                <h3 className="font-display text-base font-bold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-[1.45]">
+                <h3 className="font-display text-base font-bold text-[#141720] dark:text-[#F5F3EE] mt-1 leading-[1.7]">
                   {copy.policiesSection.documents[agreementPreviewPolicyId].title}
                 </h3>
               </div>
 
               {copy.policiesSection.documents[agreementPreviewPolicyId].clauses.map((clause) => (
                 <div key={clause.heading} className="space-y-1">
-                  <h4 className="text-[13px] font-semibold text-[#141720] dark:text-[#F5F3EE] leading-[1.5]">
+                  <h4 className="text-[13px] font-semibold text-[#141720] dark:text-[#F5F3EE] leading-[1.75]">
                     {clause.heading}
                   </h4>
                   <p className="text-[13px] text-[#565A66] dark:text-[#9CA2B0] leading-[1.8]">
@@ -1509,7 +1509,7 @@ export function LandingPage({
               data-sheet-drag-handle="true"
               className="px-6 pt-5 pb-3 flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
             >
-              <h3 className="font-display text-base font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.45]">
+              <h3 className="font-display text-base font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.7]">
                 {copy.agreementModal.title}
               </h3>
 

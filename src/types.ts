@@ -72,8 +72,22 @@ export interface Restaurant {
   currency: CurrencyCode;
   coverImage: string;
   isActive: boolean;
+  qrOrderingEnabled?: boolean;
+  linkOrderingEnabled?: boolean;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
+}
+
+export function isQrOrderingEnabled(
+  shop: Pick<Restaurant, 'isActive' | 'qrOrderingEnabled'>
+): boolean {
+  return Boolean(shop.isActive) && shop.qrOrderingEnabled !== false;
+}
+
+export function isLinkOrderingEnabled(
+  shop: Pick<Restaurant, 'isActive' | 'linkOrderingEnabled'>
+): boolean {
+  return Boolean(shop.isActive) && shop.linkOrderingEnabled !== false;
 }
 
 export interface MenuItem {

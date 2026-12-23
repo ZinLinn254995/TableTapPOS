@@ -8,12 +8,14 @@ import {
   ExternalLink,
   FileText,
   Images,
+  Link2,
   LogOut,
   MessageSquare,
   Pencil,
   Play,
   Plus,
   Printer,
+  QrCode,
   ShieldCheck,
   Store,
   Trash2,
@@ -26,6 +28,8 @@ import {
   BLUEPRINT_LIMITS,
   CURRENT_POLICY_VERSION,
   GENERATED_ASSETS,
+  isLinkOrderingEnabled,
+  isQrOrderingEnabled,
   type CurrencyCode,
   type GalleryImage,
   type PlanConfig,
@@ -47,6 +51,7 @@ import {
 import {
   deleteRestaurantCompletely,
   updateRestaurantDetails,
+  updateRestaurantOrderingStatus,
 } from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
@@ -81,6 +86,11 @@ interface OwnerSettingsPanelProps {
   onSelectShop: (shopId: string) => void;
   onCreateNewShop: () => void;
   onShopUpdated: () => Promise<void>;
+  onOrderingChannelsChange?: (channels: {
+    isActive: boolean;
+    qrOrderingEnabled: boolean;
+    linkOrderingEnabled: boolean;
+  }) => void;
   onShopDeleted?: (deletedShopId: string) => Promise<void>;
   onPreviewMenu: () => void;
   onSignOut: () => void;
@@ -127,6 +137,7 @@ export function OwnerSettingsPanel({
   onSelectShop,
   onCreateNewShop,
   onShopUpdated,
+  onOrderingChannelsChange,
   onShopDeleted,
   onPreviewMenu,
   onSignOut,
@@ -151,12 +162,13 @@ export function OwnerSettingsPanel({
   onToggleSystemNoti,
 }: OwnerSettingsPanelProps) {
 
-  const [isActive, setIsActive] = useState(activeShop.isActive);
+  const [qrEnabled, setQrEnabled] = useState(() => isQrOrderingEnabled(activeShop));
+  const [linkEnabled, setLinkEnabled] = useState(() => isLinkOrderingEnabled(activeShop));
   const [policyReaderId, setPolicyReaderId] = useState<PolicyId | null>(null);
   const [policyReaderLang, setPolicyReaderLang] = useState<LandingLang>(
     () => policyAgreement?.acceptedLanguage || getInitialLandingLang()
   );
-  const [togglingStatus, setTogglingStatus] = useState(false);
+  const [togglingChannel, setTogglingChannel] = useState<'qr' | 'link' | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [gallerySheetOpen, setGallerySheetOpen] = useState(false);
@@ -178,8 +190,9 @@ export function OwnerSettingsPanel({
   const [callSoundId, setCallSoundId] = useState<AlertSoundId>(() => getCallAlertSoundId());
 
   useEffect(() => {
-    setIsActive(activeShop.isActive);
-  }, [activeShop.isActive]);
+    setQrEnabled(isQrOrderingEnabled(activeShop));
+    setLinkEnabled(isLinkOrderingEnabled(activeShop));
+  }, [activeShop.id, activeShop.isActive, activeShop.qrOrderingEnabled, activeShop.linkOrderingEnabled]);
 
   useEffect(() => {
     const el = taglineTextareaRef.current;
@@ -204,26 +217,36 @@ export function OwnerSettingsPanel({
     setEditOpen(true);
   }
 
-  async function handleToggleActive() {
-    if (togglingStatus) return;
-    const nextActive = !isActive;
-    setIsActive(nextActive);
-    setTogglingStatus(true);
+  async function handleToggleChannel(channel: 'qr' | 'link') {
+    if (togglingChannel) return;
+    const prevQr = qrEnabled;
+    const prevLink = linkEnabled;
+    const nextQr = channel === 'qr' ? !prevQr : prevQr;
+    const nextLink = channel === 'link' ? !prevLink : prevLink;
+    setQrEnabled(nextQr);
+    setLinkEnabled(nextLink);
+    onOrderingChannelsChange?.({
+      isActive: nextQr || nextLink,
+      qrOrderingEnabled: nextQr,
+      linkOrderingEnabled: nextLink,
+    });
+    setTogglingChannel(channel);
     try {
-      await updateRestaurantDetails(activeShop.id, {
-        name: activeShop.name,
-        cuisine: activeShop.cuisine,
-        city: activeShop.city,
-        tagline: activeShop.tagline,
-        currency: activeShop.currency,
-        coverImage: activeShop.coverImage,
-        isActive: nextActive,
+      await updateRestaurantOrderingStatus(activeShop.id, activeShop.ownerId, {
+        qrOrderingEnabled: nextQr,
+        linkOrderingEnabled: nextLink,
       });
       await onShopUpdated();
     } catch {
-      setIsActive(!nextActive);
+      setQrEnabled(prevQr);
+      setLinkEnabled(prevLink);
+      onOrderingChannelsChange?.({
+        isActive: prevQr || prevLink,
+        qrOrderingEnabled: prevQr,
+        linkOrderingEnabled: prevLink,
+      });
     } finally {
-      setTogglingStatus(false);
+      setTogglingChannel(null);
     }
   }
 
@@ -241,7 +264,7 @@ export function OwnerSettingsPanel({
         tagline,
         currency,
         coverImage,
-        isActive,
+        isActive: qrEnabled || linkEnabled,
       });
       await onShopUpdated();
       setEditOpen(false);
@@ -317,11 +340,11 @@ export function OwnerSettingsPanel({
                 />
               </div>
 
-              <div className="min-w-0 space-y-0.5">
-                <h3 className="font-display text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
+              <div className="min-w-0 space-y-1">
+                <h3 className="font-display text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.7]">
                   {activeShop.name}
                 </h3>
-                <p className="text-xs text-[#646873] dark:text-[#9499A6] truncate leading-snug">
+                <p className="text-xs text-[#646873] dark:text-[#9499A6] truncate leading-[1.7]">
                   {activeShop.cuisine}
                   {activeShop.city ? ` · ${activeShop.city}` : ''}
                   {` · ${activeShop.currency}`}
@@ -342,47 +365,6 @@ export function OwnerSettingsPanel({
               <span>Edit</span>
             </button>
           </div>
-
-          {/* QR Ordering Status Switch Row */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isActive}
-            aria-label={isActive ? t.shopOpenStatus : t.shopClosedStatus}
-            disabled={togglingStatus}
-            onClick={handleToggleActive}
-            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
-                {isActive && isShopPausedByPlan
-                  ? 'Temporarily Paused (Plan Limit)'
-                  : isActive
-                    ? t.shopOpenStatus
-                    : t.shopClosedStatus}
-              </p>
-              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
-                {isActive && isShopPausedByPlan
-                  ? `Paused above ${planName} shop limit — renew Pro or pause another shop`
-                  : isActive
-                    ? 'Customers can scan QR & place orders'
-                    : 'QR ordering is currently paused'}
-              </p>
-            </div>
-
-            <span
-              aria-hidden="true"
-              className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                isActive && isShopPausedByPlan
-                  ? 'bg-amber-500 justify-end'
-                  : isActive
-                    ? 'bg-emerald-600 justify-end'
-                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
-              }`}
-            >
-              <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
-            </span>
-          </button>
 
           {/* Preview Menu Row */}
           <button
@@ -415,7 +397,91 @@ export function OwnerSettingsPanel({
         </div>
       </section>
 
-      {/* 2. Plan & Quotas */}
+      {/* 2. My Restaurants */}
+      <section className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+            My Restaurants
+          </h2>
+          <button
+            type="button"
+            onClick={onCreateNewShop}
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Add Shop</span>
+          </button>
+        </div>
+
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
+          {restaurants.map((shop) => {
+            const selected = shop.id === activeShop.id;
+            const shopPausedByPlan = Boolean(
+              shop.isActive &&
+                activePlan &&
+                activePlan.maxShops >= 0 &&
+                allowedShopIds !== null &&
+                !allowedShopIds.has(shop.id)
+            );
+            return (
+              <div
+                key={shop.id}
+                className={`flex items-center justify-between gap-2 transition-colors ${
+                  selected
+                    ? 'bg-amber-500/[0.05] dark:bg-amber-400/[0.05]'
+                    : 'hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectShop(shop.id)}
+                  className="flex-1 min-w-0 px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.7]">
+                        {shop.name}
+                      </p>
+                      {shopPausedByPlan && (
+                        <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 shrink-0">
+                          · Paused (Plan)
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-1 leading-[1.7]">
+                      {shop.cuisine}
+                      {shop.city ? ` · ${shop.city}` : ''}
+                    </p>
+                  </div>
+                  {selected ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Active</span>
+                    </span>
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteShopError(null);
+                    setDeleteTargetShop(shop);
+                  }}
+                  aria-label={`Delete ${shop.name}`}
+                  title={`Delete ${shop.name}`}
+                  className="mr-2.5 w-8 h-8 rounded-lg text-[#7C808B] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 3. Plan & Quotas */}
       {activePlan && (
         <section className="space-y-1.5">
           <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
@@ -578,91 +644,128 @@ export function OwnerSettingsPanel({
         </section>
       )}
 
-      {/* 3. My Restaurants */}
+      {/* 2b. Dedicated Ordering Channels Section (Independent QR & Link Switches) */}
       <section className="space-y-1.5">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-            My Restaurants
+            Ordering Channels
           </h2>
-          <button
-            type="button"
-            onClick={onCreateNewShop}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>Add Shop</span>
-          </button>
+          {isShopPausedByPlan && (qrEnabled || linkEnabled) && (
+            <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+              Paused by plan limit
+            </span>
+          )}
         </div>
 
         <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
-          {restaurants.map((shop) => {
-            const selected = shop.id === activeShop.id;
-            const shopPausedByPlan = Boolean(
-              shop.isActive &&
-                activePlan &&
-                activePlan.maxShops >= 0 &&
-                allowedShopIds !== null &&
-                !allowedShopIds.has(shop.id)
-            );
-            return (
-              <div
-                key={shop.id}
-                className={`flex items-center justify-between gap-2 transition-colors ${
-                  selected
-                    ? 'bg-amber-500/[0.05] dark:bg-amber-400/[0.05]'
-                    : 'hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02]'
+          {/* QR Table Ordering Switch Row */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={qrEnabled}
+            aria-label="QR Table Ordering"
+            disabled={togglingChannel !== null}
+            onClick={() => void handleToggleChannel('qr')}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <QrCode
+                className={`w-4 h-4 shrink-0 ${
+                  qrEnabled && isShopPausedByPlan
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : qrEnabled
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[#7C808B] dark:text-[#9499A6]'
                 }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectShop(shop.id)}
-                  className="flex-1 min-w-0 px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate leading-snug">
-                        {shop.name}
-                      </p>
-                      {shopPausedByPlan && (
-                        <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 shrink-0">
-                          · Paused (Plan)
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5 leading-snug">
-                      {shop.cuisine}
-                      {shop.city ? ` · ${shop.city}` : ''}
-                    </p>
-                  </div>
-                  {selected ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 shrink-0">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                      <span>Active</span>
-                    </span>
-                  ) : (
-                    <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeleteShopError(null);
-                    setDeleteTargetShop(shop);
-                  }}
-                  aria-label={`Delete ${shop.name}`}
-                  title={`Delete ${shop.name}`}
-                  className="mr-2.5 w-8 h-8 rounded-lg text-[#7C808B] dark:text-[#9499A6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+              />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                  QR Table Ordering
+                </p>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                  {qrEnabled && isShopPausedByPlan
+                    ? `Paused above ${planName} shop limit — renew Pro or pause another shop`
+                    : qrEnabled
+                      ? 'Dine-in customers can scan table QR & call staff'
+                      : 'Table QR ordering & Call Staff are paused'}
+                </p>
               </div>
-            );
-          })}
+            </div>
+
+            <span
+              aria-hidden="true"
+              className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                qrEnabled && isShopPausedByPlan
+                  ? 'bg-amber-500 justify-end'
+                  : qrEnabled
+                    ? 'bg-emerald-600 justify-end'
+                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+              }`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+            </span>
+          </button>
+
+          {/* Link Online Ordering Switch Row */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={linkEnabled}
+            aria-label="Link Online Ordering"
+            disabled={togglingChannel !== null}
+            onClick={() => void handleToggleChannel('link')}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link2
+                className={`w-4 h-4 shrink-0 ${
+                  linkEnabled && isShopPausedByPlan
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : linkEnabled
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-[#7C808B] dark:text-[#9499A6]'
+                }`}
+              />
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                  Link Online Ordering
+                </p>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate mt-0.5">
+                  {linkEnabled && isShopPausedByPlan
+                    ? `Paused above ${planName} shop limit — renew Pro or pause another shop`
+                    : linkEnabled
+                      ? 'Customers can order delivery via shared order links'
+                      : 'All online order links are currently paused'}
+                </p>
+              </div>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                linkEnabled && isShopPausedByPlan
+                  ? 'bg-amber-500 justify-end'
+                  : linkEnabled
+                    ? 'bg-emerald-600 justify-end'
+                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+              }`}
+            >
+              <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+            </span>
+          </button>
+
+          {!qrEnabled && !linkEnabled && (
+            <div className="px-3.5 py-2.5 sm:px-4 flex items-center gap-2 bg-[#FAF9F6]/80 dark:bg-white/[0.02]">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                Both channels are off — your shop is temporarily closed to all customer orders.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* 4. Preferences & Account */}
+      {/* 5. Preferences & Account */}
       <section className="space-y-1.5">
         <h2 className="px-1 text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
           Preferences &amp; Account
@@ -826,52 +929,6 @@ export function OwnerSettingsPanel({
                 aria-hidden="true"
                 className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
                   repeatAlertEnabled && soundEnabled
-                    ? 'bg-emerald-600 justify-end'
-                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
-                }`}
-              >
-                <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
-              </span>
-            </button>
-          )}
-
-          {/* Background Browser / OS Notification Row */}
-          {onToggleSystemNoti && (
-            <button
-              type="button"
-              role="switch"
-              aria-checked={systemNotiEnabled}
-              disabled={
-                notificationPermission === 'denied' || notificationPermission === 'unsupported'
-              }
-              onClick={onToggleSystemNoti}
-              className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Bell
-                  className={`w-4 h-4 shrink-0 ${
-                    systemNotiEnabled
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-[#7C808B] dark:text-[#9499A6]'
-                  }`}
-                />
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
-                    Background Notifications
-                  </p>
-                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6]">
-                    {notificationPermission === 'unsupported'
-                      ? 'Not supported on this browser'
-                      : notificationPermission === 'denied'
-                        ? 'Blocked in browser site settings'
-                        : 'Shows OS banner & sound while minimized or on another tab'}
-                  </p>
-                </div>
-              </div>
-              <span
-                aria-hidden="true"
-                className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
-                  systemNotiEnabled
                     ? 'bg-emerald-600 justify-end'
                     : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
                 }`}
@@ -1052,7 +1109,7 @@ export function OwnerSettingsPanel({
                   maxLength={BLUEPRINT_LIMITS.TAGLINE_MAX}
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
-                  className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
+                  className="w-full min-h-[48px] max-h-[164px] px-3.5 py-2.5 leading-[2] text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 resize-none transition-[border-color] duration-150"
                 />
               </div>
 
@@ -1255,7 +1312,7 @@ export function OwnerSettingsPanel({
                       )}`
                     : ''}
                 </p>
-                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-0.5 leading-snug">
+                <h3 className="font-display text-base sm:text-lg font-extrabold text-[#141720] dark:text-[#F5F3EE] mt-1 leading-[1.7]">
                   {POLICY_BUNDLES[policyReaderLang].documents[policyReaderId].title}
                 </h3>
               </div>
