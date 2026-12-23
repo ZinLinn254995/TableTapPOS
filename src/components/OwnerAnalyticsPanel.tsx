@@ -906,11 +906,11 @@ export function OwnerAnalyticsPanel({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] truncate">
+            <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE] leading-[1.6] truncate">
               Sales & Table Analytics
             </h1>
           </div>
-          <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5 truncate">
+          <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-[2] mt-1 truncate">
             {restaurant.name} · {restaurant.currency} ·{' '}
             {syncingRange
               ? 'Syncing historical ledger...'

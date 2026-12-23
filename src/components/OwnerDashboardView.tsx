@@ -1615,7 +1615,7 @@ export function OwnerDashboardView({
           ref={headerRef}
           className="sticky top-0 z-10 shrink-0 bg-white/88 dark:bg-[#13161D]/88 backdrop-blur-xl border-b border-[#E5E3DC] dark:border-white/[0.08] px-3.5 sm:px-6 lg:px-8 pt-safe will-change-transform"
         >
-          <div className="max-w-[1200px] h-14 flex items-center justify-between gap-3">
+          <div className="max-w-[1200px] min-h-14 py-1 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 shrink-0">
               <img
                 src="/icon.svg?v=3"
@@ -1629,7 +1629,7 @@ export function OwnerDashboardView({
 
             <div className="flex items-center gap-2 min-w-0">
               {activeShop && (
-                <p className="text-xs sm:text-[13px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] truncate max-w-[120px] sm:max-w-[240px] text-right">
+                <p className="text-xs sm:text-[13px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] leading-[2] truncate max-w-[140px] sm:max-w-[240px] text-right">
                   {activeShop.name}
                 </p>
               )}
