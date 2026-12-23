@@ -194,6 +194,17 @@
           if (ogImgEl && origin) ogImgEl.setAttribute('content', origin + '/pwa-512x512.png');
           var twImgEl = document.querySelector('meta[name="twitter:image"]');
           if (twImgEl && origin) twImgEl.setAttribute('content', origin + '/pwa-512x512.png');
+
+          window.__ttDeferredPrompt = null;
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__ttDeferredPrompt = e;
+            window.dispatchEvent(new Event('tt:beforeinstallprompt'));
+          });
+          window.addEventListener('appinstalled', function () {
+            window.__ttDeferredPrompt = null;
+            window.dispatchEvent(new Event('tt:appinstalled'));
+          });
         } catch (e) {}
       })();
     </script>

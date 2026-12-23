@@ -44,9 +44,9 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Serve manifest.webmanifest in dev without vite-plugin-pwa's dev SW HMR
-      // script, which triggers SendBeforeConnectError under Vite 8 when the HMR
-      // socket is disabled or not yet connected.
+      // Serve manifest.webmanifest and a lightweight HMR-free /sw.js in dev without
+      // vite-plugin-pwa's dev SW HMR script, which triggers SendBeforeConnectError
+      // under Vite 8 when the HMR socket is disabled or not yet connected.
       {
         name: 'serve-dev-pwa-manifest',
         apply: 'serve',
@@ -56,15 +56,44 @@ export default defineConfig(() => {
           }
           return html.replace(
             '</head>',
-            '    <link rel="manifest" href="/manifest.webmanifest" />\n  </head>'
+            '    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />\n  </head>'
           );
         },
         configureServer(server) {
+          const devServiceWorker = [
+            "self.addEventListener('install', () => {",
+            '  self.skipWaiting();',
+            '});',
+            "self.addEventListener('activate', (event) => {",
+            '  event.waitUntil(self.clients.claim());',
+            '});',
+            "self.addEventListener('fetch', (event) => {",
+            '  const req = event.request;',
+            "  if (req.method !== 'GET') return;",
+            '  const url = new URL(req.url);',
+            '  if (url.origin !== self.location.origin) return;',
+            "  if (url.pathname.startsWith('/__') || url.pathname.startsWith('/@')) return;",
+            "  if (url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest') return;",
+            "  if (req.mode === 'navigate') {",
+            '    event.respondWith(fetch(req));',
+            '  }',
+            '});',
+          ].join('\n');
           server.middlewares.use((req, res, next) => {
-            if (req.url?.split('?')[0] === '/manifest.webmanifest') {
+            const pathname = req.url?.split('?')[0];
+            if (pathname === '/manifest.webmanifest') {
               res.statusCode = 200;
-              res.setHeader('Content-Type', 'application/manifest+json');
+              res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-cache');
               res.end(JSON.stringify(pwaManifest));
+              return;
+            }
+            if (pathname === '/sw.js') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+              res.setHeader('Service-Worker-Allowed', '/');
+              res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+              res.end(devServiceWorker);
               return;
             }
             next();
@@ -73,13 +102,7 @@ export default defineConfig(() => {
       },
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
+        useCredentials: true,
         manifest: pwaManifest,
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

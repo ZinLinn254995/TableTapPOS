@@ -115,8 +115,10 @@ export function PWAInstallButton({
 
   async function handleClick() {
     if (isInstallable) {
-      await install();
-      return;
+      const outcome = await install();
+      if (outcome !== 'unavailable') {
+        return;
+      }
     }
     if (!lang) {
       setSavedLang(getInitialLandingLang());
