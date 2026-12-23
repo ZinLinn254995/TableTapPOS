@@ -433,7 +433,7 @@ export function LandingPage({
                   <span>{signingIn ? copy.nav.signingIn : copy.hero.primaryCta}</span>
                 </button>
 
-                <PWAInstallButton variant="secondary" showFallbackGuide />
+                <PWAInstallButton variant="secondary" showFallbackGuide lang={lang} />
               </div>
 
               {/* Compact 3-Item Quick Value Strip */}
