@@ -8,6 +8,14 @@ export function buildTableMenuUrl(restaurantId: string, tableCode?: string): str
   return `${base}?${params.toString()}`;
 }
 
+export function buildOnlineOrderUrl(restaurantId: string, linkId: string): string {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams();
+  params.set('shop', restaurantId);
+  params.set('online', linkId.trim());
+  return `${base}?${params.toString()}`;
+}
+
 export async function copyTextToClipboard(text: string): Promise<boolean> {
   if (!text) return false;
   try {

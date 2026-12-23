@@ -28,6 +28,7 @@ import {
   createDiningTable,
   deleteDiningTable,
   seedSampleTables,
+  toggleDiningTableActive,
   updateDiningTable,
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
@@ -124,6 +125,7 @@ export function OwnerTablesQrPanel({
   const [editSeats, setEditSeats] = useState(4);
   const [editZone, setEditZone] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [togglingActive, setTogglingActive] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSavedNotice, setEditSavedNotice] = useState(false);
 
@@ -511,6 +513,24 @@ export function OwnerTablesQrPanel({
     }
   }
 
+  async function handleToggleTableActive(table: DiningTable) {
+    if (togglingActive) return;
+    const nextActive = !table.isActive;
+    setTogglingActive(true);
+    setEditError(null);
+    setEditSavedNotice(false);
+    setQrTable({ ...table, isActive: nextActive });
+    try {
+      await toggleDiningTableActive(restaurant.id, table.id, nextActive);
+      await onRefresh();
+    } catch (err) {
+      setQrTable({ ...table, isActive: table.isActive });
+      setEditError(err instanceof Error ? err.message : 'Could not update table status');
+    } finally {
+      setTogglingActive(false);
+    }
+  }
+
   async function handleDeleteTable(table: DiningTable) {
     if (deletingTable) return;
     setDeletingTable(true);
@@ -528,6 +548,7 @@ export function OwnerTablesQrPanel({
   }
 
   function renderTableTile(table: DiningTable) {
+    const isDisabledByOwner = !table.isActive;
     const isPausedByPlan =
       table.isActive && allowedTableIds !== null && !allowedTableIds.has(table.id);
     const active = tableActivity.get(table.code.toUpperCase());
@@ -536,52 +557,59 @@ export function OwnerTablesQrPanel({
     const elapsed = active ? formatTableElapsed(active.oldestMs, nowMs) : null;
     const zoneName = (table.zone || '').trim();
 
-    const cardSurfaceClass = isPausedByPlan
-      ? 'bg-white/75 dark:bg-[#13161D]/75 border-amber-500/35 dark:border-amber-400/25 opacity-75'
-      : isOccupied
-        ? hasPending
-          ? 'bg-white dark:bg-[#13161D] border-amber-500/50 dark:border-amber-400/40 hover:border-amber-500 shadow-[0_2px_12px_rgba(245,158,11,0.08)] dark:shadow-none'
-          : 'bg-white dark:bg-[#13161D] border-emerald-500/45 dark:border-emerald-400/35 hover:border-emerald-500 shadow-[0_2px_12px_rgba(16,185,129,0.06)] dark:shadow-none'
-        : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 dark:hover:border-amber-400/35';
+    const cardSurfaceClass = isDisabledByOwner
+      ? 'bg-[#F5F4F0]/80 dark:bg-[#101319] border-[#D8D4CA] dark:border-white/[0.08] border-dashed opacity-70 hover:opacity-95'
+      : isPausedByPlan
+        ? 'bg-white/75 dark:bg-[#13161D]/75 border-amber-500/35 dark:border-amber-400/25 opacity-75'
+        : isOccupied
+          ? hasPending
+            ? 'bg-white dark:bg-[#13161D] border-amber-500/50 dark:border-amber-400/40 hover:border-amber-500 shadow-[0_2px_12px_rgba(245,158,11,0.08)] dark:shadow-none'
+            : 'bg-white dark:bg-[#13161D] border-emerald-500/45 dark:border-emerald-400/35 hover:border-emerald-500 shadow-[0_2px_12px_rgba(16,185,129,0.06)] dark:shadow-none'
+          : 'bg-white dark:bg-[#13161D] border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 dark:hover:border-amber-400/35';
 
-    const topAccentClass = isPausedByPlan
-      ? 'bg-amber-500/50'
-      : isOccupied
-        ? hasPending
-          ? 'bg-amber-500'
-          : 'bg-emerald-500'
-        : 'bg-[#ECEAE3] dark:bg-white/[0.06] group-hover:bg-amber-500/50';
+    const topAccentClass = isDisabledByOwner
+      ? 'bg-[#C8CCD6] dark:bg-white/15'
+      : isPausedByPlan
+        ? 'bg-amber-500/50'
+        : isOccupied
+          ? hasPending
+            ? 'bg-amber-500'
+            : 'bg-emerald-500'
+          : 'bg-[#ECEAE3] dark:bg-white/[0.06] group-hover:bg-amber-500/50';
+
+    const handleTileActivate = () => {
+      if (isDisabledByOwner) {
+        openTableDialog(table);
+        setTableDialogTab('edit');
+        return;
+      }
+      if (isPausedByPlan) {
+        onOpenUpgrade?.(
+          `Table ${table.code} is temporarily paused because ${planName} allows up to ${maxTables} active tables. Your table data is preserved — upgrade to Pro to reopen guest QR ordering.`
+        );
+        return;
+      }
+      onTakeTableOrder(table.code);
+    };
 
     return (
       <div
         key={table.id}
         role="button"
         tabIndex={0}
-        onClick={() => {
-          if (isPausedByPlan) {
-            onOpenUpgrade?.(
-              `Table ${table.code} is temporarily paused because ${planName} allows up to ${maxTables} active tables. Your table data is preserved — upgrade to Pro to reopen guest QR ordering.`
-            );
-            return;
-          }
-          onTakeTableOrder(table.code);
-        }}
+        onClick={handleTileActivate}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            if (isPausedByPlan) {
-              onOpenUpgrade?.(
-                `Table ${table.code} is temporarily paused because ${planName} allows up to ${maxTables} active tables. Your table data is preserved — upgrade to Pro to reopen guest QR ordering.`
-              );
-              return;
-            }
-            onTakeTableOrder(table.code);
+            handleTileActivate();
           }
         }}
         aria-label={
-          isPausedByPlan
-            ? `Table ${table.code} temporarily paused by plan limit`
-            : `Open menu order for ${table.code}`
+          isDisabledByOwner
+            ? `Table ${table.code} temporarily disabled — click to manage`
+            : isPausedByPlan
+              ? `Table ${table.code} temporarily paused by plan limit`
+              : `Open menu order for ${table.code}`
         }
         className={`group relative overflow-hidden rounded-2xl border flex flex-col justify-between text-left cursor-pointer active:scale-[0.985] transition-all ${cardSurfaceClass}`}
       >
@@ -593,18 +621,20 @@ export function OwnerTablesQrPanel({
           <div className="flex items-center justify-between gap-2">
             <span
               className={`inline-flex items-center px-2 py-0.5 rounded-lg font-mono text-xs sm:text-[13px] font-bold tracking-tight tabular-nums ${
-                isOccupied
-                  ? hasPending
-                    ? 'bg-amber-500 text-[#0B0D11]'
-                    : 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-[#0B0D11]'
-                  : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08]'
+                isDisabledByOwner
+                  ? 'bg-[#E7E4DC] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6]'
+                  : isOccupied
+                    ? hasPending
+                      ? 'bg-amber-500 text-[#0B0D11]'
+                      : 'bg-emerald-600 dark:bg-emerald-500 text-white dark:text-[#0B0D11]'
+                    : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08]'
               }`}
             >
               {table.code}
             </span>
 
             <div className="flex items-center gap-1 shrink-0">
-              {!isPausedByPlan && (
+              {!isPausedByPlan && !isDisabledByOwner && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -675,7 +705,16 @@ export function OwnerTablesQrPanel({
 
           {/* Footer Status / Seat Strip */}
           <div className="pt-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
-            {isPausedByPlan ? (
+            {isDisabledByOwner ? (
+              <>
+                <span className="font-mono font-medium text-[#646873] dark:text-[#9499A6] tabular-nums truncate">
+                  {table.seats} seats
+                </span>
+                <span className="font-semibold text-[#646873] dark:text-[#9499A6] shrink-0">
+                  Disabled
+                </span>
+              </>
+            ) : isPausedByPlan ? (
               <>
                 <span className="font-mono font-medium text-[#646873] dark:text-[#9499A6] tabular-nums truncate">
                   {table.seats} seats
@@ -944,9 +983,16 @@ export function OwnerTablesQrPanel({
                   {qrTable.code}
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
-                    {qrTable.label}
-                  </h3>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h3 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                      {qrTable.label}
+                    </h3>
+                    {!qrTable.isActive && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#ECEAE3] dark:bg-[#1B1F29] text-[10px] font-bold text-[#646873] dark:text-[#9499A6] uppercase tracking-wide shrink-0 leading-none">
+                        Disabled
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
                     {qrTable.seats} seats
                     {qrTable.zone ? ` · ${qrTable.zone}` : ''}
@@ -1112,6 +1158,36 @@ export function OwnerTablesQrPanel({
                 onSubmit={handleUpdateTable}
                 className="px-5 pt-2.5 pb-5 pb-safe overflow-y-auto overscroll-contain space-y-4"
               >
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={qrTable.isActive}
+                  disabled={togglingActive}
+                  onClick={() => void handleToggleTableActive(qrTable)}
+                  className="w-full px-3.5 py-3 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] flex items-center justify-between gap-3 text-left hover:border-amber-500/40 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE]">
+                      {qrTable.isActive ? 'Table Enabled' : 'Table Temporarily Disabled'}
+                    </p>
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5 leading-snug">
+                      {qrTable.isActive
+                        ? 'Guests can scan this table QR & place orders'
+                        : 'QR ordering paused for this table — data & QR stay saved'}
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                      qrTable.isActive
+                        ? 'bg-emerald-600 justify-end'
+                        : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+                  </span>
+                </button>
+
                 <div className="grid grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">

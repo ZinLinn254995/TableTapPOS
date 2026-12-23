@@ -10,13 +10,21 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 
 type AppRoute =
   | { view: 'owner'; tab?: DashboardTab; tabSeq?: number }
-  | { view: 'menu'; shopId: string; tableCode?: string; fromOwnerApp: boolean; returnTab?: DashboardTab };
+  | {
+      view: 'menu';
+      shopId: string;
+      tableCode?: string;
+      onlineLinkId?: string;
+      fromOwnerApp: boolean;
+      returnTab?: DashboardTab;
+    };
 
 function parseInitialRoute(historyState?: unknown): AppRoute {
   const params = new URLSearchParams(window.location.search);
   const shopId = params.get('shop');
   if (shopId) {
     const tableCode = params.get('table') || undefined;
+    const onlineLinkId = params.get('online') || undefined;
     const stateObj =
       historyState && typeof historyState === 'object'
         ? (historyState as { fromOwnerApp?: boolean; returnTab?: DashboardTab })
@@ -25,6 +33,7 @@ function parseInitialRoute(historyState?: unknown): AppRoute {
       view: 'menu',
       shopId,
       tableCode,
+      onlineLinkId,
       fromOwnerApp: Boolean(stateObj?.fromOwnerApp),
       returnTab: stateObj?.returnTab,
     };
@@ -47,7 +56,9 @@ function TableTapApp() {
     url.search = '';
     if (nextRoute.view === 'menu') {
       url.searchParams.set('shop', nextRoute.shopId);
-      if (nextRoute.tableCode) {
+      if (nextRoute.onlineLinkId) {
+        url.searchParams.set('online', nextRoute.onlineLinkId);
+      } else if (nextRoute.tableCode) {
         url.searchParams.set('table', nextRoute.tableCode);
       }
       window.history.pushState(
@@ -137,11 +148,12 @@ function TableTapApp() {
             tabSyncSeq={route.view === 'owner' ? route.tabSeq : undefined}
             onSignIn={handleOwnerSignIn}
             onSignOut={handleOwnerSignOut}
-            onPreviewCustomerMenu={(shopId, tableCode, returnTab) =>
+            onPreviewCustomerMenu={(shopId, tableCode, returnTab, onlineLinkId) =>
               navigate({
                 view: 'menu',
                 shopId,
                 tableCode,
+                onlineLinkId,
                 fromOwnerApp: true,
                 returnTab,
               })
@@ -154,6 +166,7 @@ function TableTapApp() {
         <CustomerMenuView
           restaurantId={route.shopId}
           initialTableCode={route.tableCode}
+          onlineLinkId={route.onlineLinkId}
           themeMode={themeMode}
           onChangeTheme={setThemeMode}
           fromOwnerApp={route.fromOwnerApp}

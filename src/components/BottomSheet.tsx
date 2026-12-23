@@ -418,8 +418,8 @@ export function BottomSheet({
 
   const panelShapeClass =
     desktopVariant === 'drawer'
-      ? `w-full ${maxWidthClass} max-h-[92dvh] sm:max-h-none sm:h-full rounded-t-[28px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-[#E5E3DC] dark:border-white/[0.08] shadow-2xl`
-      : `w-full ${maxWidthClass} max-h-[92dvh] rounded-t-[28px] sm:rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] shadow-2xl`;
+      ? `w-full ${maxWidthClass} max-h-[95dvh] sm:max-h-none sm:h-full rounded-t-[24px] sm:rounded-none border-t sm:border-t-0 sm:border-l border-[#E5E3DC] dark:border-white/[0.08] shadow-2xl`
+      : `w-full ${maxWidthClass} max-h-[95dvh] rounded-t-[24px] sm:rounded-2xl border border-[#E5E3DC] dark:border-white/[0.08] shadow-2xl`;
 
   const sheetNode = (
     <div
@@ -446,9 +446,9 @@ export function BottomSheet({
         {handleStyle === 'bar' && (
           <div
             data-sheet-drag-handle="true"
-            className="sm:hidden pt-3 pb-1.5 flex justify-center shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+            className="sm:hidden pt-2 pb-1 flex justify-center shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
           >
-            <div className="w-10 h-1 rounded-full bg-[#D8D4CA] dark:bg-white/20" />
+            <div className="w-9 h-1 rounded-full bg-[#D8D4CA] dark:bg-white/20" />
           </div>
         )}
 

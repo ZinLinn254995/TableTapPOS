@@ -152,6 +152,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOrderLink(data) {
+      return isSignedIn()
+        && data.keys().hasAll([
+          'restaurantId', 'ownerId', 'code', 'label',
+          'isActive', 'expiresAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'restaurantId', 'ownerId', 'code', 'label',
+          'isActive', 'expiresAtMs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.restaurantId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 24 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.label is string && data.label.size() <= 60
+        && data.isActive is bool
+        && data.expiresAtMs is number && data.expiresAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidOrderItem(item) {
       return item is map
         && item.keys().hasAll(['itemId', 'name', 'price', 'quantity', 'note'])
@@ -389,6 +410,45 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(tableId)
+          && isRestaurantOwner(restaurantId);
+      }
+
+      // 4b. Online Customer Ordering Links Subcollection (Single-doc public get by unguessable ID; strictly owner-only list & write)
+      match /orderLinks/{linkId} {
+        allow get: if isValidId(restaurantId)
+          && isValidId(linkId)
+          && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
+          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId));
+        allow list: if isVerified()
+          && isValidId(restaurantId)
+          && resource.data.ownerId == request.auth.uid
+          && isRestaurantOwner(restaurantId);
+        allow create: if isVerified()
+          && isValidId(restaurantId)
+          && isValidId(linkId)
+          && isValidOrderLink(incoming())
+          && incoming().restaurantId == restaurantId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isRestaurantOwner(restaurantId);
+        allow update: if isValidOrderLink(incoming())
+          && isVerified()
+          && isValidId(restaurantId)
+          && isValidId(linkId)
+          && incoming().restaurantId == existing().restaurantId
+          && incoming().ownerId == existing().ownerId
+          && incoming().code == existing().code
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isRestaurantOwner(restaurantId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['label', 'expiresAtMs', 'isActive', 'updatedAt'])
+          );
+        allow delete: if isVerified()
+          && isValidId(restaurantId)
+          && isValidId(linkId)
           && isRestaurantOwner(restaurantId);
       }
 

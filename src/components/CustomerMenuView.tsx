@@ -10,9 +10,12 @@ import {
   Clock,
   Droplets,
   Link2,
+  Loader2,
+  MapPin,
   MessageSquare,
   Minus,
   PauseCircle,
+  Phone,
   Plus,
   ReceiptText,
   RefreshCw,
@@ -27,6 +30,8 @@ import {
 } from 'lucide-react';
 import {
   BLUEPRINT_LIMITS,
+  encodeDeliveryNote,
+  extractLocationFromAddress,
   formatCurrency,
   GENERATED_ASSETS,
   getAllowedMenuItemIdsByPlan,
@@ -35,10 +40,12 @@ import {
   getItemDiscountPercent,
   getOrderDiscountSummary,
   hasValidPromoPrice,
+  isOrderLinkExpired,
   type CartEntry,
   type DiningTable,
   type MenuItem,
   type Order,
+  type OrderLink,
   type OrderStatus,
   type Restaurant,
   type ServiceType,
@@ -59,6 +66,7 @@ import {
   fetchPublicMenuItems,
   fetchPublicTables,
   getCachedShopBundle,
+  getPublicOrderLink,
   getRestaurantById,
   isServiceCallOrder,
   orderToServiceRequest,
@@ -77,6 +85,7 @@ import { buildTableMenuUrl, copyTextToClipboard } from '../utils/menuLink';
 interface CustomerMenuViewProps {
   restaurantId: string;
   initialTableCode?: string;
+  onlineLinkId?: string;
   themeMode: ThemeMode;
   onChangeTheme: (mode: ThemeMode) => void;
   fromOwnerApp?: boolean;
@@ -149,6 +158,7 @@ function formatOrderClockTime(order: Order): string {
 export function CustomerMenuView({
   restaurantId,
   initialTableCode,
+  onlineLinkId,
   themeMode,
   onChangeTheme,
   fromOwnerApp = false,
@@ -156,6 +166,7 @@ export function CustomerMenuView({
   onReturnToDashboard,
 }: CustomerMenuViewProps) {
   const canGoBackToOwner = Boolean(fromOwnerApp && onReturnToDashboard);
+  const isOnlineMode = Boolean(onlineLinkId);
 
   const initialBundle = useMemo(() => getCachedShopBundle(restaurantId), [restaurantId]);
   const hasInitialBundle = Boolean(
@@ -195,6 +206,12 @@ export function CustomerMenuView({
   const guestNameTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [orderNote, setOrderNote] = useState('');
   const orderNoteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [onlineLink, setOnlineLink] = useState<OrderLink | null>(null);
+  const [onlineLinkLoaded, setOnlineLinkLoaded] = useState(!onlineLinkId);
+  const [onlineLinkNowMs, setOnlineLinkNowMs] = useState(() => Date.now());
+  const [deliveryPhone, setDeliveryPhone] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const deliveryAddressTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -313,16 +330,20 @@ export function CustomerMenuView({
   }, [serviceNote, serviceSheetOpen]);
 
   useEffect(() => {
-    const minHeight = 44;
-    const maxHeight = 148;
-    [guestNameTextareaRef.current, orderNoteTextareaRef.current].forEach((el) => {
+    const minHeight = 42;
+    const maxHeight = 128;
+    [
+      guestNameTextareaRef.current,
+      deliveryAddressTextareaRef.current,
+      orderNoteTextareaRef.current,
+    ].forEach((el) => {
       if (!el) return;
       el.style.height = 'auto';
       const nextHeight = Math.min(Math.max(el.scrollHeight, minHeight), maxHeight);
       el.style.height = `${nextHeight}px`;
       el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
     });
-  }, [guestName, orderNote, cartOpen]);
+  }, [guestName, deliveryAddress, orderNote, cartOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -373,17 +394,29 @@ export function CustomerMenuView({
           return;
         }
 
-        const [items, shopTables] = await Promise.all([
+        const [items, shopTables, linkDoc] = await Promise.all([
           fetchPublicMenuItems(restaurantId),
           fetchPublicTables(restaurantId),
+          onlineLinkId ? getPublicOrderLink(restaurantId, onlineLinkId).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setMenuItems(items);
         setTables(shopTables);
+        if (onlineLinkId) {
+          setOnlineLink(linkDoc);
+          setOnlineLinkLoaded(true);
+          setOnlineLinkNowMs(Date.now());
+          if (linkDoc?.code) {
+            setSelectedTable(linkDoc.code);
+          }
+        } else {
+          setOnlineLink(null);
+          setOnlineLinkLoaded(true);
+        }
 
-        if (!initialTableCode && shopTables.length > 0) {
+        if (!onlineLinkId && !initialTableCode && shopTables.length > 0) {
           setSelectedTable((prev) => prev || shopTables[0].code);
-        } else if (!initialTableCode) {
+        } else if (!onlineLinkId && !initialTableCode) {
           setSelectedTable((prev) => prev || 'COUNTER');
         }
       } catch (err) {
@@ -403,7 +436,33 @@ export function CustomerMenuView({
     return () => {
       cancelled = true;
     };
-  }, [restaurantId, initialTableCode, refreshNonce]);
+  }, [restaurantId, initialTableCode, onlineLinkId, refreshNonce]);
+
+  useEffect(() => {
+    if (!onlineLinkId) return;
+    let cancelled = false;
+    setOnlineLinkLoaded(false);
+    void getPublicOrderLink(restaurantId, onlineLinkId)
+      .then((linkDoc) => {
+        if (cancelled) return;
+        setOnlineLink(linkDoc);
+        setOnlineLinkNowMs(Date.now());
+        if (linkDoc?.code) {
+          setSelectedTable(linkDoc.code);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setOnlineLink(null);
+      })
+      .finally(() => {
+        if (!cancelled) setOnlineLinkLoaded(true);
+      });
+    const ticker = window.setInterval(() => setOnlineLinkNowMs(Date.now()), 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(ticker);
+    };
+  }, [restaurantId, onlineLinkId, refreshNonce]);
 
   const restaurantOwnerId = restaurant?.ownerId ?? null;
   useEffect(() => {
@@ -584,14 +643,42 @@ export function CustomerMenuView({
     }
   }
 
+  const activeTables = useMemo(
+    () => tables.filter((tbl) => tbl.isActive),
+    [tables]
+  );
+
   const allowedTableIds = useMemo(
-    () => getAllowedTableIdsByPlan(tables, planFeatures.maxTablesPerShop),
-    [tables, planFeatures.maxTablesPerShop]
+    () => getAllowedTableIdsByPlan(activeTables, planFeatures.maxTablesPerShop),
+    [activeTables, planFeatures.maxTablesPerShop]
   );
 
   const allowedTables = useMemo(
-    () => (allowedTableIds === null ? tables : tables.filter((tbl) => allowedTableIds.has(tbl.id))),
-    [tables, allowedTableIds]
+    () =>
+      allowedTableIds === null
+        ? activeTables
+        : activeTables.filter((tbl) => allowedTableIds.has(tbl.id)),
+    [activeTables, allowedTableIds]
+  );
+
+  const targetTableRecord = useMemo(() => {
+    const code = (selectedTable || initialTableCode || '').trim().toUpperCase();
+    if (!code) return null;
+    return tables.find((tbl) => tbl.code.trim().toUpperCase() === code) || null;
+  }, [tables, selectedTable, initialTableCode]);
+
+  const isOnlineLinkMissing = Boolean(isOnlineMode && onlineLinkLoaded && !onlineLink);
+  const isOnlineLinkDisabled = Boolean(isOnlineMode && onlineLink && !onlineLink.isActive);
+  const isOnlineLinkExpiredNow = Boolean(
+    isOnlineMode && onlineLink && onlineLink.isActive && isOrderLinkExpired(onlineLink, onlineLinkNowMs)
+  );
+  const isOnlineLinkBlocked = Boolean(
+    isOnlineMode &&
+      (!onlineLinkLoaded || isOnlineLinkMissing || isOnlineLinkDisabled || isOnlineLinkExpiredNow)
+  );
+
+  const isTableDisabledByOwner = Boolean(
+    !isOnlineMode && restaurant?.isActive && targetTableRecord && !targetTableRecord.isActive
   );
 
   const allowedMenuItemIds = useMemo(
@@ -609,26 +696,32 @@ export function CustomerMenuView({
 
   const isShopPausedByPlan = Boolean(planFeatures.loaded && !planFeatures.isShopAllowedByPlan);
   const isTablePausedByPlan = Boolean(
-    restaurant?.isActive &&
+    !isOnlineMode &&
+      restaurant?.isActive &&
       planFeatures.loaded &&
+      !isTableDisabledByOwner &&
       (planFeatures.maxTablesPerShop === 0 ||
         (initialTableCode &&
           !fromOwnerApp &&
-          tables.length > 0 &&
+          activeTables.length > 0 &&
           !allowedTables.some(
             (tbl) => tbl.code.trim().toUpperCase() === initialTableCode.trim().toUpperCase()
           )))
   );
   const isOrderingEffectiveActive = Boolean(
-    restaurant?.isActive && !isShopPausedByPlan && !isTablePausedByPlan
+    restaurant?.isActive &&
+      !isShopPausedByPlan &&
+      !isTableDisabledByOwner &&
+      !isTablePausedByPlan &&
+      !isOnlineLinkBlocked
   );
 
   useEffect(() => {
-    if (!planFeatures.loaded || initialTableCode || allowedTables.length === 0) return;
+    if (isOnlineMode || !planFeatures.loaded || initialTableCode || allowedTables.length === 0) return;
     if (!allowedTables.some((tbl) => tbl.code === selectedTable)) {
       setSelectedTable(allowedTables[0].code);
     }
-  }, [planFeatures.loaded, initialTableCode, allowedTables, selectedTable]);
+  }, [isOnlineMode, planFeatures.loaded, initialTableCode, allowedTables, selectedTable]);
 
   useEffect(() => {
     if (allowedMenuItemIds === null) return;
@@ -768,17 +861,52 @@ export function CustomerMenuView({
     setDishNote('');
   }
 
+  const parsedDeliveryAddress = useMemo(
+    () => (isOnlineMode ? extractLocationFromAddress(deliveryAddress) : null),
+    [isOnlineMode, deliveryAddress]
+  );
+
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
     if (!restaurant || !isOrderingEffectiveActive || cart.length === 0 || submitting) return;
+
+    if (isOnlineMode) {
+      if (!onlineLink || !onlineLink.isActive || isOrderLinkExpired(onlineLink, Date.now())) {
+        setSubmitError('This online order link has expired or been disabled.');
+        return;
+      }
+      if (!guestName.trim()) {
+        setSubmitError('Please enter your name for delivery.');
+        return;
+      }
+      if (deliveryPhone.replace(/[^\d+]/g, '').length < 6) {
+        setSubmitError('Please enter a valid phone number.');
+        return;
+      }
+      if (!deliveryAddress.trim()) {
+        setSubmitError('Please enter your delivery address or paste a Google Maps link.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     setSubmitError(null);
     try {
+      const targetCode = isOnlineMode && onlineLink ? onlineLink.code : selectedTable || 'COUNTER';
+      const orderNotePayload = isOnlineMode
+        ? encodeDeliveryNote({
+            phone: deliveryPhone,
+            address: deliveryAddress,
+            note: orderNote,
+          })
+        : orderNote;
+
       const result = await placeGuestOrder({
         restaurantId: restaurant.id,
-        tableCode: selectedTable || 'COUNTER',
+        tableCode: targetCode,
         guestLabel: guestName,
-        note: orderNote,
+        note: orderNotePayload,
+        ...(isOnlineMode ? { customerHistoryNote: 'Online Delivery Order' } : {}),
         currency: restaurant.currency,
         items: cart.map((entry) => {
           const effectivePrice = getEffectiveItemPrice(entry.item);
@@ -808,7 +936,7 @@ export function CustomerMenuView({
 
   async function handleSendServiceCall(e: React.FormEvent) {
     e.preventDefault();
-    if (!restaurant || !restaurant.isActive || sendingService) return;
+    if (!restaurant || !isOrderingEffectiveActive || sendingService) return;
     if (serviceCooldownSeconds > 0) return;
     setSendingService(true);
     setServiceError(null);
@@ -1193,8 +1321,21 @@ export function CustomerMenuView({
             </div>
           )}
 
-          {/* Table Selector & Staff Call Bar */}
+          {/* Table Selector & Staff Call Bar (or Online Order Badge) */}
           <div className="px-4 py-3 sm:px-5 flex items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-[#13161D]">
+            {isOnlineMode ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-xl bg-amber-500/12 border border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                  <Link2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Online Order</span>
+                </span>
+                {onlineLink && (
+                  <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6] truncate">
+                    {onlineLink.label || onlineLink.code}
+                  </span>
+                )}
+              </div>
+            ) : (
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-xs font-medium text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
                 {t.tableLabel}
@@ -1287,6 +1428,7 @@ export function CustomerMenuView({
                 );
               })()}
             </div>
+            )}
 
             <div className="flex items-center gap-3 shrink-0">
               {allowedMenuItems.length > 0 && isOrderingEffectiveActive && (
@@ -1295,7 +1437,7 @@ export function CustomerMenuView({
                 </span>
               )}
 
-              {isOrderingEffectiveActive && planFeatures.allowLiveServiceCalls && (
+              {!isOnlineMode && isOrderingEffectiveActive && planFeatures.allowLiveServiceCalls && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1314,6 +1456,18 @@ export function CustomerMenuView({
                   <Bell className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.callStaffBtn}</span>
                 </button>
+              )}
+
+              {isOnlineMode && isOrderingEffectiveActive && onlineLink && onlineLink.expiresAtMs > 0 && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#646873] dark:text-[#9499A6] whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>
+                    {new Date(onlineLink.expiresAtMs).toLocaleDateString([], {
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </span>
               )}
             </div>
           </div>
@@ -1436,7 +1590,11 @@ export function CustomerMenuView({
         {!isOrderingEffectiveActive ? (
           <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-[0_2px_12px_rgba(20,23,32,0.04)] dark:shadow-none">
             <div className="w-12 h-12 rounded-2xl bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 flex items-center justify-center mx-auto">
-              <PauseCircle className="w-6 h-6" />
+              {isOnlineMode && !onlineLinkLoaded ? (
+                <Loader2 className="w-6 h-6 animate-spin" />
+              ) : (
+                <PauseCircle className="w-6 h-6" />
+              )}
             </div>
 
             <div className="space-y-1.5 max-w-sm mx-auto">
@@ -1445,14 +1603,34 @@ export function CustomerMenuView({
                   ? t.shopClosedTitle
                   : isShopPausedByPlan
                     ? 'Location Temporarily Paused'
-                    : 'Table QR Temporarily Paused'}
+                    : isOnlineMode
+                      ? !onlineLinkLoaded
+                        ? 'Checking Order Link...'
+                        : isOnlineLinkExpiredNow
+                          ? 'Order Link Expired'
+                          : isOnlineLinkDisabled
+                            ? 'Order Link Temporarily Disabled'
+                            : 'Invalid Order Link'
+                      : isTableDisabledByOwner
+                        ? 'Table Temporarily Unavailable'
+                        : 'Table QR Temporarily Paused'}
               </h2>
               <p className="text-xs sm:text-sm text-[#646873] dark:text-[#9499A6] leading-relaxed">
                 {!restaurant.isActive
                   ? 'QR table ordering is temporarily paused by this restaurant. Please order directly with our staff or check back shortly.'
                   : isShopPausedByPlan
                     ? 'This restaurant location is temporarily paused until the owner renews their Pro subscription or adjusts active shop limits.'
-                    : `QR ordering for Table ${initialTableCode || selectedTable} is temporarily paused under the restaurant’s current Free plan table limit.`}
+                    : isOnlineMode
+                      ? !onlineLinkLoaded
+                        ? 'Please wait a moment while we verify this online ordering link.'
+                        : isOnlineLinkExpiredNow
+                          ? 'This online ordering link has expired. Please contact the restaurant to request a new link.'
+                          : isOnlineLinkDisabled
+                            ? 'This online ordering link is temporarily disabled by the restaurant. Please check back later or contact us.'
+                            : 'This online ordering link could not be found or has been removed.'
+                      : isTableDisabledByOwner
+                        ? `Table ${targetTableRecord?.code || initialTableCode || selectedTable} is temporarily unavailable for QR ordering. Please ask our staff for assistance or choose another table.`
+                        : `QR ordering for Table ${initialTableCode || selectedTable} is temporarily paused under the restaurant’s current Free plan table limit.`}
               </p>
             </div>
 
@@ -1460,7 +1638,11 @@ export function CustomerMenuView({
               <div className="max-w-sm mx-auto px-3.5 py-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs text-[#4A4E59] dark:text-[#C8CCD6] leading-relaxed">
                 {!restaurant.isActive
                   ? 'Owner Preview — Guests see this paused notice until you re-enable QR ordering in Settings.'
-                  : 'Owner Notice — Your data is safe. Renew Pro Plan (or pause/remove extras in Settings) to re-enable guest ordering here.'}
+                  : isOnlineMode
+                    ? 'Owner Preview — Customers see this notice until you extend expiry or re-enable this link in Links.'
+                    : isTableDisabledByOwner
+                      ? 'Owner Preview — Guests scanning this table QR see this notice until you re-enable the table in Tables.'
+                      : 'Owner Notice — Your data is safe. Renew Pro Plan (or pause/remove extras in Settings) to re-enable guest ordering here.'}
               </div>
             )}
 
@@ -1468,11 +1650,21 @@ export function CustomerMenuView({
               {canGoBackToOwner ? (
                 <button
                   type="button"
-                  onClick={() => onReturnToDashboard?.('settings')}
+                  onClick={() =>
+                    onReturnToDashboard?.(
+                      isOnlineMode ? 'links' : isTableDisabledByOwner ? 'tables' : 'settings'
+                    )
+                  }
                   className="w-full sm:w-auto flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] rounded-xl transition-all cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-4 h-4 shrink-0" />
-                  <span>Open in Settings</span>
+                  <span>
+                    {isOnlineMode
+                      ? 'Open in Links'
+                      : isTableDisabledByOwner
+                        ? 'Open in Tables'
+                        : 'Open in Settings'}
+                  </span>
                 </button>
               ) : (
                 <button
@@ -2586,41 +2778,54 @@ export function CustomerMenuView({
       >
         <div
           data-sheet-drag-handle="true"
-          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between shrink-0 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default"
+          className="px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing sm:cursor-default"
         >
-          <div>
-            <h2 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE]">{t.cartTitle}</h2>
-            <p className="text-xs text-[#646873] dark:text-[#9499A6] mt-0.5">
-              {t.tableLabel}:{' '}
-              <span className="font-mono font-bold text-[#141720] dark:text-[#F5F3EE]">
-                {selectedTable || 'COUNTER'}
-              </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+              {isOnlineMode ? 'Your Delivery Order' : t.cartTitle}
+            </h2>
+            <p className="text-[11px] sm:text-xs text-[#646873] dark:text-[#9499A6] truncate">
+              {isOnlineMode ? (
+                <>
+                  Online Order ·{' '}
+                  <span className="font-mono font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    {onlineLink?.code || 'ONLINE'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {t.tableLabel}:{' '}
+                  <span className="font-mono font-bold text-[#141720] dark:text-[#F5F3EE]">
+                    {selectedTable || 'COUNTER'}
+                  </span>
+                </>
+              )}
             </p>
           </div>
           <button
             type="button"
             aria-label={t.close}
             onClick={() => setCartOpen(false)}
-            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-80 text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer transition-opacity"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:opacity-80 text-[#4A4E59] dark:text-[#C8CCD6] flex items-center justify-center cursor-pointer transition-opacity shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handlePlaceOrder} className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
+        <form onSubmit={handlePlaceOrder} className="flex-1 flex flex-col overflow-hidden min-h-0">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4 space-y-3.5 min-h-0">
             {cart.length === 0 ? (
-              <p className="text-sm text-[#646873] dark:text-[#9499A6] text-center py-12">
+              <p className="text-sm text-[#646873] dark:text-[#9499A6] text-center py-10">
                 {t.cartEmpty}
               </p>
             ) : (
               <>
                 <ul className="divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
                   {cart.map((entry, idx) => (
-                    <li key={`${entry.item.id}-${idx}`} className="py-3.5 first:pt-0">
-                      <div className="flex items-start justify-between gap-3">
+                    <li key={`${entry.item.id}-${idx}`} className="py-2.5 first:pt-0">
+                      <div className="flex items-start justify-between gap-2.5">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE]">
+                          <p className="text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] leading-snug">
                             {entry.item.name}
                           </p>
                           {entry.note && (
@@ -2628,7 +2833,7 @@ export function CustomerMenuView({
                               {entry.note}
                             </p>
                           )}
-                          <div className="flex flex-wrap items-baseline gap-1.5 mt-1">
+                          <div className="flex flex-wrap items-baseline gap-1.5 mt-0.5">
                             <span className="font-mono text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] tabular-nums">
                               {formatCurrency(
                                 getEffectiveItemPrice(entry.item) * entry.quantity,
@@ -2650,18 +2855,18 @@ export function CustomerMenuView({
                             type="button"
                             aria-label="Decrease"
                             onClick={() => updateCartEntryQty(idx, -1)}
-                            className="w-8 h-8 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs cursor-pointer"
+                            className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shadow-xs cursor-pointer"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="w-7 text-center font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
+                          <span className="w-6 sm:w-7 text-center font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                             {entry.quantity}
                           </span>
                           <button
                             type="button"
                             aria-label="Increase"
                             onClick={() => updateCartEntryQty(idx, 1)}
-                            className="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0B0D11] flex items-center justify-center cursor-pointer"
+                            className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0B0D11] flex items-center justify-center cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -2671,8 +2876,8 @@ export function CustomerMenuView({
                   ))}
                 </ul>
 
-                <div className="pt-4 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-3">
-                  {fromOwnerApp && tables.length > 0 && (
+                <div className="pt-3 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-2.5">
+                  {!isOnlineMode && fromOwnerApp && tables.length > 0 && (
                     <div>
                       <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
                         {t.selectTable}
@@ -2682,7 +2887,7 @@ export function CustomerMenuView({
                         value={selectedTable}
                         onChange={setSelectedTable}
                         wrapperClassName="w-full"
-                        triggerClassName="w-full min-h-[48px] px-3.5 py-1.5 bg-[#F5F4F0] dark:bg-[#1B1F29] text-base sm:text-sm"
+                        triggerClassName="w-full min-h-[44px] px-3.5 py-1.5 bg-[#F5F4F0] dark:bg-[#1B1F29] text-base sm:text-sm"
                         showSublabelInTrigger
                         options={[
                           ...(selectedTable && !tables.some((tbl) => tbl.code === selectedTable)
@@ -2701,40 +2906,139 @@ export function CustomerMenuView({
                       />
                     </div>
                   )}
+
+                  {isOnlineMode && (
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span>Delivery Details</span>
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                            Customer Name <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={BLUEPRINT_LIMITS.GUEST_LABEL_MAX}
+                            value={guestName}
+                            onChange={(e) => {
+                              setGuestName(e.target.value);
+                              if (submitError) setSubmitError(null);
+                            }}
+                            placeholder="Your full name"
+                            className="w-full min-h-[42px] px-3 text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                            Phone Number <span className="text-rose-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <Phone className="w-3.5 h-3.5 text-[#7C808B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="tel"
+                              required
+                              inputMode="tel"
+                              maxLength={BLUEPRINT_LIMITS.DELIVERY_PHONE_MAX}
+                              value={deliveryPhone}
+                              onChange={(e) => {
+                                setDeliveryPhone(e.target.value);
+                                if (submitError) setSubmitError(null);
+                              }}
+                              placeholder="09xxxxxxxxx"
+                              className="w-full min-h-[42px] pl-8.5 pr-3 text-base sm:text-sm font-mono bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                          Address <span className="text-rose-500">*</span>
+                        </label>
+                        <textarea
+                          ref={deliveryAddressTextareaRef}
+                          rows={2}
+                          required
+                          enterKeyHint="enter"
+                          maxLength={BLUEPRINT_LIMITS.ORDER_NOTE_MAX}
+                          value={deliveryAddress}
+                          onChange={(e) => {
+                            setDeliveryAddress(e.target.value);
+                            if (submitError) setSubmitError(null);
+                          }}
+                          placeholder="Street, building, township or paste Google Maps link"
+                          className="w-full min-h-[56px] max-h-[128px] px-3 py-2 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none"
+                        />
+                        {parsedDeliveryAddress?.mapsUrl ? (
+                          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 font-semibold truncate">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Google Maps link detected</span>
+                            </span>
+                            <a
+                              href={parsedDeliveryAddress.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-bold underline shrink-0"
+                            >
+                              Open Map
+                            </a>
+                          </div>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-[#7C808B] dark:text-[#7A808E]">
+                            Type your address or paste a Google Maps location link.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {!isOnlineMode && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                        {t.guestNameLabel}
+                      </label>
+                      <textarea
+                        ref={guestNameTextareaRef}
+                        rows={1}
+                        enterKeyHint="enter"
+                        maxLength={BLUEPRINT_LIMITS.GUEST_LABEL_MAX}
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        placeholder={t.guestNamePlaceholder}
+                        className="w-full min-h-[42px] max-h-[128px] px-3 py-2 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
-                      {t.guestNameLabel}
-                    </label>
-                    <textarea
-                      ref={guestNameTextareaRef}
-                      rows={1}
-                      enterKeyHint="enter"
-                      maxLength={BLUEPRINT_LIMITS.GUEST_LABEL_MAX}
-                      value={guestName}
-                      onChange={(e) => setGuestName(e.target.value)}
-                      placeholder={t.guestNamePlaceholder}
-                      className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
-                      {t.orderNoteLabel}
+                      {isOnlineMode ? 'Delivery Note (Optional)' : t.orderNoteLabel}
                     </label>
                     <textarea
                       ref={orderNoteTextareaRef}
                       rows={1}
                       enterKeyHint="enter"
-                      maxLength={BLUEPRINT_LIMITS.ORDER_NOTE_MAX}
+                      maxLength={isOnlineMode ? BLUEPRINT_LIMITS.DELIVERY_NOTE_MAX : BLUEPRINT_LIMITS.ORDER_NOTE_MAX}
                       value={orderNote}
                       onChange={(e) => setOrderNote(e.target.value)}
-                      placeholder={t.orderNotePlaceholder}
-                      className="w-full min-h-[44px] max-h-[148px] px-3.5 py-2.5 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
+                      placeholder={
+                        isOnlineMode
+                          ? 'Landmark, floor, call on arrival, or kitchen note...'
+                          : t.orderNotePlaceholder
+                      }
+                      className="w-full min-h-[42px] max-h-[128px] px-3 py-2 leading-snug text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] dark:placeholder:text-[#7A808E] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 resize-none transition-[border-color] duration-150"
                     />
                   </div>
                 </div>
 
                 {submitError && (
-                  <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-3">
+                  <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-500/10 border border-rose-500/25 rounded-xl p-2.5">
                     {submitError}
                   </p>
                 )}
@@ -2742,54 +3046,51 @@ export function CustomerMenuView({
             )}
           </div>
 
-          <div className="p-5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] space-y-3 shrink-0">
+          <div className="px-4 py-2.5 pb-safe sm:px-5 sm:py-3.5 border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] space-y-2 shrink-0">
             {cartSavings > 0 && (
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center justify-between text-[#646873] dark:text-[#9499A6]">
-                  <span>Subtotal</span>
-                  <span className="font-mono tabular-nums">
-                    {formatCurrency(cartOriginalSubtotal, restaurant.currency)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-semibold">
-                  <span>Promo Savings</span>
-                  <span className="font-mono tabular-nums">
-                    -{formatCurrency(cartSavings, restaurant.currency)}
-                  </span>
-                </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+                <span className="text-[#646873] dark:text-[#9499A6] font-mono tabular-nums truncate">
+                  Subtotal {formatCurrency(cartOriginalSubtotal, restaurant.currency)}
+                </span>
+                <span className="text-rose-600 dark:text-rose-400 font-mono font-semibold tabular-nums shrink-0">
+                  Save -{formatCurrency(cartSavings, restaurant.currency)}
+                </span>
               </div>
             )}
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-medium text-[#4A4E59] dark:text-[#C8CCD6]">{t.totalLabel}</span>
-              <span className="font-mono text-base font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE]">
-                {formatCurrency(cartSubtotal, restaurant.currency)}
-              </span>
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 shrink-0">
+                <span className="block text-[10px] font-medium uppercase tracking-wide text-[#646873] dark:text-[#9499A6] leading-tight">
+                  {t.totalLabel}
+                </span>
+                <span className="font-mono text-base sm:text-lg font-extrabold tabular-nums text-[#141720] dark:text-[#F5F3EE] leading-tight whitespace-nowrap">
+                  {formatCurrency(cartSubtotal, restaurant.currency)}
+                </span>
+              </div>
+              <button
+                type="submit"
+                disabled={cart.length === 0 || submitting}
+                className="flex-1 min-h-[44px] sm:min-h-[48px] py-2.5 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
+              >
+                {submitting ? t.placingOrder : t.placeOrderBtn}
+              </button>
             </div>
-            <button
-              type="submit"
-              disabled={cart.length === 0 || submitting}
-              className="w-full min-h-[50px] py-3 px-4 text-sm font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 rounded-xl transition-all cursor-pointer"
-            >
-              {submitting ? t.placingOrder : t.placeOrderBtn}
-            </button>
-            <p className="text-[11px] text-[#7C808B] dark:text-[#7A808E] text-center leading-relaxed">
-              {POLICY_BUNDLES.en.guestOrderNotice.footerPrefix}{' '}
+            <p className="text-[10px] text-[#7C808B] dark:text-[#7A808E] text-center leading-tight truncate">
               <button
                 type="button"
                 onClick={() => setGuestLegalDoc('terms')}
-                className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer"
+                className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] cursor-pointer"
               >
                 {POLICY_BUNDLES.en.guestOrderNotice.termsLink}
               </button>{' '}
-              {POLICY_BUNDLES.en.guestOrderNotice.andWord}{' '}
+              ·{' '}
               <button
                 type="button"
                 onClick={() => setGuestLegalDoc('privacy')}
-                className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer"
+                className="underline decoration-[#C9C6BC] dark:decoration-white/25 hover:text-[#141720] dark:hover:text-[#F5F3EE] cursor-pointer"
               >
                 {POLICY_BUNDLES.en.guestOrderNotice.privacyLink}
-              </button>
-              {POLICY_BUNDLES.en.guestOrderNotice.footerSuffix}
+              </button>{' '}
+              apply to orders
             </p>
           </div>
         </form>

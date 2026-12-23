@@ -536,6 +536,68 @@
         "policyAcceptedAtMs",
         "acceptedAt"
       ]
+    },
+    "OrderLink": {
+      "title": "OrderLink",
+      "description": "Shareable online customer ordering link with owner-configured expiration time and active toggle.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Short display code attached to orders placed via this online link (e.g. OL-4K9M).",
+          "minLength": 1,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Optional owner-facing label or customer nickname for this link.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the online ordering link is currently enabled."
+        },
+        "expiresAtMs": {
+          "type": "number",
+          "description": "Unix epoch milliseconds when the link expires (0 means no expiry)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "ownerId",
+        "code",
+        "label",
+        "isActive",
+        "expiresAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -554,6 +616,10 @@
     "/restaurants/{restaurantId}/tables/{tableId}": {
       "schema": { "$ref": "#/entities/DiningTable" },
       "description": "Dining tables with scannable QR ordering links."
+    },
+    "/restaurants/{restaurantId}/orderLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/OrderLink" },
+      "description": "Shareable online customer ordering links with custom expiration and active toggle."
     },
     "/restaurants/{restaurantId}/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },

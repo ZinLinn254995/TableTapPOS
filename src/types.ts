@@ -40,6 +40,9 @@ export const BLUEPRINT_LIMITS = {
   GALLERY_LABEL_MAX: 80,
   GALLERY_DATA_URL_MAX: 250000,
   GALLERY_DIMENSION_MAX: 2048,
+  ORDER_LINK_LABEL_MAX: 60,
+  DELIVERY_PHONE_MAX: 30,
+  DELIVERY_NOTE_MAX: 130,
 } as const;
 
 export const GALLERY_REF_PREFIX = 'gallery://';
@@ -95,6 +98,266 @@ export interface DiningTable {
   isActive: boolean;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
+}
+
+export interface OrderLink {
+  id: string;
+  restaurantId: string;
+  ownerId: string;
+  code: string;
+  label: string;
+  isActive: boolean;
+  /** Unix epoch ms when this link expires. 0 means never expires. */
+  expiresAtMs: number;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export interface DeliveryOrderDetails {
+  phone: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  mapsUrl: string;
+  note: string;
+}
+
+export const DELIVERY_NOTE_PREFIX = 'DLV|';
+
+const MAPS_URL_REGEX =
+  /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)[^\s|]*/i;
+
+const INLINE_COORDS_REGEX =
+  /(?:[?&](?:q|ll|destination|query)=|@)(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i;
+
+const PURE_COORDS_REGEX =
+  /^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/;
+
+function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+export function isSafeHttpUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return /^https?:\/\/\S+$/i.test(trimmed);
+}
+
+export function extractLocationFromAddress(raw: string): {
+  addressText: string;
+  mapsUrl: string;
+  coords: { lat: number; lng: number } | null;
+} {
+  const normalized = raw.replace(/[\r\n|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!normalized) {
+    return { addressText: '', mapsUrl: '', coords: null };
+  }
+
+  // Case 1: Pure "lat, lng"
+  const pureMatch = normalized.match(PURE_COORDS_REGEX);
+  if (pureMatch) {
+    const lat = Number(pureMatch[1]);
+    const lng = Number(pureMatch[2]);
+    if (isValidLatLng(lat, lng)) {
+      return {
+        addressText: '',
+        mapsUrl: `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`,
+        coords: { lat, lng },
+      };
+    }
+  }
+
+  // Case 2: Contains a Google Maps URL (possibly mixed with plain text address)
+  const urlMatch = normalized.match(MAPS_URL_REGEX);
+  if (urlMatch) {
+    const rawUrl = urlMatch[0].replace(/[),.;]+$/, '');
+    const remainingText = normalized
+      .replace(urlMatch[0], ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[,.\-–—\s]+|[,.\-–—\s]+$/g, '')
+      .trim();
+    const coordsMatch = rawUrl.match(INLINE_COORDS_REGEX);
+    if (coordsMatch) {
+      const lat = Number(coordsMatch[1]);
+      const lng = Number(coordsMatch[2]);
+      if (isValidLatLng(lat, lng)) {
+        return {
+          addressText: remainingText,
+          mapsUrl: `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`,
+          coords: { lat, lng },
+        };
+      }
+    }
+    return {
+      addressText: remainingText,
+      mapsUrl: isSafeHttpUrl(rawUrl) ? rawUrl : '',
+      coords: null,
+    };
+  }
+
+  // Case 3: Plain text address (check if user typed coords anywhere inside it)
+  const fallbackCoordsMatch = normalized.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+  if (fallbackCoordsMatch) {
+    const lat = Number(fallbackCoordsMatch[1]);
+    const lng = Number(fallbackCoordsMatch[2]);
+    if (isValidLatLng(lat, lng)) {
+      const remainingText = normalized
+        .replace(fallbackCoordsMatch[0], ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/^[,.\-–—\s]+|[,.\-–—\s]+$/g, '')
+        .trim();
+      return {
+        addressText: remainingText,
+        mapsUrl: `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`,
+        coords: { lat, lng },
+      };
+    }
+  }
+
+  return {
+    addressText: normalized,
+    mapsUrl: '',
+    coords: null,
+  };
+}
+
+export function encodeDeliveryNote(input: {
+  phone: string;
+  address?: string;
+  lat?: number | null;
+  lng?: number | null;
+  note: string;
+}): string {
+  const cleanPhone = input.phone
+    .replace(/[\r\n|]+/g, ' ')
+    .trim()
+    .slice(0, BLUEPRINT_LIMITS.DELIVERY_PHONE_MAX);
+  const extracted = extractLocationFromAddress(input.address ?? '');
+  const lat =
+    typeof input.lat === 'number' && Number.isFinite(input.lat)
+      ? input.lat
+      : extracted.coords?.lat ?? null;
+  const lng =
+    typeof input.lng === 'number' && Number.isFinite(input.lng)
+      ? input.lng
+      : extracted.coords?.lng ?? null;
+
+  const parts: string[] = [`${DELIVERY_NOTE_PREFIX}P:${cleanPhone}`];
+  const usedLength = () => parts.join('|').length;
+  const maxLen = BLUEPRINT_LIMITS.ORDER_NOTE_MAX;
+
+  if (lat !== null && lng !== null) {
+    parts.push(`GPS:${lat.toFixed(5)},${lng.toFixed(5)}`);
+  } else if (extracted.mapsUrl) {
+    const mapToken = `MAP:${extracted.mapsUrl}`;
+    if (usedLength() + 1 + mapToken.length <= maxLen) {
+      parts.push(mapToken);
+    } else {
+      // Fallback: store truncated URL if abnormally long
+      const avail = Math.max(0, maxLen - usedLength() - 5);
+      if (avail > 10) {
+        parts.push(`MAP:${extracted.mapsUrl.slice(0, avail)}`);
+      }
+    }
+  }
+
+  const cleanNote = input.note.replace(/[\r\n|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleanAddress = extracted.addressText;
+
+  // Allocate remaining character budget cleanly between Address and Delivery Note
+  if (cleanAddress && cleanNote) {
+    const budget = Math.max(0, maxLen - usedLength() - 6); // 2 delimiters + "A:" + "N:"
+    if (budget > 0) {
+      const noteBudget = Math.min(cleanNote.length, Math.max(24, Math.floor(budget * 0.4)));
+      const addrBudget = Math.max(0, budget - noteBudget);
+      const finalAddr = cleanAddress.slice(0, addrBudget);
+      const extraNoteBudget = Math.max(0, budget - finalAddr.length);
+      const finalNote = cleanNote.slice(0, extraNoteBudget);
+      if (finalAddr) parts.push(`A:${finalAddr}`);
+      if (finalNote) parts.push(`N:${finalNote}`);
+    }
+  } else if (cleanAddress) {
+    const addrBudget = Math.max(0, maxLen - usedLength() - 3);
+    if (addrBudget > 0) {
+      parts.push(`A:${cleanAddress.slice(0, addrBudget)}`);
+    }
+  } else if (cleanNote) {
+    const noteBudget = Math.max(0, maxLen - usedLength() - 3);
+    if (noteBudget > 0) {
+      parts.push(`N:${cleanNote.slice(0, noteBudget)}`);
+    }
+  }
+
+  return parts.join('|').slice(0, maxLen);
+}
+
+export function parseDeliveryNote(rawNote: string | null | undefined): DeliveryOrderDetails | null {
+  if (!rawNote || !rawNote.startsWith(DELIVERY_NOTE_PREFIX)) {
+    return null;
+  }
+  const parts = rawNote.slice(DELIVERY_NOTE_PREFIX.length).split('|');
+  let phone = '';
+  let address = '';
+  let mapsUrl = '';
+  let lat: number | null = null;
+  let lng: number | null = null;
+  const noteParts: string[] = [];
+
+  for (const part of parts) {
+    if (part.startsWith('P:')) {
+      phone = part.slice(2).trim();
+    } else if (part.startsWith('GPS:')) {
+      const coords = part.slice(4).trim().split(',');
+      if (coords.length === 2) {
+        const pLat = Number(coords[0]);
+        const pLng = Number(coords[1]);
+        if (isValidLatLng(pLat, pLng)) {
+          lat = pLat;
+          lng = pLng;
+        }
+      }
+    } else if (part.startsWith('MAP:')) {
+      const candidate = part.slice(4).trim();
+      if (isSafeHttpUrl(candidate)) {
+        mapsUrl = candidate;
+      }
+    } else if (part.startsWith('A:')) {
+      address = part.slice(2).trim();
+    } else if (part.startsWith('N:')) {
+      const n = part.slice(2).trim();
+      if (n) noteParts.push(n);
+    } else if (part.trim()) {
+      // Backward compatibility for older orders without A:/N: prefixes
+      noteParts.push(part.trim());
+    }
+  }
+
+  if (!phone && !address && !mapsUrl && lat === null && lng === null) return null;
+  if (!mapsUrl && lat !== null && lng !== null) {
+    mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  }
+  return {
+    phone,
+    address,
+    lat,
+    lng,
+    mapsUrl,
+    note: noteParts.join(' · '),
+  };
+}
+
+export function parseGpsInput(raw: string): { lat: number; lng: number } | null {
+  return extractLocationFromAddress(raw).coords;
+}
+
+export function isOrderLinkExpired(link: Pick<OrderLink, 'expiresAtMs'>, nowMs: number = Date.now()): boolean {
+  return link.expiresAtMs > 0 && link.expiresAtMs <= nowMs;
 }
 
 export interface OrderItem {

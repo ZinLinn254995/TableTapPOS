@@ -43,6 +43,7 @@ import {
   type MenuItem,
   type Order,
   type OrderItem,
+  type OrderLink,
   type OrderStatus,
   type PlanConfig,
   type PlanKey,
@@ -459,6 +460,23 @@ export async function deleteRestaurantCompletely(
       await deleteCollectionInBatches(tablesSnap.docs);
     }
 
+    // 2b. Delete Online Order Links subcollection in bounded chunks
+    try {
+      while (true) {
+        const linksSnap = await getDocs(
+          query(
+            collection(db, 'restaurants', restaurantId, 'orderLinks'),
+            where('ownerId', '==', ownerId),
+            limit(100)
+          )
+        );
+        if (linksSnap.empty) break;
+        await deleteCollectionInBatches(linksSnap.docs);
+      }
+    } catch {
+      // Ignore if unused
+    }
+
     // 3. Delete Customer History subcollection in bounded chunks
     while (true) {
       const historySnap = await getDocs(
@@ -781,12 +799,11 @@ export async function fetchPublicTables(restaurantId: string): Promise<DiningTab
       limit(50)
     );
     const snap = await getDocs(q);
-    const active = snap.docs
+    const all = snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<DiningTable, 'id'>) }))
-      .filter((t) => t.isActive)
       .sort((a, b) => a.code.localeCompare(b.code));
-    publicTablesCache.set(restaurantId, { data: active, fetchedAt: Date.now() });
-    return active;
+    publicTablesCache.set(restaurantId, { data: all, fetchedAt: Date.now() });
+    return all;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -889,6 +906,25 @@ export async function updateDiningTable(
   }
 }
 
+export async function toggleDiningTableActive(
+  restaurantId: string,
+  tableId: string,
+  isActive: boolean
+): Promise<boolean> {
+  const path = `restaurants/${restaurantId}/tables/${tableId}`;
+  try {
+    await updateDoc(doc(db, 'restaurants', restaurantId, 'tables', tableId), {
+      isActive: Boolean(isActive),
+      updatedAt: serverTimestamp(),
+    });
+    ownerTablesCache.delete(restaurantId);
+    publicTablesCache.delete(restaurantId);
+    return Boolean(isActive);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function deleteDiningTable(restaurantId: string, tableId: string): Promise<void> {
   const path = `restaurants/${restaurantId}/tables/${tableId}`;
   try {
@@ -936,6 +972,146 @@ export async function seedSampleTables(
   }
 }
 
+// --- 4b. Online Customer Ordering Links ---
+
+function generateOrderLinkCode(): string {
+  let suffix = '';
+  for (let i = 0; i < 4; i += 1) {
+    suffix += SAFE_ORDER_ALPHABET[getSecureRandomIndex(SAFE_ORDER_ALPHABET.length)];
+  }
+  return `OL-${suffix}`;
+}
+
+export async function fetchOwnerOrderLinks(
+  restaurantId: string,
+  ownerId: string
+): Promise<OrderLink[]> {
+  const path = `restaurants/${restaurantId}/orderLinks`;
+  try {
+    const q = query(
+      collection(db, 'restaurants', restaurantId, 'orderLinks'),
+      where('ownerId', '==', ownerId),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<OrderLink, 'id'>) }))
+      .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function getPublicOrderLink(
+  restaurantId: string,
+  linkId: string
+): Promise<OrderLink | null> {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId) || !BLUEPRINT_LIMITS.ID_PATTERN.test(linkId)) {
+    return null;
+  }
+  const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
+  try {
+    const snap = await getDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId));
+    if (!snap.exists()) return null;
+    return { id: snap.id, ...(snap.data() as Omit<OrderLink, 'id'>) };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function createOrderLink(
+  restaurantId: string,
+  ownerId: string,
+  input: { label: string; expiresAtMs: number; code?: string }
+): Promise<OrderLink> {
+  const linkId = generateSafeId('olk');
+  const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
+  const code = sanitizeCode(input.code || generateOrderLinkCode(), generateOrderLinkCode());
+  const label = clampString(input.label, BLUEPRINT_LIMITS.ORDER_LINK_LABEL_MAX);
+  const expiresAtMs =
+    typeof input.expiresAtMs === 'number' && Number.isFinite(input.expiresAtMs) && input.expiresAtMs > 0
+      ? Math.round(input.expiresAtMs)
+      : 0;
+
+  try {
+    await setDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId), {
+      restaurantId,
+      ownerId,
+      code,
+      label,
+      isActive: true,
+      expiresAtMs,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      id: linkId,
+      restaurantId,
+      ownerId,
+      code,
+      label,
+      isActive: true,
+      expiresAtMs,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateOrderLink(
+  restaurantId: string,
+  linkId: string,
+  input: { label: string; expiresAtMs: number; isActive: boolean }
+): Promise<{ label: string; expiresAtMs: number; isActive: boolean }> {
+  const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
+  const label = clampString(input.label, BLUEPRINT_LIMITS.ORDER_LINK_LABEL_MAX);
+  const expiresAtMs =
+    typeof input.expiresAtMs === 'number' && Number.isFinite(input.expiresAtMs) && input.expiresAtMs > 0
+      ? Math.round(input.expiresAtMs)
+      : 0;
+  const isActive = Boolean(input.isActive);
+
+  try {
+    await updateDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId), {
+      label,
+      expiresAtMs,
+      isActive,
+      updatedAt: serverTimestamp(),
+    });
+    return { label, expiresAtMs, isActive };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function toggleOrderLinkActive(
+  restaurantId: string,
+  linkId: string,
+  isActive: boolean
+): Promise<boolean> {
+  const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
+  try {
+    await updateDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId), {
+      isActive: Boolean(isActive),
+      updatedAt: serverTimestamp(),
+    });
+    return Boolean(isActive);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteOrderLink(restaurantId: string, linkId: string): Promise<void> {
+  const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
+  try {
+    await deleteDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 // --- 5. Guest QR Orders (Accountless Create & Live Receipt Tracking; Owner Live Board) ---
 
 export async function placeGuestOrder(input: {
@@ -943,6 +1119,8 @@ export async function placeGuestOrder(input: {
   tableCode: string;
   guestLabel: string;
   note: string;
+  /** Optional redacted note written to guest-readable customerHistory so phone/GPS PII stays owner-only in orders. */
+  customerHistoryNote?: string;
   currency: CurrencyCode;
   items: OrderItem[];
 }): Promise<{ id: string; orderNumber: string }> {
@@ -992,10 +1170,18 @@ export async function placeGuestOrder(input: {
     updatedAt: serverTimestamp(),
   };
 
+  const historyPayload =
+    input.customerHistoryNote !== undefined
+      ? {
+          ...payload,
+          note: clampString(input.customerHistoryNote, BLUEPRINT_LIMITS.ORDER_NOTE_MAX),
+        }
+      : payload;
+
   try {
     const batch = writeBatch(db);
     batch.set(doc(db, 'restaurants', input.restaurantId, 'orders', orderId), payload);
-    batch.set(doc(db, 'restaurants', input.restaurantId, 'customerHistory', orderId), payload);
+    batch.set(doc(db, 'restaurants', input.restaurantId, 'customerHistory', orderId), historyPayload);
     await batch.commit();
     return { id: orderId, orderNumber };
   } catch (error) {

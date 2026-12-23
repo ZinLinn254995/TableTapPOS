@@ -50,6 +50,7 @@ import {
 } from '../services/firestoreService';
 import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
+import { CustomSelect } from './CustomSelect';
 import { ThemeSelector } from './ThemeSelector';
 import { ImagePickerField, PhotoGallerySheet } from './PhotoGallery';
 import {
@@ -709,35 +710,28 @@ export function OwnerSettingsPanel({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-0 sm:pl-6.5 pt-0.5">
                 <div className="space-y-1">
-                  <label
-                    htmlFor="order-sound-select"
-                    className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]"
-                  >
+                  <span className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
                     New Order Sound
-                  </label>
+                  </span>
                   <div className="flex items-center gap-1.5">
-                    <select
-                      id="order-sound-select"
+                    <CustomSelect
+                      ariaLabel="New Order Sound"
                       value={orderSoundId}
-                      onChange={(e) => {
-                        const next = e.target.value as AlertSoundId;
+                      options={ALERT_SOUND_PRESETS.map((preset) => ({
+                        value: preset.id,
+                        label: preset.label,
+                      }))}
+                      onChange={(nextVal) => {
+                        const next = nextVal as AlertSoundId;
                         setOrderSoundId(next);
                         setOrderAlertSoundId(next);
                         unlockAlertAudio();
                         playAlertSoundPreset(next, { vibrate: false });
                       }}
-                      className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors cursor-pointer"
-                    >
-                      {ALERT_SOUND_PRESETS.map((preset) => (
-                        <option
-                          key={preset.id}
-                          value={preset.id}
-                          className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]"
-                        >
-                          {preset.label}
-                        </option>
-                      ))}
-                    </select>
+                      leading={<Volume2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}
+                      wrapperClassName="flex-1 min-w-0"
+                      triggerClassName="w-full min-h-[38px] font-sans font-semibold bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836]"
+                    />
                     <button
                       type="button"
                       aria-label="Preview New Order sound"
@@ -746,7 +740,7 @@ export function OwnerSettingsPanel({
                         unlockAlertAudio();
                         playAlertSoundPreset(orderSoundId, { vibrate: false });
                       }}
-                      className="w-[38px] h-[38px] rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="w-[38px] h-[38px] rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5 fill-current text-amber-600 dark:text-amber-400" />
                     </button>
@@ -754,35 +748,28 @@ export function OwnerSettingsPanel({
                 </div>
 
                 <div className="space-y-1">
-                  <label
-                    htmlFor="call-sound-select"
-                    className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]"
-                  >
+                  <span className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]">
                     Call Staff Sound
-                  </label>
+                  </span>
                   <div className="flex items-center gap-1.5">
-                    <select
-                      id="call-sound-select"
+                    <CustomSelect
+                      ariaLabel="Call Staff Sound"
                       value={callSoundId}
-                      onChange={(e) => {
-                        const next = e.target.value as AlertSoundId;
+                      options={ALERT_SOUND_PRESETS.map((preset) => ({
+                        value: preset.id,
+                        label: preset.label,
+                      }))}
+                      onChange={(nextVal) => {
+                        const next = nextVal as AlertSoundId;
                         setCallSoundId(next);
                         setCallAlertSoundId(next);
                         unlockAlertAudio();
                         playAlertSoundPreset(next, { vibrate: false });
                       }}
-                      className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors cursor-pointer"
-                    >
-                      {ALERT_SOUND_PRESETS.map((preset) => (
-                        <option
-                          key={preset.id}
-                          value={preset.id}
-                          className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]"
-                        >
-                          {preset.label}
-                        </option>
-                      ))}
-                    </select>
+                      leading={<Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}
+                      wrapperClassName="flex-1 min-w-0"
+                      triggerClassName="w-full min-h-[38px] font-sans font-semibold bg-[#F5F4F0] dark:bg-[#1B1F29] hover:bg-[#ECEAE3] dark:hover:bg-[#232836]"
+                    />
                     <button
                       type="button"
                       aria-label="Preview Call Staff sound"
@@ -791,7 +778,7 @@ export function OwnerSettingsPanel({
                         unlockAlertAudio();
                         playAlertSoundPreset(callSoundId, { vibrate: false });
                       }}
-                      className="w-[38px] h-[38px] rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="w-[38px] h-[38px] rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5 fill-current text-amber-600 dark:text-amber-400" />
                     </button>
