@@ -19,8 +19,6 @@ import {
   ShieldCheck,
   ShoppingBag,
   UtensilsCrossed,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -78,10 +76,18 @@ import {
 } from '../services/firestoreService';
 import {
   getAlertSoundEnabled,
+  getNotificationPermissionState,
+  getRepeatAlertEnabled,
+  getSystemNotiEnabled,
   playNewOrderChime,
   playServiceCallChime,
+  requestSystemNotificationPermission,
   setAlertSoundEnabled,
+  setRepeatAlertEnabled,
+  setSystemNotiEnabled,
+  showSystemNotification,
   unlockAlertAudio,
+  type NotificationPermissionState,
 } from '../utils/alertSound';
 import { CreateShopForm, OwnerSignInScreen } from './OwnerAuthAndOnboarding';
 import { AdminDashboardView } from './AdminDashboardView';
@@ -155,6 +161,17 @@ export function OwnerDashboardView({
   const [loadingGallery, setLoadingGallery] = useState(false);
   const [updatingCallId, setUpdatingCallId] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => getAlertSoundEnabled());
+  const [repeatAlertEnabled, setRepeatAlertEnabledState] = useState<boolean>(() =>
+    getRepeatAlertEnabled()
+  );
+  const [ringingOrderIds, setRingingOrderIds] = useState<string[]>([]);
+  const [ringingCallIds, setRingingCallIds] = useState<string[]>([]);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermissionState>(
+    () => getNotificationPermissionState()
+  );
+  const [systemNotiEnabled, setSystemNotiEnabledState] = useState<boolean>(() =>
+    getSystemNotiEnabled()
+  );
   const [freshOrderAlert, setFreshOrderAlert] = useState<Order | null>(null);
   const [relativeNow, setRelativeNow] = useState<number>(() => Date.now());
 
@@ -229,6 +246,11 @@ export function OwnerDashboardView({
 
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
+  const repeatAlertEnabledRef = useRef(repeatAlertEnabled);
+  repeatAlertEnabledRef.current = repeatAlertEnabled;
+  const systemNotiEnabledRef = useRef(systemNotiEnabled);
+  systemNotiEnabledRef.current = systemNotiEnabled;
+  const repeatToggleTickRef = useRef(0);
 
   const initializedShopRef = useRef<string | null>(null);
   const seenOrderIdsRef = useRef<Set<string>>(new Set());
@@ -239,6 +261,8 @@ export function OwnerDashboardView({
 
   const activeShop = restaurants.find((r) => r.id === selectedShopId) || restaurants[0] || null;
   const activeShopId = activeShop?.id ?? null;
+  const activeShopNameRef = useRef<string>(activeShop?.name || 'Table Tap');
+  activeShopNameRef.current = activeShop?.name || 'Table Tap';
 
   const loadShops = useCallback(async () => {
     if (!uid) return;
@@ -571,8 +595,18 @@ export function OwnerDashboardView({
         seenOrderIdsRef.current = new Set(foodOnly.map((o) => o.id));
         seenCallIdsRef.current = new Set(serviceOnly.map((c) => c.id));
         setFreshOrderAlert(null);
+        setRingingOrderIds([]);
+        setRingingCallIds([]);
         return;
       }
+
+      // Prune any alerts whose orders/calls have already been handled (no longer pending)
+      const pendingOrderIdSet = new Set(
+        foodOnly.filter((o) => o.status === 'pending').map((o) => o.id)
+      );
+      const pendingCallIdSet = new Set(
+        serviceOnly.filter((c) => c.status === 'pending').map((c) => c.id)
+      );
 
       const newlyArrivedPendingOrders = foodOnly.filter(
         (o) => o.status === 'pending' && !seenOrderIdsRef.current.has(o.id)
@@ -588,23 +622,101 @@ export function OwnerDashboardView({
         seenCallIdsRef.current.add(call.id);
       }
 
+      setRingingOrderIds((prev) => {
+        const next = new Set(prev.filter((id) => pendingOrderIdSet.has(id)));
+        if (soundEnabledRef.current && repeatAlertEnabledRef.current) {
+          for (const order of newlyArrivedPendingOrders) {
+            next.add(order.id);
+          }
+        }
+        return next.size === prev.length && prev.every((id) => next.has(id))
+          ? prev
+          : Array.from(next);
+      });
+
+      setRingingCallIds((prev) => {
+        const next = new Set(prev.filter((id) => pendingCallIdSet.has(id)));
+        if (soundEnabledRef.current && repeatAlertEnabledRef.current) {
+          for (const call of newlyArrivedPendingCalls) {
+            next.add(call.id);
+          }
+        }
+        return next.size === prev.length && prev.every((id) => next.has(id))
+          ? prev
+          : Array.from(next);
+      });
+
       if (newlyArrivedPendingOrders.length > 0) {
-        setFreshOrderAlert(newlyArrivedPendingOrders[0]);
+        const firstOrder = newlyArrivedPendingOrders[0];
+        setFreshOrderAlert(firstOrder);
         if (soundEnabledRef.current) {
           playNewOrderChime();
         }
+        if (systemNotiEnabledRef.current) {
+          const itemCount = firstOrder.items.reduce((sum, item) => sum + item.quantity, 0);
+          void showSystemNotification({
+            title: `New Order · Table ${firstOrder.tableCode}`,
+            body:
+              newlyArrivedPendingOrders.length > 1
+                ? `${newlyArrivedPendingOrders.length} new orders arrived at ${activeShopNameRef.current}`
+                : `${itemCount} item${itemCount === 1 ? '' : 's'} · ${firstOrder.orderNumber}`,
+            tag: `tabletap-order-${shopId}`,
+            vibrate: [180, 90, 180],
+          });
+        }
       }
 
-      if (newlyArrivedPendingCalls.length > 0 && soundEnabledRef.current) {
-        if (newlyArrivedPendingOrders.length > 0) {
-          window.setTimeout(() => playServiceCallChime(), 350);
-        } else {
-          playServiceCallChime();
+      if (newlyArrivedPendingCalls.length > 0) {
+        if (soundEnabledRef.current) {
+          if (newlyArrivedPendingOrders.length > 0) {
+            window.setTimeout(() => playServiceCallChime(), 1250);
+          } else {
+            playServiceCallChime();
+          }
+        }
+        if (systemNotiEnabledRef.current) {
+          const firstCall = newlyArrivedPendingCalls[0];
+          void showSystemNotification({
+            title: `Call Staff · Table ${firstCall.tableCode}`,
+            body: firstCall.note || `Guest requested assistance at ${activeShopNameRef.current}`,
+            tag: `tabletap-call-${shopId}`,
+            vibrate: [120, 70, 120, 70, 200],
+          });
         }
       }
     });
     return unsubscribe;
   }, [authReady, uid, activeShopId]);
+
+  const isActivelyRinging =
+    soundEnabled &&
+    repeatAlertEnabled &&
+    (ringingOrderIds.length > 0 || ringingCallIds.length > 0);
+
+  useEffect(() => {
+    if (!isActivelyRinging) {
+      repeatToggleTickRef.current = 0;
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (!soundEnabledRef.current || !repeatAlertEnabledRef.current) return;
+      const hasOrder = ringingOrderIds.length > 0;
+      const hasCall = ringingCallIds.length > 0;
+      if (hasOrder && hasCall) {
+        if (repeatToggleTickRef.current % 2 === 0) {
+          playNewOrderChime();
+        } else {
+          playServiceCallChime();
+        }
+        repeatToggleTickRef.current += 1;
+      } else if (hasCall) {
+        playServiceCallChime();
+      } else if (hasOrder) {
+        playNewOrderChime();
+      }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [isActivelyRinging, ringingOrderIds.length, ringingCallIds.length]);
 
   const isWorkspaceRendered = Boolean(
     user &&
@@ -809,9 +921,52 @@ export function OwnerDashboardView({
     const next = !soundEnabled;
     setSoundEnabled(next);
     setAlertSoundEnabled(next);
-    if (next) {
+    if (!next) {
+      setRingingOrderIds([]);
+      setRingingCallIds([]);
+    } else {
       unlockAlertAudio();
-      playServiceCallChime();
+      playNewOrderChime();
+    }
+  }
+
+  function handleToggleRepeatAlert() {
+    const next = !repeatAlertEnabled;
+    setRepeatAlertEnabledState(next);
+    setRepeatAlertEnabled(next);
+    if (!next) {
+      setRingingOrderIds([]);
+      setRingingCallIds([]);
+    }
+  }
+
+  async function handleToggleSystemNoti() {
+    const currentPermission = getNotificationPermissionState();
+    setNotificationPermission(currentPermission);
+    if (currentPermission === 'unsupported' || currentPermission === 'denied') {
+      return;
+    }
+    if (systemNotiEnabled) {
+      setSystemNotiEnabled(false);
+      setSystemNotiEnabledState(false);
+      return;
+    }
+    if (currentPermission === 'granted') {
+      setSystemNotiEnabled(true);
+      setSystemNotiEnabledState(true);
+      return;
+    }
+    const nextPermission = await requestSystemNotificationPermission();
+    setNotificationPermission(nextPermission);
+    const enabled = nextPermission === 'granted';
+    setSystemNotiEnabledState(enabled);
+    if (enabled) {
+      void showSystemNotification({
+        title: 'Table Tap Alerts Ready',
+        body: 'You will get banners here for new orders and Call Staff requests while Table Tap stays open.',
+        tag: 'tabletap-noti-test',
+        vibrate: [120, 60, 120],
+      });
     }
   }
 
@@ -1310,23 +1465,6 @@ export function OwnerDashboardView({
               variant="compact"
             />
           </div>
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            className={`w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer ${
-              soundEnabled
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/15'
-                : 'bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#646873] dark:text-[#9499A6] border-[#E5E3DC] dark:border-white/[0.08] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              <span>{soundEnabled ? t.soundOn : t.soundOff}</span>
-            </span>
-            <span className="text-[10px] font-mono uppercase opacity-80">
-              {soundEnabled ? 'ON' : 'OFF'}
-            </span>
-          </button>
           {activeShop && (
             <button
               type="button"
@@ -1477,104 +1615,140 @@ export function OwnerDashboardView({
             (activeServiceRequests.length > 0 ||
               freshOrderAlert !== null ||
               (pendingOrdersCount > 0 && activeTab !== 'orders')) && (
-              <section aria-label={t.liveAlertsTitle} className="mb-3 space-y-2.5">
-                {(freshOrderAlert !== null || (pendingOrdersCount > 0 && activeTab !== 'orders')) && (
-                  <div className="bg-[#141720] dark:bg-[#1B1F29] border border-transparent dark:border-amber-400/30 text-[#F5F3EE] rounded-2xl p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_6px_22px_rgba(20,23,32,0.14)] dark:shadow-none">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0 shadow-xs">
-                        <ShoppingBag className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-bold truncate">
+              <section aria-label={t.liveAlertsTitle} className="mb-2.5 space-y-1.5 w-full min-w-0">
+                {(freshOrderAlert !== null || (pendingOrdersCount > 0 && activeTab !== 'orders')) && (() => {
+                  const orderBannerRinging =
+                    soundEnabled && repeatAlertEnabled && ringingOrderIds.length > 0;
+                  return (
+                    <div
+                      className={`w-full overflow-hidden bg-[#141720] dark:bg-[#1B1F29] text-[#F5F3EE] rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+                        orderBannerRinging
+                          ? 'border border-amber-400 shadow-[0_0_0_1px_rgba(251,191,36,0.35)]'
+                          : 'border border-transparent dark:border-amber-400/25 shadow-[0_4px_14px_rgba(20,23,32,0.12)] dark:shadow-none'
+                      }`}
+                    >
+                      <div className="flex-1 flex items-center gap-2 min-w-0">
+                        <div className="relative w-7 h-7 rounded-lg bg-amber-500 text-[#0B0D11] flex items-center justify-center shrink-0">
+                          <ShoppingBag className={`w-3.5 h-3.5 ${orderBannerRinging ? 'animate-pulse' : ''}`} />
+                          {orderBannerRinging && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 animate-ping"
+                            />
+                          )}
+                        </div>
+                        <p className="text-xs sm:text-[13px] font-bold leading-normal truncate">
                           {freshOrderAlert
-                            ? `New Order Arrived · ${freshOrderAlert.orderNumber} (${freshOrderAlert.tableCode})`
+                            ? `New Order · ${freshOrderAlert.orderNumber} (${freshOrderAlert.tableCode})${
+                                pendingOrdersCount > 1 ? ` · ${pendingOrdersCount}` : ''
+                              }`
                             : `${pendingOrdersCount} ${t.newOrderAlert}`}
                         </p>
-                        <p className="text-[11px] text-[#C8CCD6] truncate">
-                          {`${pendingOrdersCount} pending order(s) waiting for confirmation`}
-                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {activeTab !== 'orders' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFreshOrderAlert(null);
+                              setRingingOrderIds([]);
+                              setActiveTab('orders');
+                            }}
+                            className="h-7 px-2.5 text-[11px] font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            {t.viewOrdersBtn}
+                          </button>
+                        )}
+                        {freshOrderAlert && (
+                          <button
+                            type="button"
+                            aria-label={t.close}
+                            onClick={() => {
+                              setFreshOrderAlert(null);
+                              setRingingOrderIds([]);
+                            }}
+                            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer transition-colors"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0 ml-auto">
-                      {activeTab !== 'orders' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFreshOrderAlert(null);
-                            setActiveTab('orders');
-                          }}
-                          className="min-h-[36px] px-3.5 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-[#0B0D11] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          {t.viewOrdersBtn}
-                        </button>
-                      )}
-                      {freshOrderAlert && (
-                        <button
-                          type="button"
-                          aria-label={t.close}
-                          onClick={() => setFreshOrderAlert(null)}
-                          className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer transition-colors"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {activeServiceRequests.length > 0 && (
-                  <div className="bg-white dark:bg-[#13161D] border border-amber-500/45 dark:border-amber-400/35 rounded-2xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06] shadow-[0_4px_16px_rgba(245,158,11,0.08)] dark:shadow-none">
+                  <div className="w-full bg-white dark:bg-[#13161D] border border-amber-500/40 dark:border-amber-400/35 rounded-xl overflow-hidden divide-y divide-[#EFECE6] dark:divide-white/[0.06]">
                     {activeServiceRequests.map((req) => {
                       const isAck = req.status === 'acknowledged';
                       const isBusy = updatingCallId === req.id;
+                      const isCallRinging =
+                        soundEnabled && repeatAlertEnabled && ringingCallIds.includes(req.id);
                       return (
                         <div
                           key={req.id}
-                          className="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          className={`px-3 py-2.5 sm:px-3.5 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 ${
+                            isCallRinging ? 'bg-amber-500/[0.05] dark:bg-amber-400/[0.06]' : ''
+                          }`}
                         >
-                          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-                            <div
-                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                                isAck
-                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25'
-                                  : 'bg-amber-500 text-[#0B0D11]'
-                              }`}
-                            >
-                              {isAck ? (
-                                <CheckCircle2 className="w-4 h-4" />
-                              ) : (
-                                <Bell className="w-4 h-4" />
-                              )}
+                          <div className="flex items-center justify-between gap-2 flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <div
+                                className={`relative w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                  isAck
+                                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25'
+                                    : 'bg-amber-500 text-[#0B0D11]'
+                                }`}
+                              >
+                                {isAck ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Bell className={`w-3.5 h-3.5 ${isCallRinging ? 'animate-pulse' : ''}`} />
+                                )}
+                                {isCallRinging && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 animate-ping"
+                                  />
+                                )}
+                              </div>
+
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] tabular-nums shrink-0 leading-none">
+                                    {req.tableCode}
+                                  </span>
+                                  <span className="text-xs sm:text-[13px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-normal truncate">
+                                    {getServiceTypeLabel(req.serviceType)}
+                                  </span>
+                                </div>
+                                {req.note && (
+                                  <p className="text-[11px] text-[#646873] dark:text-[#C8CCD6] mt-0.5 leading-snug break-words [overflow-wrap:anywhere]">
+                                    {req.note}
+                                  </p>
+                                )}
+                              </div>
                             </div>
 
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] tabular-nums">
-                                  {req.tableCode}
-                                </span>
-                                <span className="text-xs sm:text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
-                                  {getServiceTypeLabel(req.serviceType)}
-                                </span>
-                                <span className="text-[11px] font-mono text-[#7C808B] dark:text-[#9499A6] tabular-nums">
-                                  · {formatRelativeTime(req)}
-                                </span>
-                              </div>
-                              {req.note && (
-                                <p className="text-xs text-[#646873] dark:text-[#C8CCD6] mt-0.5 break-words whitespace-pre-wrap">
-                                  {req.note}
-                                </p>
-                              )}
-                            </div>
+                            <span className="text-[11px] font-mono text-[#7C808B] dark:text-[#9499A6] tabular-nums whitespace-nowrap shrink-0 sm:mr-1">
+                              {formatRelativeTime(req)}
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                          <div
+                            className={`shrink-0 ${
+                              req.status === 'pending'
+                                ? 'grid grid-cols-2 gap-1.5 sm:flex sm:items-center'
+                                : 'flex sm:items-center'
+                            }`}
+                          >
                             {req.status === 'pending' && (
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleUpdateServiceCall(req.id, 'acknowledged')}
-                                className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/25 rounded-xl transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                                className="h-8 sm:h-7 px-3 sm:px-2.5 text-xs sm:text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-500/12 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                               >
                                 {t.onTheWayBtn}
                               </button>
@@ -1583,9 +1757,11 @@ export function OwnerDashboardView({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleUpdateServiceCall(req.id, 'completed')}
-                              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-90 rounded-xl transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                              className={`h-8 sm:h-7 inline-flex items-center justify-center gap-1 px-3 sm:px-2.5 text-xs sm:text-[11px] font-bold text-[#F5F3EE] dark:text-[#0B0D11] bg-[#141720] dark:bg-amber-400 hover:opacity-90 rounded-lg transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap ${
+                                req.status !== 'pending' ? 'w-full sm:w-auto' : ''
+                              }`}
                             >
-                              <Check className="w-3.5 h-3.5 shrink-0" />
+                              <Check className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
                               <span>{t.doneBtn}</span>
                             </button>
                           </div>
@@ -1682,6 +1858,13 @@ export function OwnerDashboardView({
               onOpenSupportChat={isAdmin ? undefined : openSupportChat}
               unreadSupportCount={isAdmin ? 0 : unreadSupportCount}
               policyAgreement={effectivePolicyAgreement}
+              soundEnabled={soundEnabled}
+              onToggleSound={handleToggleSound}
+              repeatAlertEnabled={repeatAlertEnabled}
+              onToggleRepeatAlert={handleToggleRepeatAlert}
+              systemNotiEnabled={systemNotiEnabled}
+              notificationPermission={notificationPermission}
+              onToggleSystemNoti={() => void handleToggleSystemNoti()}
             />
           )}
         </main>

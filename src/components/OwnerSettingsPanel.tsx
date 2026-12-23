@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   Check,
   ChevronRight,
   Crown,
@@ -10,11 +11,14 @@ import {
   LogOut,
   MessageSquare,
   Pencil,
+  Play,
   Plus,
   Printer,
   ShieldCheck,
   Store,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -48,6 +52,17 @@ import { FoodImage } from './FoodImage';
 import { BottomSheet } from './BottomSheet';
 import { ThemeSelector } from './ThemeSelector';
 import { ImagePickerField, PhotoGallerySheet } from './PhotoGallery';
+import {
+  ALERT_SOUND_PRESETS,
+  getCallAlertSoundId,
+  getOrderAlertSoundId,
+  playAlertSoundPreset,
+  setCallAlertSoundId,
+  setOrderAlertSoundId,
+  unlockAlertAudio,
+  type AlertSoundId,
+  type NotificationPermissionState,
+} from '../utils/alertSound';
 
 interface OwnerSettingsPanelProps {
   user: User;
@@ -79,6 +94,13 @@ interface OwnerSettingsPanelProps {
   onOpenSupportChat?: (prefillDraft?: string) => void;
   unreadSupportCount?: number;
   policyAgreement?: UserPolicyAgreement | null;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  repeatAlertEnabled?: boolean;
+  onToggleRepeatAlert?: () => void;
+  systemNotiEnabled?: boolean;
+  notificationPermission?: NotificationPermissionState;
+  onToggleSystemNoti?: () => void;
 }
 
 const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; label: string }> = [
@@ -117,6 +139,13 @@ export function OwnerSettingsPanel({
   onOpenSupportChat,
   unreadSupportCount = 0,
   policyAgreement = null,
+  soundEnabled = true,
+  onToggleSound,
+  repeatAlertEnabled = true,
+  onToggleRepeatAlert,
+  systemNotiEnabled = false,
+  notificationPermission = 'default',
+  onToggleSystemNoti,
 }: OwnerSettingsPanelProps) {
 
   const [isActive, setIsActive] = useState(activeShop.isActive);
@@ -141,6 +170,8 @@ export function OwnerSettingsPanel({
   const [deleteTargetShop, setDeleteTargetShop] = useState<Restaurant | null>(null);
   const [deletingShop, setDeletingShop] = useState(false);
   const [deleteShopError, setDeleteShopError] = useState<string | null>(null);
+  const [orderSoundId, setOrderSoundId] = useState<AlertSoundId>(() => getOrderAlertSoundId());
+  const [callSoundId, setCallSoundId] = useState<AlertSoundId>(() => getCallAlertSoundId());
 
   useEffect(() => {
     setIsActive(activeShop.isActive);
@@ -641,6 +672,220 @@ export function OwnerSettingsPanel({
               variant="segmented"
             />
           </div>
+
+          {/* Alert Sound & Test Chimes Row */}
+          {onToggleSound && (
+            <div className="px-3.5 py-3 sm:px-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {soundEnabled ? (
+                    <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : (
+                    <VolumeX className="w-4 h-4 text-[#7C808B] dark:text-[#9499A6] shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
+                      Order &amp; Call Staff Sound
+                    </p>
+                    <p className="text-[11px] text-[#646873] dark:text-[#9499A6]">
+                      Plays distinct chimes when new orders or calls arrive
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={soundEnabled}
+                  aria-label="Order and Call Staff alert sound"
+                  onClick={onToggleSound}
+                  className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer ${
+                    soundEnabled
+                      ? 'bg-emerald-600 justify-end'
+                      : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-0 sm:pl-6.5 pt-0.5">
+                <div className="space-y-1">
+                  <label
+                    htmlFor="order-sound-select"
+                    className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]"
+                  >
+                    New Order Sound
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      id="order-sound-select"
+                      value={orderSoundId}
+                      onChange={(e) => {
+                        const next = e.target.value as AlertSoundId;
+                        setOrderSoundId(next);
+                        setOrderAlertSoundId(next);
+                        unlockAlertAudio();
+                        playAlertSoundPreset(next, { vibrate: false });
+                      }}
+                      className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors cursor-pointer"
+                    >
+                      {ALERT_SOUND_PRESETS.map((preset) => (
+                        <option
+                          key={preset.id}
+                          value={preset.id}
+                          className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]"
+                        >
+                          {preset.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      aria-label="Preview New Order sound"
+                      title="Preview New Order sound"
+                      onClick={() => {
+                        unlockAlertAudio();
+                        playAlertSoundPreset(orderSoundId, { vibrate: false });
+                      }}
+                      className="w-[38px] h-[38px] rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current text-amber-600 dark:text-amber-400" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="call-sound-select"
+                    className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6]"
+                  >
+                    Call Staff Sound
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      id="call-sound-select"
+                      value={callSoundId}
+                      onChange={(e) => {
+                        const next = e.target.value as AlertSoundId;
+                        setCallSoundId(next);
+                        setCallAlertSoundId(next);
+                        unlockAlertAudio();
+                        playAlertSoundPreset(next, { vibrate: false });
+                      }}
+                      className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] rounded-lg focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors cursor-pointer"
+                    >
+                      {ALERT_SOUND_PRESETS.map((preset) => (
+                        <option
+                          key={preset.id}
+                          value={preset.id}
+                          className="bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE]"
+                        >
+                          {preset.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      aria-label="Preview Call Staff sound"
+                      title="Preview Call Staff sound"
+                      onClick={() => {
+                        unlockAlertAudio();
+                        playAlertSoundPreset(callSoundId, { vibrate: false });
+                      }}
+                      className="w-[38px] h-[38px] rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current text-amber-600 dark:text-amber-400" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Ring Until Responded Switch Row */}
+          {onToggleRepeatAlert && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={repeatAlertEnabled}
+              disabled={!soundEnabled}
+              onClick={onToggleRepeatAlert}
+              className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Bell
+                  className={`w-4 h-4 shrink-0 ${
+                    repeatAlertEnabled && soundEnabled
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-[#7C808B] dark:text-[#9499A6]'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
+                    Ring Until Responded
+                  </p>
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6]">
+                    Repeats alert sound every 4s until you respond
+                  </p>
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                  repeatAlertEnabled && soundEnabled
+                    ? 'bg-emerald-600 justify-end'
+                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+              </span>
+            </button>
+          )}
+
+          {/* Background Browser / OS Notification Row */}
+          {onToggleSystemNoti && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={systemNotiEnabled}
+              disabled={
+                notificationPermission === 'denied' || notificationPermission === 'unsupported'
+              }
+              onClick={onToggleSystemNoti}
+              className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Bell
+                  className={`w-4 h-4 shrink-0 ${
+                    systemNotiEnabled
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-[#7C808B] dark:text-[#9499A6]'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE]">
+                    Background Notifications
+                  </p>
+                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6]">
+                    {notificationPermission === 'unsupported'
+                      ? 'Not supported on this browser'
+                      : notificationPermission === 'denied'
+                        ? 'Blocked in browser site settings'
+                        : 'Shows OS banner & sound while minimized or on another tab'}
+                  </p>
+                </div>
+              </div>
+              <span
+                aria-hidden="true"
+                className={`w-10 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 ${
+                  systemNotiEnabled
+                    ? 'bg-emerald-600 justify-end'
+                    : 'bg-[#D8D4CA] dark:bg-white/20 justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow-xs block" />
+              </span>
+            </button>
+          )}
 
           {/* Platform Policies & Agreement Proof Row */}
           <button
