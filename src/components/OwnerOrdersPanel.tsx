@@ -947,7 +947,7 @@ export function OwnerOrdersPanel({
 
           {isDelivery && order.status === 'served' && (
             <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 text-xs">
-              <div className="min-w-0 space-y-0.5">
+              <div className="min-w-0 space-y-1">
                 <p className="flex items-center gap-1.5 text-[#141720] dark:text-[#F5F3EE] font-medium">
                   <Bike className="w-3.5 h-3.5 text-[#646873] dark:text-[#9499A6] shrink-0" />
                   <span className="truncate">
@@ -964,7 +964,7 @@ export function OwnerOrdersPanel({
                 {order.riderPhone && (
                   <a
                     href={`tel:${order.riderPhone}`}
-                    className="inline-flex items-center gap-1.5 pl-5 font-mono text-[11px] font-medium text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
+                    className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
                   >
                     <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
                     <span>{order.riderPhone}</span>
