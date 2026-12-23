@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   Banknote,
+  Bike,
   Calendar,
   Check,
   CheckCircle2,
@@ -14,15 +15,19 @@ import {
   Printer,
   Search,
   Trash2,
+  UserPlus,
   Utensils,
   X,
   XCircle,
 } from 'lucide-react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
+  BLUEPRINT_LIMITS,
   formatCurrency,
   getOrderDiscountSummary,
+  isOnlineDeliveryOrder,
   parseDeliveryNote,
+  type DeliveryRider,
   type Order,
   type OrderStatus,
   type Restaurant,
@@ -30,9 +35,13 @@ import {
 import { getStatusLabel, t } from '../i18n';
 import {
   archiveHistoryOrders,
+  assignOrderRider,
+  createDeliveryRider,
+  deleteDeliveryRider,
   deleteOrder,
   deleteOrderHistoryBatch,
   fetchOwnerOrderHistoryPage,
+  fetchOwnerRiders,
   getLocalHistoryArchiveState,
   mergeHistoryArchiveState,
   restoreArchivedHistory,
@@ -119,10 +128,21 @@ export function OwnerOrdersPanel({
 }: OwnerOrdersPanelProps) {
 
   const [selectedStage, setSelectedStage] = useState<StageFilter>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'table' | 'online'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'paid' | 'cancelled'>('all');
   const [historyDateFilter, setHistoryDateFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
+
+  // Saved delivery riders & dispatch bottom sheet state
+  const [savedRiders, setSavedRiders] = useState<DeliveryRider[]>([]);
+  const [dispatchOrder, setDispatchOrder] = useState<Order | null>(null);
+  const [riderNameInput, setRiderNameInput] = useState('');
+  const [riderPhoneInput, setRiderPhoneInput] = useState('');
+  const [saveRiderChecked, setSaveRiderChecked] = useState(true);
+  const [dispatchSaving, setDispatchSaving] = useState(false);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [deletingRiderId, setDeletingRiderId] = useState<string | null>(null);
 
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
@@ -171,7 +191,21 @@ export function OwnerOrdersPanel({
     setShowArchived(false);
     setHistoryStatusFilter('all');
     setHistoryDateFilter('');
-  }, [restaurant.id]);
+    setSourceFilter('all');
+    setDispatchOrder(null);
+    setDispatchError(null);
+    let cancelled = false;
+    fetchOwnerRiders(restaurant.id, restaurant.ownerId)
+      .then((list) => {
+        if (!cancelled) setSavedRiders(list);
+      })
+      .catch(() => {
+        if (!cancelled) setSavedRiders([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurant.id, restaurant.ownerId]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -191,8 +225,29 @@ export function OwnerOrdersPanel({
     const history: Order[] = [];
     let paidRevenue = 0;
     let openBills = 0;
+    let allActiveCount = 0;
+    let onlineActiveCount = 0;
+    let tableActiveCount = 0;
 
     for (const order of orders) {
+      const isOnline = isOnlineDeliveryOrder(order);
+      const isActive =
+        order.status === 'pending' ||
+        order.status === 'preparing' ||
+        order.status === 'ready' ||
+        order.status === 'served';
+
+      if (isActive) {
+        allActiveCount += 1;
+        if (isOnline) onlineActiveCount += 1;
+        else tableActiveCount += 1;
+      } else {
+        history.push(order);
+      }
+
+      if (sourceFilter === 'online' && !isOnline) continue;
+      if (sourceFilter === 'table' && isOnline) continue;
+
       if (order.status === 'paid') {
         paidRevenue += order.totalAmount;
       }
@@ -208,8 +263,6 @@ export function OwnerOrdersPanel({
       } else if (order.status === 'served') {
         served.push(order);
         openBills += order.totalAmount;
-      } else {
-        history.push(order);
       }
     }
 
@@ -220,10 +273,13 @@ export function OwnerOrdersPanel({
       served,
       history,
       activeCount: pending.length + preparing.length + ready.length + served.length,
+      allActiveCount,
+      onlineActiveCount,
+      tableActiveCount,
       paidRevenue,
       openBills,
     };
-  }, [orders]);
+  }, [orders, sourceFilter]);
 
   const archiveState = useMemo(() => {
     const merged = mergeHistoryArchiveState(restaurant.id, archiveMarkers);
@@ -285,6 +341,9 @@ export function OwnerOrdersPanel({
     const base = showArchived ? archivedHistoryOrders : activeHistoryOrders;
     const q = searchQuery.trim().toLowerCase();
     return base.filter((order) => {
+      const isOnline = isOnlineDeliveryOrder(order);
+      if (sourceFilter === 'online' && !isOnline) return false;
+      if (sourceFilter === 'table' && isOnline) return false;
       if (historyStatusFilter !== 'all' && order.status !== historyStatusFilter) {
         return false;
       }
@@ -299,6 +358,7 @@ export function OwnerOrdersPanel({
         order.tableCode.toLowerCase().includes(q) ||
         order.orderNumber.toLowerCase().includes(q) ||
         order.guestLabel.toLowerCase().includes(q) ||
+        (order.riderName || '').toLowerCase().includes(q) ||
         order.items.some((item) => item.name.toLowerCase().includes(q))
       );
     });
@@ -306,6 +366,7 @@ export function OwnerOrdersPanel({
     showArchived,
     archivedHistoryOrders,
     activeHistoryOrders,
+    sourceFilter,
     historyStatusFilter,
     historyDateFilter,
     searchQuery,
@@ -452,6 +513,81 @@ export function OwnerOrdersPanel({
     }
   }
 
+  function openDispatchSheet(order: Order) {
+    setDispatchOrder(order);
+    setRiderNameInput(order.riderName || '');
+    setRiderPhoneInput(order.riderPhone || '');
+    setSaveRiderChecked(true);
+    setDispatchError(null);
+  }
+
+  async function handleConfirmDispatch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dispatchOrder || dispatchSaving) return;
+    const cleanName = riderNameInput.trim().slice(0, BLUEPRINT_LIMITS.RIDER_NAME_MAX);
+    const cleanPhone = riderPhoneInput.trim().slice(0, BLUEPRINT_LIMITS.RIDER_PHONE_MAX);
+    setDispatchSaving(true);
+    setDispatchError(null);
+    setActionError(null);
+    try {
+      if (dispatchOrder.status === 'ready') {
+        await updateOrderStatus(
+          restaurant.id,
+          dispatchOrder.id,
+          'served',
+          cleanName || cleanPhone
+            ? { riderName: cleanName, riderPhone: cleanPhone }
+            : undefined
+        );
+      } else {
+        await assignOrderRider(restaurant.id, dispatchOrder.id, {
+          riderName: cleanName,
+          riderPhone: cleanPhone,
+        });
+      }
+
+      if (saveRiderChecked && cleanName) {
+        const alreadyExists = savedRiders.some(
+          (r) =>
+            r.name.trim().toLowerCase() === cleanName.toLowerCase() &&
+            r.phone.trim() === cleanPhone
+        );
+        if (!alreadyExists) {
+          try {
+            const created = await createDeliveryRider(restaurant.id, restaurant.ownerId, {
+              name: cleanName,
+              phone: cleanPhone,
+            });
+            setSavedRiders((prev) =>
+              [...prev, created].sort((a, b) => a.name.localeCompare(b.name))
+            );
+          } catch {
+            // Non-fatal: order dispatch already succeeded
+          }
+        }
+      }
+
+      setDispatchOrder(null);
+    } catch (err) {
+      setDispatchError(err instanceof Error ? err.message : 'Failed to dispatch order.');
+    } finally {
+      setDispatchSaving(false);
+    }
+  }
+
+  async function handleDeleteSavedRider(riderId: string) {
+    if (deletingRiderId) return;
+    setDeletingRiderId(riderId);
+    try {
+      await deleteDeliveryRider(restaurant.id, riderId);
+      setSavedRiders((prev) => prev.filter((r) => r.id !== riderId));
+    } catch {
+      setDispatchError('Could not remove saved rider.');
+    } finally {
+      setDeletingRiderId(null);
+    }
+  }
+
   async function handleArchiveSingleOrder(orderId: string) {
     setActionError(null);
     setConfirmDeleteId(null);
@@ -593,11 +729,11 @@ export function OwnerOrdersPanel({
     },
     {
       key: 'served',
-      title: 'To Pay',
+      title: sourceFilter === 'online' ? 'On the Way' : sourceFilter === 'table' ? 'To Pay' : 'Served / Delivery',
       items: grouped.served,
       dotColor: 'bg-indigo-500',
       accentText: 'text-indigo-700 dark:text-indigo-400',
-      emptyText: 'No unpaid served orders',
+      emptyText: sourceFilter === 'online' ? 'No orders out for delivery' : 'No unpaid served orders',
     },
   ];
 
@@ -608,6 +744,7 @@ export function OwnerOrdersPanel({
 
   function renderOrderTicket(order: Order) {
     const busy = updatingId === order.id;
+    const isDelivery = isOnlineDeliveryOrder(order);
     const isConfirmingCancel = confirmCancelId === order.id;
     const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
     const elapsedMins = getElapsedMinutes(order, nowMs);
@@ -641,30 +778,36 @@ export function OwnerOrdersPanel({
             next: 'preparing' as OrderStatus,
             label: 'Accept & Cook',
             icon: ChefHat,
+            opensDispatch: false,
             className: 'bg-amber-500 hover:bg-amber-400 text-[#0B0D11] font-bold',
           }
         : order.status === 'preparing'
           ? {
               next: 'ready' as OrderStatus,
-              label: 'Mark Ready',
+              label: isDelivery ? 'Ready for Rider' : 'Mark Ready',
               icon: Check,
+              opensDispatch: false,
               className: 'bg-sky-600 hover:bg-sky-500 text-white font-semibold',
             }
           : order.status === 'ready'
             ? {
                 next: 'served' as OrderStatus,
-                label: 'Mark Served',
-                icon: CheckCircle2,
-                className:
-                  'bg-[#141720] dark:bg-[#F5F3EE] hover:opacity-90 text-white dark:text-[#0B0D11] font-semibold',
+                label: isDelivery ? 'Dispatch (Assign Rider)' : 'Mark Served',
+                icon: isDelivery ? Bike : CheckCircle2,
+                opensDispatch: isDelivery,
+                className: isDelivery
+                  ? 'bg-indigo-600 hover:bg-indigo-500 text-white font-bold'
+                  : 'bg-[#141720] dark:bg-[#F5F3EE] hover:opacity-90 text-white dark:text-[#0B0D11] font-semibold',
               }
             : order.status === 'served'
               ? {
                   next: 'paid' as OrderStatus,
-                  label: `Mark Paid · ${formatCurrency(order.totalAmount, order.currency)}`,
+                  label: isDelivery
+                    ? `Mark Delivered & Paid · ${formatCurrency(order.totalAmount, order.currency)}`
+                    : `Mark Paid · ${formatCurrency(order.totalAmount, order.currency)}`,
                   icon: Banknote,
-                  className:
-                    'bg-emerald-600 hover:bg-emerald-500 text-white font-bold',
+                  opensDispatch: false,
+                  className: 'bg-emerald-600 hover:bg-emerald-500 text-white font-bold',
                 }
               : null;
 
@@ -685,10 +828,16 @@ export function OwnerOrdersPanel({
                 {order.tableCode}
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-mono text-xs font-bold text-[#141720] dark:text-[#F5F3EE] tabular-nums">
                     {order.orderNumber}
                   </span>
+                  {isDelivery && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25 text-[10px] font-bold uppercase tracking-wide shrink-0">
+                      <Bike className="w-2.5 h-2.5 shrink-0" />
+                      <span>Delivery</span>
+                    </span>
+                  )}
                   {order.guestLabel && (
                     <span className="text-xs text-[#646873] dark:text-[#9499A6] truncate">
                       · {order.guestLabel}
@@ -804,6 +953,36 @@ export function OwnerOrdersPanel({
               </div>
             );
           })()}
+
+          {isDelivery && order.status === 'served' && (
+            <div className="mt-2 px-3 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-between gap-2 text-xs">
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5">
+                  <Bike className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {order.riderName ? `Rider: ${order.riderName}` : 'Out for Delivery'}
+                  </span>
+                </p>
+                {order.riderPhone && (
+                  <a
+                    href={`tel:${order.riderPhone}`}
+                    className="inline-flex items-center gap-1 font-mono font-semibold text-sky-700 dark:text-sky-400 hover:underline"
+                  >
+                    <Phone className="w-3 h-3 shrink-0" />
+                    <span>{order.riderPhone}</span>
+                  </a>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => openDispatchSheet(order)}
+                className="h-8 px-2.5 rounded-lg text-[11px] font-semibold text-indigo-800 dark:text-indigo-200 bg-white dark:bg-[#13161D] border border-indigo-500/30 hover:border-indigo-500/60 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+              >
+                {order.riderName ? 'Change' : 'Assign'}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Action Footer */}
@@ -835,7 +1014,7 @@ export function OwnerOrdersPanel({
           {isConfirmingCancel ? (
             <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 space-y-2">
               <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
-                Cancel this table order?
+                {isDelivery ? 'Cancel this delivery order?' : 'Cancel this table order?'}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -862,7 +1041,13 @@ export function OwnerOrdersPanel({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => handleStatusTransition(order.id, primaryAction.next)}
+                  onClick={() => {
+                    if (primaryAction.opensDispatch) {
+                      openDispatchSheet(order);
+                    } else {
+                      void handleStatusTransition(order.id, primaryAction.next);
+                    }
+                  }}
                   className={`w-full h-10 inline-flex items-center justify-center gap-1.5 px-3.5 text-xs sm:text-sm rounded-xl transition-colors cursor-pointer disabled:opacity-50 ${primaryAction.className}`}
                 >
                   <PrimaryIcon className="w-4 h-4 shrink-0" />
@@ -889,23 +1074,80 @@ export function OwnerOrdersPanel({
 
   return (
     <div className="flex-1 flex flex-col space-y-3">
-      {/* Two-Metric Financial Bar */}
-      <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
-            Paid Revenue
-          </p>
-          <p className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
-            {formatCurrency(grouped.paidRevenue, restaurant.currency)}
-          </p>
+      {/* Two-Metric Financial Bar + Order Source Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="grid grid-cols-2 sm:inline-grid sm:grid-cols-2 gap-3 sm:gap-6 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl px-3.5 py-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+              Paid Revenue
+            </p>
+            <p className="font-mono text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 truncate">
+              {formatCurrency(grouped.paidRevenue, restaurant.currency)}
+            </p>
+          </div>
+          <div className="border-l border-[#EFECE6] dark:border-white/[0.08] pl-3 sm:pl-5 min-w-0">
+            <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
+              Open Bills
+            </p>
+            <p className="font-mono text-sm font-bold tabular-nums text-amber-600 dark:text-amber-400 truncate">
+              {formatCurrency(grouped.openBills, restaurant.currency)}
+            </p>
+          </div>
         </div>
-        <div className="border-l border-[#EFECE6] dark:border-white/[0.08] pl-3 sm:pl-5 min-w-0">
-          <p className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6] truncate">
-            Open Bills
-          </p>
-          <p className="font-mono text-sm font-bold tabular-nums text-amber-600 dark:text-amber-400 truncate">
-            {formatCurrency(grouped.openBills, restaurant.currency)}
-          </p>
+
+        <div className="inline-flex items-center gap-1 p-1 bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-xl self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setSourceFilter('all')}
+            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              sourceFilter === 'all'
+                ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+            }`}
+          >
+            <span>All</span>
+            <span className="font-mono text-[11px] tabular-nums opacity-75">
+              {grouped.allActiveCount}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSourceFilter('table')}
+            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              sourceFilter === 'table'
+                ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs'
+                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+            }`}
+          >
+            <Utensils className="w-3 h-3 shrink-0" />
+            <span>Tables</span>
+            <span className="font-mono text-[11px] tabular-nums opacity-75">
+              {grouped.tableActiveCount}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSourceFilter('online')}
+            className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              sourceFilter === 'online'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+            }`}
+          >
+            <Bike className="w-3.5 h-3.5 shrink-0" />
+            <span>Online</span>
+            <span
+              className={`font-mono text-[11px] font-bold tabular-nums ${
+                sourceFilter === 'online'
+                  ? 'text-white'
+                  : grouped.onlineActiveCount > 0
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'opacity-60'
+              }`}
+            >
+              {grouped.onlineActiveCount}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -1288,17 +1530,23 @@ export function OwnerOrdersPanel({
                                 {order.tableCode}
                               </span>
                               <div className="min-w-0">
-                                <p className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate tabular-nums">
-                                  {order.orderNumber}
+                                <p className="font-mono text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] truncate tabular-nums flex items-center gap-1.5 flex-wrap">
+                                  <span>{order.orderNumber}</span>
+                                  {isOnlineDeliveryOrder(order) && (
+                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 font-sans text-[10px] font-bold uppercase">
+                                      <Bike className="w-2.5 h-2.5 shrink-0" />
+                                      <span>Delivery</span>
+                                    </span>
+                                  )}
                                   {order.guestLabel && (
                                     <span className="font-sans font-normal text-[#646873] dark:text-[#9499A6]">
-                                      {' '}
                                       · {order.guestLabel}
                                     </span>
                                   )}
                                 </p>
                                 <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                                   {formatClockTime(order)}
+                                  {order.riderName ? ` · Rider: ${order.riderName}` : ''}
                                 </p>
                               </div>
                             </div>
@@ -1315,7 +1563,11 @@ export function OwnerOrdersPanel({
                               ) : (
                                 <Banknote className="w-3.5 h-3.5 shrink-0" />
                               )}
-                              <span>{getStatusLabel(order.status)}</span>
+                              <span>
+                                {order.status === 'paid' && isOnlineDeliveryOrder(order)
+                                  ? 'Delivered'
+                                  : getStatusLabel(order.status)}
+                              </span>
                             </span>
                           </div>
 
@@ -1472,9 +1724,17 @@ export function OwnerOrdersPanel({
                             return (
                               <tr key={order.id} className="hover:bg-[#F5F4F0]/60 dark:hover:bg-[#1B1F29]/40 transition-colors">
                                 <td className="py-3 px-4 whitespace-nowrap">
-                                  <p className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
-                                    {order.tableCode}
-                                  </p>
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE]">
+                                      {order.tableCode}
+                                    </p>
+                                    {isOnlineDeliveryOrder(order) && (
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold uppercase">
+                                        <Bike className="w-2.5 h-2.5 shrink-0" />
+                                        <span>Delivery</span>
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E]">
                                     {order.orderNumber}
                                   </p>
@@ -1485,9 +1745,14 @@ export function OwnerOrdersPanel({
                                       .map((item) => `${item.quantity}× ${item.name}`)
                                       .join(', ')}
                                   </p>
-                                  {order.guestLabel && (
+                                  {(order.guestLabel || order.riderName) && (
                                     <p className="text-[11px] text-[#646873] dark:text-[#9499A6] mt-0.5">
-                                      {order.guestLabel}
+                                      {[
+                                        order.guestLabel,
+                                        order.riderName ? `Rider: ${order.riderName}` : '',
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                     </p>
                                   )}
                                   {(() => {
@@ -1540,7 +1805,11 @@ export function OwnerOrdersPanel({
                                     ) : (
                                       <Banknote className="w-3.5 h-3.5 shrink-0" />
                                     )}
-                                    <span>{getStatusLabel(order.status)}</span>
+                                    <span>
+                                      {order.status === 'paid' && isOnlineDeliveryOrder(order)
+                                        ? 'Delivered'
+                                        : getStatusLabel(order.status)}
+                                    </span>
                                   </span>
                                 </td>
                                 <td className="py-3 px-4 text-right font-mono text-xs font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
@@ -1806,6 +2075,194 @@ export function OwnerOrdersPanel({
             </div>
           )}
         </div>
+      </BottomSheet>
+
+      {/* Dispatch / Assign Rider Bottom Sheet */}
+      <BottomSheet
+        open={dispatchOrder !== null}
+        onClose={() => {
+          if (!dispatchSaving) setDispatchOrder(null);
+        }}
+        maxWidthClass="sm:max-w-md"
+        handleStyle="bar"
+        ariaLabel="Dispatch Delivery Order"
+      >
+        <div
+          data-sheet-drag-handle="true"
+          className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+        >
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] flex items-center gap-2">
+              <Bike className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>
+                {dispatchOrder?.status === 'served' ? 'Assign / Change Rider' : 'Dispatch Order'}
+              </span>
+            </h3>
+            {dispatchOrder && (
+              <p className="text-xs text-[#646873] dark:text-[#9499A6] font-mono mt-0.5 truncate">
+                {dispatchOrder.tableCode} · {dispatchOrder.orderNumber}
+                {dispatchOrder.guestLabel ? ` · ${dispatchOrder.guestLabel}` : ''}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label={t.close}
+            onClick={() => {
+              if (!dispatchSaving) setDispatchOrder(null);
+            }}
+            className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleConfirmDispatch} className="flex flex-col flex-1 min-h-0">
+          <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
+            {savedRiders.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+                  Saved Riders (tap to select)
+                </p>
+                <div className="space-y-1.5">
+                  {savedRiders.map((rider) => {
+                    const isSelected =
+                      riderNameInput.trim().toLowerCase() === rider.name.trim().toLowerCase() &&
+                      riderPhoneInput.trim() === rider.phone.trim();
+                    return (
+                      <div
+                        key={rider.id}
+                        className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-colors ${
+                          isSelected
+                            ? 'bg-indigo-500/12 border-indigo-500/50'
+                            : 'bg-[#F5F4F0] dark:bg-[#1B1F29] border-[#E5E3DC] dark:border-white/[0.08]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRiderNameInput(rider.name);
+                            setRiderPhoneInput(rider.phone);
+                            setSaveRiderChecked(false);
+                          }}
+                          className="flex-1 min-w-0 text-left flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                            <Bike className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                              {rider.name}
+                            </p>
+                            {rider.phone && (
+                              <p className="font-mono text-xs text-[#646873] dark:text-[#9499A6] truncate">
+                                {rider.phone}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${rider.name}`}
+                          disabled={deletingRiderId === rider.id}
+                          onClick={() => void handleDeleteSavedRider(rider.id)}
+                          className="w-8 h-8 rounded-lg text-[#7C808B] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer disabled:opacity-40 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <p className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] flex items-center gap-1.5">
+                <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                <span>Rider Contact (shown to customer as Call Rider)</span>
+              </p>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  Rider Name <span className="font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  maxLength={BLUEPRINT_LIMITS.RIDER_NAME_MAX}
+                  value={riderNameInput}
+                  onChange={(e) => {
+                    setRiderNameInput(e.target.value);
+                    setSaveRiderChecked(true);
+                  }}
+                  placeholder="e.g. Ko Aung"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#646873] dark:text-[#9499A6] mb-1">
+                  Rider Phone <span className="font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={BLUEPRINT_LIMITS.RIDER_PHONE_MAX}
+                  value={riderPhoneInput}
+                  onChange={(e) => {
+                    setRiderPhoneInput(e.target.value);
+                    setSaveRiderChecked(true);
+                  }}
+                  placeholder="09xxxxxxxxx"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm font-mono bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              {riderNameInput.trim().length > 0 && (
+                <label className="flex items-center gap-2.5 text-xs text-[#4A4E59] dark:text-[#C8CCD6] cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={saveRiderChecked}
+                    onChange={(e) => setSaveRiderChecked(e.target.checked)}
+                    className="w-4 h-4 rounded accent-indigo-600 shrink-0"
+                  />
+                  <span>Save rider for future orders</span>
+                </label>
+              )}
+            </div>
+
+            {dispatchError && (
+              <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl p-3">
+                {dispatchError}
+              </p>
+            )}
+          </div>
+
+          <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] grid grid-cols-2 gap-2.5 shrink-0">
+            <button
+              type="button"
+              disabled={dispatchSaving}
+              onClick={() => setDispatchOrder(null)}
+              className="min-h-[44px] px-4 text-xs sm:text-sm font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#ECEAE3] dark:bg-[#1B1F29] rounded-xl cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={dispatchSaving}
+              className="min-h-[44px] px-4 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Bike className="w-4 h-4 shrink-0" />
+              <span>
+                {dispatchSaving
+                  ? 'Saving...'
+                  : dispatchOrder?.status === 'served'
+                    ? 'Save Rider'
+                    : 'Dispatch Order'}
+              </span>
+            </button>
+          </div>
+        </form>
       </BottomSheet>
     </div>
   );

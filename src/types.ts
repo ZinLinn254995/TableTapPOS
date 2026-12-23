@@ -43,6 +43,12 @@ export const BLUEPRINT_LIMITS = {
   ORDER_LINK_LABEL_MAX: 60,
   DELIVERY_PHONE_MAX: 30,
   DELIVERY_NOTE_MAX: 130,
+  SHOP_PHONE_MAX: 30,
+  RIDER_NAME_MAX: 60,
+  RIDER_PHONE_MAX: 30,
+  EXPENSE_TITLE_MAX: 80,
+  EXPENSE_NOTE_MAX: 240,
+  EXPENSE_DATE_PATTERN: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
 } as const;
 
 export const GALLERY_REF_PREFIX = 'gallery://';
@@ -62,6 +68,7 @@ export interface Restaurant {
   tagline: string;
   cuisine: string;
   city: string;
+  phone?: string;
   currency: CurrencyCode;
   coverImage: string;
   isActive: boolean;
@@ -380,8 +387,72 @@ export interface Order {
   totalAmount: number;
   currency: CurrencyCode;
   status: OrderStatus;
+  riderName?: string;
+  riderPhone?: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
+}
+
+export interface DeliveryRider {
+  id: string;
+  restaurantId: string;
+  ownerId: string;
+  name: string;
+  phone: string;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export type ExpenseCategory =
+  | 'ingredients'
+  | 'packaging'
+  | 'delivery'
+  | 'utilities'
+  | 'rent'
+  | 'salary'
+  | 'marketing'
+  | 'other';
+
+export const EXPENSE_CATEGORIES: Array<{
+  id: ExpenseCategory;
+  label: string;
+}> = [
+  { id: 'ingredients', label: 'Ingredients' },
+  { id: 'packaging', label: 'Packaging' },
+  { id: 'delivery', label: 'Delivery' },
+  { id: 'utilities', label: 'Utilities' },
+  { id: 'rent', label: 'Rent' },
+  { id: 'salary', label: 'Salary' },
+  { id: 'marketing', label: 'Marketing' },
+  { id: 'other', label: 'Other' },
+];
+
+export function getExpenseCategoryLabel(category: ExpenseCategory): string {
+  return EXPENSE_CATEGORIES.find((c) => c.id === category)?.label || 'Other';
+}
+
+export interface Expense {
+  id: string;
+  restaurantId: string;
+  ownerId: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  currency: CurrencyCode;
+  expenseDate: string; // YYYY-MM-DD
+  note: string;
+  createdAt: Timestamp | null;
+  updatedAt: Timestamp | null;
+}
+
+export function isOnlineDeliveryOrder(
+  order: Pick<Order, 'tableCode' | 'note'>
+): boolean {
+  const code = (order.tableCode || '').trim().toUpperCase();
+  if (code.startsWith('OL-')) return true;
+  if (order.note && order.note.startsWith(DELIVERY_NOTE_PREFIX)) return true;
+  if (order.note && order.note.trim() === 'Online Delivery Order') return true;
+  return false;
 }
 
 export interface ServiceRequest {

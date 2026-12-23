@@ -74,6 +74,12 @@
           "minLength": 0,
           "maxLength": 60
         },
+        "phone": {
+          "type": "string",
+          "description": "Optional public shop delivery hotline phone number for customer calls.",
+          "minLength": 0,
+          "maxLength": 30
+        },
         "currency": {
           "type": "string",
           "description": "Currency code used for menu pricing.",
@@ -333,6 +339,18 @@
           "type": "string",
           "description": "Order fulfillment and payment status.",
           "enum": ["pending", "preparing", "ready", "served", "paid", "cancelled"]
+        },
+        "riderName": {
+          "type": "string",
+          "description": "Optional assigned delivery rider name shown to online customers.",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "riderPhone": {
+          "type": "string",
+          "description": "Optional assigned delivery rider phone number for direct customer calling.",
+          "minLength": 0,
+          "maxLength": 30
         },
         "createdAt": {
           "type": "string",
@@ -598,6 +616,133 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "DeliveryRider": {
+      "title": "DeliveryRider",
+      "description": "Saved delivery rider contact owned by a restaurant for quick one-tap dispatch assignment.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Rider display name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "phone": {
+          "type": "string",
+          "description": "Rider phone number.",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "ownerId",
+        "name",
+        "phone",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Owner-only restaurant expense record used for cost tracking and profit calculation in Analytics.",
+      "type": "object",
+      "properties": {
+        "restaurantId": {
+          "type": "string",
+          "description": "Parent restaurant document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short description of the expense item.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Expense category.",
+          "enum": ["ingredients", "packaging", "delivery", "utilities", "rent", "salary", "marketing", "other"]
+        },
+        "amount": {
+          "type": "number",
+          "description": "Expense amount in the restaurant's currency (0 to 50,000,000)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code matching the restaurant.",
+          "enum": ["MMK", "USD", "THB"]
+        },
+        "expenseDate": {
+          "type": "string",
+          "description": "Local expense date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note or supplier reference.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "restaurantId",
+        "ownerId",
+        "title",
+        "category",
+        "amount",
+        "currency",
+        "expenseDate",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -620,6 +765,14 @@
     "/restaurants/{restaurantId}/orderLinks/{linkId}": {
       "schema": { "$ref": "#/entities/OrderLink" },
       "description": "Shareable online customer ordering links with custom expiration and active toggle."
+    },
+    "/restaurants/{restaurantId}/riders/{riderId}": {
+      "schema": { "$ref": "#/entities/DeliveryRider" },
+      "description": "Owner-only saved delivery riders for quick dispatch assignment."
+    },
+    "/restaurants/{restaurantId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Owner-only expense records linked to Analytics profit tracking."
     },
     "/restaurants/{restaurantId}/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },

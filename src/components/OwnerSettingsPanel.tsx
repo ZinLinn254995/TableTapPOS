@@ -161,6 +161,7 @@ export function OwnerSettingsPanel({
   const [name, setName] = useState(activeShop.name);
   const [cuisine, setCuisine] = useState(activeShop.cuisine);
   const [city, setCity] = useState(activeShop.city);
+  const [phone, setPhone] = useState(activeShop.phone || '');
   const [tagline, setTagline] = useState(activeShop.tagline);
   const taglineTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>(activeShop.currency);
@@ -193,6 +194,7 @@ export function OwnerSettingsPanel({
     setName(activeShop.name);
     setCuisine(activeShop.cuisine);
     setCity(activeShop.city);
+    setPhone(activeShop.phone || '');
     setTagline(activeShop.tagline);
     setCurrency(activeShop.currency);
     setCoverImage(activeShop.coverImage);
@@ -233,6 +235,7 @@ export function OwnerSettingsPanel({
         name,
         cuisine,
         city,
+        phone,
         tagline,
         currency,
         coverImage,
@@ -323,6 +326,7 @@ export function OwnerSettingsPanel({
                 </p>
                 <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums">
                   {menuCount} dishes · {tableCount} tables
+                  {activeShop.phone ? ` · ${activeShop.phone}` : ''}
                 </p>
               </div>
             </div>
@@ -1015,6 +1019,21 @@ export function OwnerSettingsPanel({
                   maxLength={BLUEPRINT_LIMITS.CITY_MAX}
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1">
+                  Shop Phone / Delivery Hotline <span className="font-normal text-[#7C808B] dark:text-[#7A808E]">(Optional)</span>
+                </label>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={BLUEPRINT_LIMITS.SHOP_PHONE_MAX}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="09xxxxxxxxx (shown as Call Shop on online orders)"
                   className={inputClass}
                 />
               </div>

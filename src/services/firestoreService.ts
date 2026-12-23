@@ -38,7 +38,10 @@ import {
   type AdminGrantRecord,
   type AdminUserSummary,
   type CurrencyCode,
+  type DeliveryRider,
   type DiningTable,
+  type Expense,
+  type ExpenseCategory,
   type GalleryImage,
   type MenuItem,
   type Order,
@@ -328,6 +331,7 @@ export interface CreateRestaurantInput {
   tagline: string;
   cuisine: string;
   city: string;
+  phone?: string;
   currency: CurrencyCode;
   coverImage: string;
   seedStarterData?: boolean;
@@ -336,12 +340,14 @@ export interface CreateRestaurantInput {
 export async function createRestaurant(input: CreateRestaurantInput): Promise<Restaurant> {
   const restaurantId = generateSafeId('shop');
   const path = `restaurants/${restaurantId}`;
+  const cleanPhone = clampString(input.phone ?? '', BLUEPRINT_LIMITS.SHOP_PHONE_MAX);
   const payload = {
     ownerId: input.ownerId,
     name: clampString(input.name, BLUEPRINT_LIMITS.SHOP_NAME_MAX) || 'My Restaurant',
     tagline: clampString(input.tagline, BLUEPRINT_LIMITS.TAGLINE_MAX),
     cuisine: clampString(input.cuisine, BLUEPRINT_LIMITS.CUISINE_MAX) || 'Restaurant',
     city: clampString(input.city, BLUEPRINT_LIMITS.CITY_MAX),
+    phone: cleanPhone,
     currency: input.currency,
     coverImage: clampString(input.coverImage, BLUEPRINT_LIMITS.IMAGE_URL_MAX),
     isActive: true,
@@ -374,6 +380,7 @@ export async function updateRestaurantDetails(
     tagline: string;
     cuisine: string;
     city: string;
+    phone?: string;
     currency: CurrencyCode;
     coverImage: string;
     isActive: boolean;
@@ -381,7 +388,7 @@ export async function updateRestaurantDetails(
 ): Promise<void> {
   const path = `restaurants/${restaurantId}`;
   try {
-    await updateDoc(doc(db, 'restaurants', restaurantId), {
+    const payload: Record<string, unknown> = {
       name: clampString(updates.name, BLUEPRINT_LIMITS.SHOP_NAME_MAX) || 'Restaurant',
       tagline: clampString(updates.tagline, BLUEPRINT_LIMITS.TAGLINE_MAX),
       cuisine: clampString(updates.cuisine, BLUEPRINT_LIMITS.CUISINE_MAX) || 'Restaurant',
@@ -390,7 +397,11 @@ export async function updateRestaurantDetails(
       coverImage: clampString(updates.coverImage, BLUEPRINT_LIMITS.IMAGE_URL_MAX),
       isActive: Boolean(updates.isActive),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (updates.phone !== undefined) {
+      payload.phone = clampString(updates.phone, BLUEPRINT_LIMITS.SHOP_PHONE_MAX);
+    }
+    await updateDoc(doc(db, 'restaurants', restaurantId), payload);
     restaurantCache.delete(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -472,6 +483,40 @@ export async function deleteRestaurantCompletely(
         );
         if (linksSnap.empty) break;
         await deleteCollectionInBatches(linksSnap.docs);
+      }
+    } catch {
+      // Ignore if unused
+    }
+
+    // 2c. Delete Delivery Riders subcollection in bounded chunks
+    try {
+      while (true) {
+        const ridersSnap = await getDocs(
+          query(
+            collection(db, 'restaurants', restaurantId, 'riders'),
+            where('ownerId', '==', ownerId),
+            limit(100)
+          )
+        );
+        if (ridersSnap.empty) break;
+        await deleteCollectionInBatches(ridersSnap.docs);
+      }
+    } catch {
+      // Ignore if unused
+    }
+
+    // 2d. Delete Expenses subcollection in bounded chunks
+    try {
+      while (true) {
+        const expensesSnap = await getDocs(
+          query(
+            collection(db, 'restaurants', restaurantId, 'expenses'),
+            where('ownerId', '==', ownerId),
+            limit(100)
+          )
+        );
+        if (expensesSnap.empty) break;
+        await deleteCollectionInBatches(expensesSnap.docs);
       }
     } catch {
       // Ignore if unused
@@ -1718,7 +1763,8 @@ export async function fetchOwnerAnalyticsOrders(
 export async function updateOrderStatus(
   restaurantId: string,
   orderId: string,
-  nextStatus: OrderStatus
+  nextStatus: OrderStatus,
+  rider?: { riderName: string; riderPhone: string }
 ): Promise<void> {
   const path = `restaurants/${restaurantId}/orders/${orderId}`;
   try {
@@ -1726,21 +1772,260 @@ export async function updateOrderStatus(
     const customerHistoryRef = doc(db, 'restaurants', restaurantId, 'customerHistory', orderId);
 
     const customerSnap = await getDoc(customerHistoryRef);
-    const batch = writeBatch(db);
-    batch.update(ownerOrderRef, {
+    const updatePayload: Record<string, unknown> = {
       status: nextStatus,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (rider && nextStatus === 'served') {
+      updatePayload.riderName = clampString(rider.riderName, BLUEPRINT_LIMITS.RIDER_NAME_MAX);
+      updatePayload.riderPhone = clampString(rider.riderPhone, BLUEPRINT_LIMITS.RIDER_PHONE_MAX);
+    }
+
+    const batch = writeBatch(db);
+    batch.update(ownerOrderRef, updatePayload);
     if (customerSnap.exists()) {
-      batch.update(customerHistoryRef, {
-        status: nextStatus,
-        updatedAt: serverTimestamp(),
-      });
+      batch.update(customerHistoryRef, updatePayload);
     }
     await batch.commit();
     invalidateOrderQueryCaches(restaurantId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function assignOrderRider(
+  restaurantId: string,
+  orderId: string,
+  rider: { riderName: string; riderPhone: string }
+): Promise<void> {
+  const path = `restaurants/${restaurantId}/orders/${orderId}`;
+  try {
+    const ownerOrderRef = doc(db, 'restaurants', restaurantId, 'orders', orderId);
+    const customerHistoryRef = doc(db, 'restaurants', restaurantId, 'customerHistory', orderId);
+    const customerSnap = await getDoc(customerHistoryRef);
+    const updatePayload = {
+      riderName: clampString(rider.riderName, BLUEPRINT_LIMITS.RIDER_NAME_MAX),
+      riderPhone: clampString(rider.riderPhone, BLUEPRINT_LIMITS.RIDER_PHONE_MAX),
+      updatedAt: serverTimestamp(),
+    };
+    const batch = writeBatch(db);
+    batch.update(ownerOrderRef, updatePayload);
+    if (customerSnap.exists()) {
+      batch.update(customerHistoryRef, updatePayload);
+    }
+    await batch.commit();
+    invalidateOrderQueryCaches(restaurantId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchOwnerRiders(
+  restaurantId: string,
+  ownerId: string
+): Promise<DeliveryRider[]> {
+  const path = `restaurants/${restaurantId}/riders`;
+  try {
+    const q = query(
+      collection(db, 'restaurants', restaurantId, 'riders'),
+      where('ownerId', '==', ownerId),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<DeliveryRider, 'id'>) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function createDeliveryRider(
+  restaurantId: string,
+  ownerId: string,
+  input: { name: string; phone: string }
+): Promise<DeliveryRider> {
+  const riderId = generateSafeId('rider');
+  const path = `restaurants/${restaurantId}/riders/${riderId}`;
+  const cleanName = clampString(input.name, BLUEPRINT_LIMITS.RIDER_NAME_MAX);
+  const cleanPhone = clampString(input.phone, BLUEPRINT_LIMITS.RIDER_PHONE_MAX);
+  if (!cleanName) {
+    throw new Error('Rider name is required.');
+  }
+  const payload = {
+    restaurantId,
+    ownerId,
+    name: cleanName,
+    phone: cleanPhone,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    await setDoc(doc(db, 'restaurants', restaurantId, 'riders', riderId), payload);
+    return {
+      id: riderId,
+      restaurantId,
+      ownerId,
+      name: cleanName,
+      phone: cleanPhone,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteDeliveryRider(
+  restaurantId: string,
+  riderId: string
+): Promise<void> {
+  const path = `restaurants/${restaurantId}/riders/${riderId}`;
+  try {
+    await deleteDoc(doc(db, 'restaurants', restaurantId, 'riders', riderId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function getTodayDateString(): string {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export async function fetchOwnerExpenses(
+  restaurantId: string,
+  ownerId: string
+): Promise<Expense[]> {
+  const path = `restaurants/${restaurantId}/expenses`;
+  try {
+    const q = query(
+      collection(db, 'restaurants', restaurantId, 'expenses'),
+      where('ownerId', '==', ownerId),
+      limit(1000)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<Expense, 'id'>) }))
+      .sort((a, b) => {
+        const dateCmp = b.expenseDate.localeCompare(a.expenseDate);
+        if (dateCmp !== 0) return dateCmp;
+        const am = a.createdAt && typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : 0;
+        const bm = b.createdAt && typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : 0;
+        return bm - am;
+      });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export interface ExpenseInput {
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  currency: CurrencyCode;
+  expenseDate: string;
+  note: string;
+}
+
+export async function createExpense(
+  restaurantId: string,
+  ownerId: string,
+  input: ExpenseInput
+): Promise<Expense> {
+  const expenseId = generateSafeId('exp');
+  const path = `restaurants/${restaurantId}/expenses/${expenseId}`;
+  const cleanTitle = clampString(input.title, BLUEPRINT_LIMITS.EXPENSE_TITLE_MAX);
+  const cleanNote = clampString(input.note, BLUEPRINT_LIMITS.EXPENSE_NOTE_MAX);
+  const cleanAmount = Math.min(
+    BLUEPRINT_LIMITS.TOTAL_AMOUNT_MAX,
+    Math.max(0, Number.isFinite(input.amount) ? Math.round(input.amount * 100) / 100 : 0)
+  );
+  const cleanDate = BLUEPRINT_LIMITS.EXPENSE_DATE_PATTERN.test(input.expenseDate)
+    ? input.expenseDate
+    : getTodayDateString();
+  if (!cleanTitle) {
+    throw new Error('Expense title is required.');
+  }
+
+  const payload = {
+    restaurantId,
+    ownerId,
+    title: cleanTitle,
+    category: input.category,
+    amount: cleanAmount,
+    currency: input.currency,
+    expenseDate: cleanDate,
+    note: cleanNote,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'restaurants', restaurantId, 'expenses', expenseId), payload);
+    return {
+      id: expenseId,
+      restaurantId,
+      ownerId,
+      title: cleanTitle,
+      category: input.category,
+      amount: cleanAmount,
+      currency: input.currency,
+      expenseDate: cleanDate,
+      note: cleanNote,
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateExpense(
+  restaurantId: string,
+  expenseId: string,
+  input: Omit<ExpenseInput, 'currency'>
+): Promise<void> {
+  const path = `restaurants/${restaurantId}/expenses/${expenseId}`;
+  const cleanTitle = clampString(input.title, BLUEPRINT_LIMITS.EXPENSE_TITLE_MAX);
+  const cleanNote = clampString(input.note, BLUEPRINT_LIMITS.EXPENSE_NOTE_MAX);
+  const cleanAmount = Math.min(
+    BLUEPRINT_LIMITS.TOTAL_AMOUNT_MAX,
+    Math.max(0, Number.isFinite(input.amount) ? Math.round(input.amount * 100) / 100 : 0)
+  );
+  const cleanDate = BLUEPRINT_LIMITS.EXPENSE_DATE_PATTERN.test(input.expenseDate)
+    ? input.expenseDate
+    : getTodayDateString();
+  if (!cleanTitle) {
+    throw new Error('Expense title is required.');
+  }
+
+  try {
+    await updateDoc(doc(db, 'restaurants', restaurantId, 'expenses', expenseId), {
+      title: cleanTitle,
+      category: input.category,
+      amount: cleanAmount,
+      expenseDate: cleanDate,
+      note: cleanNote,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteExpense(
+  restaurantId: string,
+  expenseId: string
+): Promise<void> {
+  const path = `restaurants/${restaurantId}/expenses/${expenseId}`;
+  try {
+    await deleteDoc(doc(db, 'restaurants', restaurantId, 'expenses', expenseId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

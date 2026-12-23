@@ -79,6 +79,7 @@ export function CreateShopForm({
   const [name, setName] = useState('');
   const [cuisine, setCuisine] = useState('Burmese Bistro & Cafe');
   const [city, setCity] = useState('Yangon');
+  const [phone, setPhone] = useState('');
   const [currency, setCurrency] = useState<CurrencyCode>('MMK');
   const [tagline, setTagline] = useState('');
   const [coverImage, setCoverImage] = useState<string>(() => {
@@ -103,6 +104,7 @@ export function CreateShopForm({
         name,
         cuisine,
         city,
+        phone,
         currency,
         tagline,
         coverImage: hasPendingCover ? GENERATED_ASSETS.hero : coverImage,
@@ -200,7 +202,7 @@ export function CreateShopForm({
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1.5">
               {t.currencyLabel}
             </label>
@@ -215,7 +217,22 @@ export function CreateShopForm({
             </select>
           </div>
 
-          <div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1.5">
+              Shop Phone <span className="font-normal text-[#7C808B] dark:text-[#7A808E]">(Optional)</span>
+            </label>
+            <input
+              type="tel"
+              inputMode="tel"
+              maxLength={BLUEPRINT_LIMITS.SHOP_PHONE_MAX}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="09xxxxxxxxx (used for Call Shop button on online orders)"
+              className={inputClass}
+            />
+          </div>
+
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] mb-1.5">
               {t.taglineLabel}
             </label>

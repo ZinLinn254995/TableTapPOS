@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   UtensilsCrossed,
+  Wallet,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -31,6 +32,7 @@ import {
   isWithinPlanLimit,
   resolveEffectivePlanKey,
   type DiningTable,
+  type Expense,
   type GalleryImage,
   type MenuItem,
   type Order,
@@ -54,6 +56,7 @@ import {
   ensurePlatformConfigShop,
   extractHiddenPresetId,
   fetchRestaurantGalleryData,
+  fetchOwnerExpenses,
   fetchOwnerMenuItems,
   fetchOwnerOrderLinks,
   fetchOwnerRestaurants,
@@ -96,6 +99,7 @@ import { CreateShopForm, OwnerSignInScreen } from './OwnerAuthAndOnboarding';
 import { AdminDashboardView } from './AdminDashboardView';
 import { OwnerOrdersPanel } from './OwnerOrdersPanel';
 import { OwnerMenuPanel } from './OwnerMenuPanel';
+import { OwnerExpensesPanel } from './OwnerExpensesPanel';
 import { OwnerTablesQrPanel } from './OwnerTablesQrPanel';
 import { OwnerOrderLinksPanel } from './OwnerOrderLinksPanel';
 import { OwnerAnalyticsPanel } from './OwnerAnalyticsPanel';
@@ -106,7 +110,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { SupportChatPanel } from './SupportChatPanel';
 import { ThemeSelector } from './ThemeSelector';
 
-export type DashboardTab = 'orders' | 'tables' | 'links' | 'menu' | 'analytics' | 'settings';
+export type DashboardTab = 'orders' | 'tables' | 'links' | 'menu' | 'expenses' | 'analytics' | 'settings';
 
 interface OwnerDashboardViewProps {
   user: User | null;
@@ -158,6 +162,8 @@ export function OwnerDashboardView({
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
   const [orderLinks, setOrderLinks] = useState<OrderLink[]>([]);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [loadingExpenses, setLoadingExpenses] = useState(false);
   const [loadingOrderLinks, setLoadingOrderLinks] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeShopGallery, setActiveShopGallery] = useState<GalleryImage[]>([]);
@@ -263,7 +269,7 @@ export function OwnerDashboardView({
   const seenOrderIdsRef = useRef<Set<string>>(new Set());
   const seenCallIdsRef = useRef<Set<string>>(new Set());
   const shopSubdataCacheRef = useRef<
-    Map<string, { menuItems: MenuItem[]; tables: DiningTable[]; orderLinks: OrderLink[] }>
+    Map<string, { menuItems: MenuItem[]; tables: DiningTable[]; orderLinks: OrderLink[]; expenses: Expense[] }>
   >(new Map());
 
   const activeShop = restaurants.find((r) => r.id === selectedShopId) || restaurants[0] || null;
@@ -299,6 +305,7 @@ export function OwnerDashboardView({
         setMenuItems([]);
         setTables([]);
         setOrderLinks([]);
+        setExpenses([]);
         setOrders([]);
       }
       await loadShops();
@@ -525,24 +532,29 @@ export function OwnerDashboardView({
   const loadShopSubdata = useCallback(async () => {
     if (!uid || !activeShopId) return;
     setLoadingOrderLinks(true);
+    setLoadingExpenses(true);
     try {
-      const [itemsData, tablesData, linksData] = await Promise.all([
+      const [itemsData, tablesData, linksData, expensesData] = await Promise.all([
         fetchOwnerMenuItems(activeShopId, uid),
         fetchOwnerTables(activeShopId, uid),
         fetchOwnerOrderLinks(activeShopId, uid).catch(() => [] as OrderLink[]),
+        fetchOwnerExpenses(activeShopId, uid).catch(() => [] as Expense[]),
       ]);
       shopSubdataCacheRef.current.set(activeShopId, {
         menuItems: itemsData,
         tables: tablesData,
         orderLinks: linksData,
+        expenses: expensesData,
       });
       setMenuItems(itemsData);
       setTables(tablesData);
       setOrderLinks(linksData);
+      setExpenses(expensesData);
     } catch (err) {
       console.error('Failed to load shop subdata:', err);
     } finally {
       setLoadingOrderLinks(false);
+      setLoadingExpenses(false);
     }
   }, [uid, activeShopId]);
 
@@ -553,6 +565,7 @@ export function OwnerDashboardView({
       setMenuItems(cached.menuItems);
       setTables(cached.tables);
       setOrderLinks(cached.orderLinks);
+      setExpenses(cached.expenses);
     }
     void loadShopSubdata();
   }, [authReady, uid, activeShopId, loadShopSubdata]);
@@ -1352,6 +1365,7 @@ export function OwnerDashboardView({
   const navItems: Array<{
     id: DashboardTab;
     label: string;
+    mobileLabel?: string;
     icon: typeof ClipboardList;
     count?: number;
     urgentCount?: number;
@@ -1366,8 +1380,9 @@ export function OwnerDashboardView({
     { id: 'tables', label: 'Tables', icon: LayoutGrid, count: tables.length },
     { id: 'links', label: 'Links', icon: Link2, count: orderLinks.length },
     { id: 'menu', label: 'Menu', icon: UtensilsCrossed, count: menuItems.length },
-    { id: 'analytics', label: t.tabAnalytics, icon: BarChart3 },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'expenses', label: 'Expenses', mobileLabel: 'Costs', icon: Wallet, count: expenses.length },
+    { id: 'analytics', label: t.tabAnalytics, mobileLabel: 'Stats', icon: BarChart3 },
+    { id: 'settings', label: 'Settings', mobileLabel: 'Set', icon: Settings },
   ];
 
   return (
@@ -1812,6 +1827,16 @@ export function OwnerDashboardView({
             />
           )}
 
+          {activeShop && activeTab === 'expenses' && (
+            <OwnerExpensesPanel
+              restaurant={activeShop}
+              ownerId={user.uid}
+              expenses={expenses}
+              loading={loadingExpenses}
+              onRefresh={loadShopSubdata}
+            />
+          )}
+
           {activeShop && activeTab === 'tables' && (
             <OwnerTablesQrPanel
               restaurant={activeShop}
@@ -1848,6 +1873,8 @@ export function OwnerDashboardView({
               serviceRequests={serviceRequests}
               menuItems={menuItems}
               tables={tables}
+              expenses={expenses}
+              onOpenExpenses={() => setActiveTab('expenses')}
               effectivePlanKey={effectivePlanKey}
               allowFullAnalytics={activePlan.features.allowFullAnalytics}
               proPlanName={platformPlans.pro.name}
@@ -1919,7 +1946,7 @@ export function OwnerDashboardView({
           aria-label="Owner navigation"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#13161D]/95 backdrop-blur-xl border-t border-[#E5E3DC] dark:border-white/[0.08] pb-safe"
         >
-          <div className="min-h-[52px] grid grid-cols-6">
+          <div className="min-h-[52px] grid grid-cols-7">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -1937,7 +1964,7 @@ export function OwnerDashboardView({
                   }`}
                 >
                   {active && (
-                    <span className="absolute top-0 inset-x-3 sm:inset-x-5 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+                    <span className="absolute top-0 inset-x-2.5 sm:inset-x-5 h-0.5 rounded-full bg-amber-500 dark:bg-amber-400" />
                   )}
                   <div className="relative flex items-center justify-center w-7 h-6">
                     <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.25 : 1.85} />
@@ -1947,7 +1974,16 @@ export function OwnerDashboardView({
                       </span>
                     )}
                   </div>
-                  <span className="truncate max-w-full leading-tight">{item.label}</span>
+                  <span className="truncate max-w-full leading-tight">
+                    {item.mobileLabel ? (
+                      <>
+                        <span className="sm:hidden">{item.mobileLabel}</span>
+                        <span className="hidden sm:inline">{item.label}</span>
+                      </>
+                    ) : (
+                      item.label
+                    )}
+                  </span>
                 </button>
               );
             })}

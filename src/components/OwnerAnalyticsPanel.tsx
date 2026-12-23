@@ -12,12 +12,16 @@ import {
   Receipt,
   TrendingUp,
   UtensilsCrossed,
+  Wallet,
 } from 'lucide-react';
 import {
   formatCurrency,
+  getExpenseCategoryLabel,
   getOrderDiscountSummary,
   type CurrencyCode,
   type DiningTable,
+  type Expense,
+  type ExpenseCategory,
   type MenuItem,
   type Order,
   type PlanKey,
@@ -34,6 +38,8 @@ interface OwnerAnalyticsPanelProps {
   serviceRequests: ServiceRequest[];
   menuItems: MenuItem[];
   tables: DiningTable[];
+  expenses?: Expense[];
+  onOpenExpenses?: () => void;
   effectivePlanKey: PlanKey;
   allowFullAnalytics?: boolean;
   proPlanName: string;
@@ -112,6 +118,8 @@ export function OwnerAnalyticsPanel({
   serviceRequests,
   menuItems,
   tables,
+  expenses = [],
+  onOpenExpenses,
   effectivePlanKey,
   allowFullAnalytics,
   proPlanName,
@@ -254,6 +262,46 @@ export function OwnerAnalyticsPanel({
     return mergedServiceRequests.filter((c) => getTimestampMillis(c.createdAt, nowMs) >= cutoff);
   }, [mergedServiceRequests, windowBounds.startMs, nowMs]);
 
+  const filteredExpenses = useMemo(() => {
+    if (windowBounds.startMs === null) return expenses;
+    const minKey = formatDateKey(new Date(windowBounds.startMs));
+    return expenses.filter((e) => e.expenseDate >= minKey);
+  }, [expenses, windowBounds.startMs]);
+
+  const previousExpenses = useMemo(() => {
+    if (windowBounds.prevStartMs === null || windowBounds.prevEndMs === null) return [];
+    const startKey = formatDateKey(new Date(windowBounds.prevStartMs));
+    const endKey = formatDateKey(new Date(windowBounds.prevEndMs));
+    return expenses.filter((e) => e.expenseDate >= startKey && e.expenseDate < endKey);
+  }, [expenses, windowBounds.prevStartMs, windowBounds.prevEndMs]);
+
+  const expenseBreakdown = useMemo(() => {
+    const agg = new Map<ExpenseCategory, { category: ExpenseCategory; label: string; total: number; count: number }>();
+    let grandTotal = 0;
+    for (const exp of filteredExpenses) {
+      grandTotal += exp.amount;
+      const existing = agg.get(exp.category);
+      if (existing) {
+        existing.total += exp.amount;
+        existing.count += 1;
+      } else {
+        agg.set(exp.category, {
+          category: exp.category,
+          label: getExpenseCategoryLabel(exp.category),
+          total: exp.amount,
+          count: 1,
+        });
+      }
+    }
+    const items = Array.from(agg.values())
+      .sort((a, b) => b.total - a.total)
+      .map((item) => ({
+        ...item,
+        sharePct: grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0,
+      }));
+    return { items, grandTotal };
+  }, [filteredExpenses]);
+
   const kpis = useMemo(() => {
     let paidRevenue = 0;
     let paidDiscountGiven = 0;
@@ -295,6 +343,12 @@ export function OwnerAnalyticsPanel({
     const resolvedCalls = filteredCalls.filter((c) => c.status === 'completed').length;
     const pendingCalls = filteredCalls.length - resolvedCalls;
 
+    const totalExpenses = expenseBreakdown.grandTotal;
+    const prevTotalExpenses = previousExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const netProfit = paidRevenue - totalExpenses;
+    const prevNetProfit = prevPaidRevenue - prevTotalExpenses;
+    const profitMarginPct = paidRevenue > 0 ? Math.round((netProfit / paidRevenue) * 100) : null;
+
     return {
       paidRevenue,
       paidDiscountGiven,
@@ -304,6 +358,12 @@ export function OwnerAnalyticsPanel({
       openCount,
       cancelledCount,
       avgOrderValue,
+      totalExpenses,
+      expenseCount: filteredExpenses.length,
+      netProfit,
+      profitMarginPct,
+      expensesDeltaPct: getDeltaPct(totalExpenses, prevTotalExpenses),
+      profitDeltaPct: prevNetProfit > 0 ? getDeltaPct(netProfit, prevNetProfit) : null,
       revenueDeltaPct: getDeltaPct(paidRevenue, prevPaidRevenue),
       ordersDeltaPct: getDeltaPct(paidCount, prevPaidCount),
       aovDeltaPct: getDeltaPct(avgOrderValue, prevAvgOrderValue),
@@ -311,7 +371,7 @@ export function OwnerAnalyticsPanel({
       resolvedCalls,
       pendingCalls,
     };
-  }, [filteredOrders, previousOrders, filteredCalls]);
+  }, [filteredOrders, previousOrders, filteredCalls, expenseBreakdown.grandTotal, filteredExpenses.length, previousExpenses]);
 
   const chartBuckets = useMemo<ChartBucket[]>(() => {
     if (activeTimeframe === 'today') {
@@ -725,7 +785,29 @@ export function OwnerAnalyticsPanel({
           .join(',');
       });
 
-    const csvContent = '\uFEFF' + [header.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+    const expenseRows = [...filteredExpenses]
+      .sort((a, b) => b.expenseDate.localeCompare(a.expenseDate))
+      .map((exp) =>
+        [
+          exp.expenseDate,
+          '',
+          `EXP-${exp.id.slice(-4).toUpperCase()}`,
+          getExpenseCategoryLabel(exp.category),
+          exp.note || '',
+          'expense',
+          exp.title,
+          1,
+          exp.amount,
+          0,
+          -exp.amount,
+          exp.currency,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+
+    const csvContent =
+      '\uFEFF' + [header.map(escapeCsvCell).join(','), ...rows, ...expenseRows].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -956,6 +1038,102 @@ export function OwnerAnalyticsPanel({
           <p className="text-[11px] font-mono tabular-nums text-[#646873] dark:text-[#9499A6] truncate">
             {kpis.resolvedCalls} resolved · {kpis.pendingCalls} active
           </p>
+        </div>
+      </div>
+
+      {/* Profit & Expenses Overview Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-4 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[#646873] dark:text-[#9499A6]">
+            <span className="text-xs font-semibold">Total Expenses</span>
+            <Wallet className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+          </div>
+          <p className="font-mono text-lg sm:text-xl font-extrabold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 truncate">
+            -{formatCurrency(kpis.totalExpenses, restaurant.currency)}
+          </p>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-mono tabular-nums text-[#646873] dark:text-[#9499A6]">
+              {kpis.expenseCount} {kpis.expenseCount === 1 ? 'entry' : 'entries'}
+            </span>
+            {onOpenExpenses && (
+              <button
+                type="button"
+                onClick={onOpenExpenses}
+                className="font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+              >
+                Manage Expenses
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          className={`rounded-2xl p-4 space-y-1.5 border ${
+            kpis.netProfit >= 0
+              ? 'bg-emerald-500/[0.06] border-emerald-500/30 dark:border-emerald-400/25'
+              : 'bg-rose-500/[0.06] border-rose-500/30 dark:border-rose-400/25'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 text-[#646873] dark:text-[#9499A6]">
+            <span className="text-xs font-semibold text-[#141720] dark:text-[#F5F3EE]">
+              Net Profit (Paid − Expenses)
+            </span>
+            <TrendingUp
+              className={`w-4 h-4 shrink-0 ${
+                kpis.netProfit >= 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            />
+          </div>
+          <p
+            className={`font-mono text-lg sm:text-xl font-extrabold tracking-tight tabular-nums truncate ${
+              kpis.netProfit >= 0
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-rose-700 dark:text-rose-400'
+            }`}
+          >
+            {formatCurrency(kpis.netProfit, restaurant.currency)}
+          </p>
+          <p className="text-[11px] font-mono tabular-nums text-[#646873] dark:text-[#9499A6] truncate">
+            {kpis.profitMarginPct !== null
+              ? `Profit Margin: ${kpis.profitMarginPct}%`
+              : 'Record paid sales to calculate margin'}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
+              Top Expense Categories
+            </span>
+          </div>
+          {expenseBreakdown.items.length === 0 ? (
+            <p className="text-[11px] text-[#7C808B] dark:text-[#9499A6] pt-1">
+              No expenses recorded in this period.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {expenseBreakdown.items.slice(0, 3).map((cat) => (
+                <div key={cat.category} className="space-y-0.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[#141720] dark:text-[#F5F3EE] truncate">
+                      {cat.label}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#646873] dark:text-[#9499A6] shrink-0">
+                      {formatCurrency(cat.total, restaurant.currency)} ({cat.sharePct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[#ECEAE3] dark:bg-[#1B1F29] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-rose-500/80 dark:bg-rose-400"
+                      style={{ width: `${Math.max(4, cat.sharePct)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1432,7 +1610,14 @@ export function OwnerAnalyticsPanel({
           {(() => {
             const byDay = new Map<
               string,
-              { dateKey: string; label: string; paidCount: number; cancelledCount: number; revenue: number }
+              {
+                dateKey: string;
+                label: string;
+                paidCount: number;
+                cancelledCount: number;
+                revenue: number;
+                expenses: number;
+              }
             >();
             for (const o of filteredOrders) {
               const dt = new Date(getTimestampMillis(o.createdAt, nowMs));
@@ -1450,6 +1635,7 @@ export function OwnerAnalyticsPanel({
                   paidCount: 0,
                   cancelledCount: 0,
                   revenue: 0,
+                  expenses: 0,
                 };
                 byDay.set(dateKey, row);
               }
@@ -1459,6 +1645,29 @@ export function OwnerAnalyticsPanel({
               } else if (o.status === 'cancelled') {
                 row.cancelledCount += 1;
               }
+            }
+            for (const exp of filteredExpenses) {
+              const dateKey = exp.expenseDate;
+              let row = byDay.get(dateKey);
+              if (!row) {
+                const [y, m, d] = dateKey.split('-').map(Number);
+                const dt = new Date(y, (m || 1) - 1, d || 1);
+                row = {
+                  dateKey,
+                  label: dt.toLocaleDateString('en-US', {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  }),
+                  paidCount: 0,
+                  cancelledCount: 0,
+                  revenue: 0,
+                  expenses: 0,
+                };
+                byDay.set(dateKey, row);
+              }
+              row.expenses += exp.amount;
             }
             const rows = Array.from(byDay.values()).sort((a, b) =>
               b.dateKey.localeCompare(a.dateKey)
@@ -1478,20 +1687,19 @@ export function OwnerAnalyticsPanel({
                       <th className="py-2.5 pl-4 sm:pl-5 pr-3 whitespace-nowrap">Date</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">Paid Orders</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap hidden sm:table-cell">
-                        Cancelled
+                        Revenue
                       </th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap hidden sm:table-cell">
-                        Avg Ticket
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        Expenses
                       </th>
                       <th className="py-2.5 pl-3 pr-4 sm:pr-5 text-right whitespace-nowrap">
-                        Paid Revenue
+                        Net Profit
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06] text-xs">
                     {rows.map((row) => {
-                      const avg =
-                        row.paidCount > 0 ? Math.round(row.revenue / row.paidCount) : 0;
+                      const net = row.revenue - row.expenses;
                       return (
                         <tr
                           key={row.dateKey}
@@ -1504,13 +1712,21 @@ export function OwnerAnalyticsPanel({
                             {row.paidCount}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#646873] dark:text-[#9499A6] whitespace-nowrap hidden sm:table-cell">
-                            {row.cancelledCount}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#646873] dark:text-[#9499A6] whitespace-nowrap hidden sm:table-cell">
-                            {avg > 0 ? formatCurrency(avg, restaurant.currency) : '—'}
-                          </td>
-                          <td className="py-2.5 pl-3 pr-4 sm:pr-5 text-right font-mono font-bold tabular-nums text-[#141720] dark:text-[#F5F3EE] whitespace-nowrap">
                             {formatCurrency(row.revenue, restaurant.currency)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                            {row.expenses > 0
+                              ? `-${formatCurrency(row.expenses, restaurant.currency)}`
+                              : '—'}
+                          </td>
+                          <td
+                            className={`py-2.5 pl-3 pr-4 sm:pr-5 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                              net >= 0
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {formatCurrency(net, restaurant.currency)}
                           </td>
                         </tr>
                       );

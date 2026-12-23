@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Banknote,
   Bell,
+  Bike,
   Check,
   CheckCircle2,
   ChefHat,
@@ -40,6 +41,7 @@ import {
   getItemDiscountPercent,
   getOrderDiscountSummary,
   hasValidPromoPrice,
+  isOnlineDeliveryOrder,
   isOrderLinkExpired,
   type CartEntry,
   type DiningTable,
@@ -95,7 +97,18 @@ interface CustomerMenuViewProps {
 
 const STATUS_STEPS: OrderStatus[] = ['pending', 'preparing', 'ready', 'served', 'paid'];
 
-function getCompactStepLabel(status: OrderStatus): string {
+function getCompactStepLabel(status: OrderStatus, isDelivery = false): string {
+  if (isDelivery) {
+    const deliveryMap: Record<OrderStatus, string> = {
+      pending: 'Placed',
+      preparing: 'Cook',
+      ready: 'Ready',
+      served: 'Way',
+      paid: 'Done',
+      cancelled: 'Void',
+    };
+    return deliveryMap[status];
+  }
   const map: Record<OrderStatus, string> = {
     pending: 'Sent',
     preparing: 'Cook',
@@ -105,6 +118,21 @@ function getCompactStepLabel(status: OrderStatus): string {
     cancelled: 'Void',
   };
   return map[status];
+}
+
+function getOrderStatusDisplayLabel(status: OrderStatus, isDelivery = false): string {
+  if (isDelivery) {
+    const deliveryMap: Record<OrderStatus, string> = {
+      pending: 'Order Placed',
+      preparing: 'Cooking',
+      ready: 'Ready for Rider',
+      served: 'Out for Delivery',
+      paid: 'Delivered',
+      cancelled: 'Cancelled',
+    };
+    return deliveryMap[status];
+  }
+  return getStatusLabel(status);
 }
 
 function getStatusAccent(status: OrderStatus) {
@@ -1521,48 +1549,68 @@ export function CustomerMenuView({
             onClick={() => setCustomerTab('orders')}
             className="w-full text-left bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/40 rounded-2xl px-4 py-3 sm:px-5 space-y-2.5 active:scale-[0.99] transition-all shadow-[0_2px_10px_rgba(20,23,32,0.04)] dark:shadow-none cursor-pointer"
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${latestActiveAccent.iconBg}`}
-                >
-                  {latestActiveOrder.status === 'preparing' ? (
-                    <ChefHat className="w-4 h-4" />
-                  ) : latestActiveOrder.status === 'served' ? (
-                    <Banknote className="w-4 h-4" />
-                  ) : (
-                    <Clock className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className={`text-xs font-bold truncate leading-[1.45] ${latestActiveAccent.text}`}>
-                    {getStatusLabel(latestActiveOrder.status)}
-                    {latestActiveOrder.status === 'served' ? ' · Unpaid' : ''}
-                  </p>
-                  <p className="text-[11px] text-[#646873] dark:text-[#9499A6] font-mono truncate tabular-nums">
-                    {activeGuestOrders.length > 1
-                      ? `${activeGuestOrders.length} active orders · ${formatCurrency(unpaidBillTotal, restaurant.currency)}`
-                      : `${latestActiveOrder.orderNumber} · ${formatCurrency(latestActiveOrder.totalAmount, latestActiveOrder.currency)}`}
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
-            </div>
+            {(() => {
+              const latestIsDelivery = isOnlineMode || isOnlineDeliveryOrder(latestActiveOrder);
+              const shopPhoneClean = (restaurant.phone || '').trim();
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${latestActiveAccent.iconBg}`}
+                      >
+                        {latestActiveOrder.status === 'preparing' ? (
+                          <ChefHat className="w-4 h-4" />
+                        ) : latestActiveOrder.status === 'served' ? (
+                          latestIsDelivery ? (
+                            <Bike className="w-4 h-4" />
+                          ) : (
+                            <Banknote className="w-4 h-4" />
+                          )
+                        ) : (
+                          <Clock className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className={`text-xs font-bold truncate leading-[1.45] ${latestActiveAccent.text}`}>
+                          {getOrderStatusDisplayLabel(latestActiveOrder.status, latestIsDelivery)}
+                          {!latestIsDelivery && latestActiveOrder.status === 'served' ? ' · Unpaid' : ''}
+                          {latestIsDelivery &&
+                          latestActiveOrder.status === 'served' &&
+                          latestActiveOrder.riderName
+                            ? ` · ${latestActiveOrder.riderName}`
+                            : ''}
+                        </p>
+                        <p className="text-[11px] text-[#646873] dark:text-[#9499A6] font-mono truncate tabular-nums">
+                          {activeGuestOrders.length > 1
+                            ? `${activeGuestOrders.length} active orders · ${formatCurrency(unpaidBillTotal, restaurant.currency)}`
+                            : `${latestActiveOrder.orderNumber} · ${formatCurrency(latestActiveOrder.totalAmount, latestActiveOrder.currency)}`}
+                          {latestIsDelivery && shopPhoneClean && !latestActiveOrder.riderPhone
+                            ? ' · Tap to track or call shop'
+                            : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
+                  </div>
 
-            <div className="grid grid-cols-5 gap-1.5">
-              {STATUS_STEPS.map((step, idx) => {
-                const activeIdx = STATUS_STEPS.indexOf(latestActiveOrder.status);
-                const done = idx <= activeIdx;
-                return (
-                  <div
-                    key={step}
-                    className={`h-1.5 rounded-full transition-colors ${
-                      done ? latestActiveAccent.bar : 'bg-[#ECEAE3] dark:bg-[#1B1F29]'
-                    }`}
-                  />
-                );
-              })}
-            </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {STATUS_STEPS.map((step, idx) => {
+                      const activeIdx = STATUS_STEPS.indexOf(latestActiveOrder.status);
+                      const done = idx <= activeIdx;
+                      return (
+                        <div
+                          key={step}
+                          className={`h-1.5 rounded-full transition-colors ${
+                            done ? latestActiveAccent.bar : 'bg-[#ECEAE3] dark:bg-[#1B1F29]'
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </button>
         ) : isOwnerSession && customerTab === 'menu' && historyGuestOrders.length > 0 ? (
           <button
@@ -1736,6 +1784,9 @@ export function CustomerMenuView({
 
                     <div className="space-y-3">
                       {activeGuestOrders.map((order) => {
+                        const isDelivery = isOnlineMode || isOnlineDeliveryOrder(order);
+                        const shopPhone = (restaurant.phone || '').trim();
+                        const riderPhone = (order.riderPhone || '').trim();
                         const activeIdx = STATUS_STEPS.indexOf(order.status);
                         const timeStr = formatOrderClockTime(order);
                         const accent = getStatusAccent(order.status);
@@ -1753,7 +1804,7 @@ export function CustomerMenuView({
                                     ·
                                   </span>
                                   <span className="text-[#4A4E59] dark:text-[#C8CCD6]">
-                                    {t.tableLabel} {order.tableCode}
+                                    {isDelivery ? 'Delivery' : t.tableLabel} {order.tableCode}
                                   </span>
                                 </div>
                                 {(timeStr || order.guestLabel?.trim()) && (
@@ -1777,16 +1828,20 @@ export function CustomerMenuView({
                                 {order.status === 'preparing' ? (
                                   <ChefHat className="w-3.5 h-3.5 shrink-0" />
                                 ) : order.status === 'served' ? (
-                                  <Banknote className="w-3.5 h-3.5 shrink-0" />
+                                  isDelivery ? (
+                                    <Bike className="w-3.5 h-3.5 shrink-0" />
+                                  ) : (
+                                    <Banknote className="w-3.5 h-3.5 shrink-0" />
+                                  )
                                 ) : (
                                   <Clock className="w-3.5 h-3.5 shrink-0" />
                                 )}
-                                <span>{getStatusLabel(order.status)}</span>
+                                <span>{getOrderStatusDisplayLabel(order.status, isDelivery)}</span>
                               </span>
                             </div>
 
                             {/* 5-Step Progress Bar */}
-                            <div className="space-y-1.5">
+                            <div className="space-y-2">
                               <div className="grid grid-cols-5 gap-1.5">
                                 {STATUS_STEPS.map((step, idx) => {
                                   const completed = idx <= activeIdx;
@@ -1804,17 +1859,71 @@ export function CustomerMenuView({
                                             : 'text-[#7C808B] dark:text-[#7A808E]'
                                         }`}
                                       >
-                                        {getCompactStepLabel(step)}
+                                        {getCompactStepLabel(step, isDelivery)}
                                       </p>
                                     </div>
                                   );
                                 })}
                               </div>
-                              {order.status === 'served' && (
+                              {isDelivery && order.status === 'served' ? (
+                                <div className="bg-indigo-500/10 border border-indigo-500/25 rounded-xl p-3 space-y-2.5">
+                                  <div className="flex items-start gap-2.5">
+                                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                                      <Bike className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                                        {order.riderName
+                                          ? `Out for Delivery · ${order.riderName}`
+                                          : 'Your order is on the way!'}
+                                      </p>
+                                      <p className="text-[11px] text-indigo-800/80 dark:text-indigo-200/80 mt-0.5 leading-snug">
+                                        {riderPhone
+                                          ? 'Please keep your phone nearby. You can call the rider directly below.'
+                                          : 'Please keep your phone nearby for our delivery rider.'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {(riderPhone || shopPhone) && (
+                                    <div className={`grid gap-2 ${riderPhone && shopPhone ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                                      {riderPhone && (
+                                        <a
+                                          href={`tel:${riderPhone}`}
+                                          className="min-h-[40px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                                        >
+                                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                                          <span>Call Rider</span>
+                                        </a>
+                                      )}
+                                      {shopPhone && (
+                                        <a
+                                          href={`tel:${shopPhone}`}
+                                          className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                                            riderPhone
+                                              ? 'bg-white dark:bg-[#13161D] border border-indigo-500/30 text-indigo-800 dark:text-indigo-200'
+                                              : 'bg-amber-500 hover:bg-amber-400 text-[#0B0D11] font-bold'
+                                          }`}
+                                        >
+                                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                                          <span>Call Shop</span>
+                                        </a>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : isDelivery && shopPhone ? (
+                                <a
+                                  href={`tel:${shopPhone}`}
+                                  className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/50 text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] inline-flex items-center justify-center gap-1.5 transition-colors"
+                                >
+                                  <Phone className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                  <span>Call Shop ({shopPhone})</span>
+                                </a>
+                              ) : order.status === 'served' ? (
                                 <p className="text-[11px] text-indigo-800 dark:text-indigo-200 bg-indigo-500/10 border border-indigo-500/25 rounded-xl px-3 py-2">
                                   Dishes served. Please settle your bill at the counter or with staff.
                                 </p>
-                              )}
+                              ) : null}
                             </div>
 
                             {/* Itemized Dishes (Read-Only) */}
@@ -1861,7 +1970,7 @@ export function CustomerMenuView({
                               })}
                             </ul>
 
-                            {order.note && (
+                            {order.note && !order.note.startsWith('DLV|') && (
                               <p className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2 whitespace-pre-wrap break-words">
                                 <span className="font-semibold">{t.orderNoteLabel}:</span>{' '}
                                 {order.note}
@@ -1947,6 +2056,7 @@ export function CustomerMenuView({
 
                     <div className="space-y-2.5">
                       {historyGuestOrders.map((order) => {
+                        const isDelivery = isOnlineMode || isOnlineDeliveryOrder(order);
                         const isCancelled = order.status === 'cancelled';
                         const timeStr = formatOrderClockTime(order);
                         return (
@@ -1962,18 +2072,23 @@ export function CustomerMenuView({
                                     ·
                                   </span>
                                   <span className="text-[#646873] dark:text-[#9499A6]">
-                                    {t.tableLabel} {order.tableCode}
+                                    {isDelivery ? 'Delivery' : t.tableLabel} {order.tableCode}
                                   </span>
                                 </div>
-                                {(timeStr || order.guestLabel?.trim()) && (
+                                {(timeStr || order.guestLabel?.trim() || order.riderName) && (
                                   <p className="font-mono text-[11px] text-[#7C808B] dark:text-[#7A808E] tabular-nums mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                                     {timeStr && <span className="shrink-0">{timeStr}</span>}
-                                    {timeStr && order.guestLabel?.trim() && (
+                                    {timeStr && (order.guestLabel?.trim() || order.riderName) && (
                                       <span aria-hidden="true">·</span>
                                     )}
                                     {order.guestLabel?.trim() && (
                                       <span className="font-sans font-normal whitespace-pre-wrap break-words">
                                         {order.guestLabel.trim()}
+                                      </span>
+                                    )}
+                                    {order.riderName && (
+                                      <span className="font-sans font-normal text-indigo-600 dark:text-indigo-400">
+                                        {order.guestLabel?.trim() ? '· ' : ''}Rider: {order.riderName}
                                       </span>
                                     )}
                                   </p>
@@ -1990,7 +2105,7 @@ export function CustomerMenuView({
                                 ) : (
                                   <Banknote className="w-3.5 h-3.5 shrink-0" />
                                 )}
-                                <span>{getStatusLabel(order.status)}</span>
+                                <span>{getOrderStatusDisplayLabel(order.status, isDelivery)}</span>
                               </span>
                             </div>
 
@@ -3140,6 +3255,9 @@ export function CustomerMenuView({
                 </div>
               ) : (
                 (() => {
+                  const isDelivery = isOnlineMode || isOnlineDeliveryOrder(receiptOrder);
+                  const shopPhone = (restaurant.phone || '').trim();
+                  const riderPhone = (receiptOrder.riderPhone || '').trim();
                   const accent = getStatusAccent(receiptOrder.status);
                   return (
                     <div className="space-y-3">
@@ -3147,12 +3265,14 @@ export function CustomerMenuView({
                         <span className={`inline-flex items-center gap-1.5 font-bold ${accent.text}`}>
                           {receiptOrder.status === 'preparing' ? (
                             <ChefHat className="w-4 h-4" />
+                          ) : receiptOrder.status === 'served' && isDelivery ? (
+                            <Bike className="w-4 h-4" />
                           ) : receiptOrder.status === 'paid' || receiptOrder.status === 'served' ? (
                             <Banknote className="w-4 h-4" />
                           ) : (
                             <Clock className="w-4 h-4" />
                           )}
-                          <span>{getStatusLabel(receiptOrder.status)}</span>
+                          <span>{getOrderStatusDisplayLabel(receiptOrder.status, isDelivery)}</span>
                         </span>
                         <span className="font-mono text-[#7C808B] dark:text-[#7A808E]">
                           {STATUS_STEPS.indexOf(receiptOrder.status) + 1} / {STATUS_STEPS.length}
@@ -3176,13 +3296,39 @@ export function CustomerMenuView({
                                     : 'text-[#7C808B] dark:text-[#7A808E]'
                                 }`}
                               >
-                                {getCompactStepLabel(step)}
+                                {getCompactStepLabel(step, isDelivery)}
                               </p>
                             </div>
                           );
                         })}
                       </div>
-                      <p className="text-xs text-[#646873] dark:text-[#9499A6]">{t.orderLiveNote}</p>
+                      <p className="text-xs text-[#646873] dark:text-[#9499A6]">
+                        {isDelivery
+                          ? 'Your order status updates live here from preparation to delivery.'
+                          : t.orderLiveNote}
+                      </p>
+                      {isDelivery && (riderPhone || shopPhone) && (
+                        <div className={`grid gap-2 ${riderPhone && shopPhone ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                          {riderPhone && (
+                            <a
+                              href={`tel:${riderPhone}`}
+                              className="min-h-[40px] px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
+                              <span>Call Rider</span>
+                            </a>
+                          )}
+                          {shopPhone && (
+                            <a
+                              href={`tel:${shopPhone}`}
+                              className="min-h-[40px] px-3 py-2 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs font-semibold text-[#141720] dark:text-[#F5F3EE] inline-flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                              <Phone className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <span>Call Shop</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })()
