@@ -8,6 +8,7 @@ interface MobileStickyCtaBarProps {
   signingIn: boolean;
   suppressed?: boolean;
   onStartFree: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 const SCROLL_REVEAL_THRESHOLD = 380;
@@ -18,6 +19,7 @@ export function MobileStickyCtaBar({
   signingIn,
   suppressed = false,
   onStartFree,
+  onVisibilityChange,
 }: MobileStickyCtaBarProps) {
   const [pastHero, setPastHero] = useState(false);
 
@@ -34,6 +36,10 @@ export function MobileStickyCtaBar({
   }, []);
 
   const isVisible = pastHero && !suppressed;
+
+  useEffect(() => {
+    onVisibilityChange?.(isVisible);
+  }, [isVisible, onVisibilityChange]);
 
   return (
     <div

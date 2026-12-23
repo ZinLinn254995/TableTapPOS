@@ -108,6 +108,7 @@ export function LandingPage({
   const [agreementChecked, setAgreementChecked] = useState(false);
   const [agreementPreviewPolicyId, setAgreementPreviewPolicyId] = useState<PolicyId | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [mobileCtaVisible, setMobileCtaVisible] = useState(false);
   const [platformPlans, setPlatformPlans] = useState<PlatformPlansConfig>(
     DEFAULT_PLATFORM_PLANS
   );
@@ -299,7 +300,13 @@ export function LandingPage({
       className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] text-[#141720] dark:text-[#F5F3EE] pt-safe pb-safe"
     >
       {/* Strict 3-Zone Top Bar: Brand Left · Nav Center · Single CTA Right */}
-      <header className="sticky top-0 z-40 border-b border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0]/90 dark:bg-[#0B0D11]/90 backdrop-blur-md">
+      <header
+        className={`sticky top-0 z-40 border-b border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0]/90 dark:bg-[#0B0D11]/90 backdrop-blur-md transition-all duration-300 ease-out ${
+          mobileCtaVisible
+            ? '-translate-y-full opacity-0 pointer-events-none md:translate-y-0 md:opacity-100 md:pointer-events-auto'
+            : 'translate-y-0 opacity-100'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-8">
           <a
             href="#top"
@@ -1597,6 +1604,7 @@ export function LandingPage({
         signingIn={signingIn}
         suppressed={agreementOpen || activePolicyId !== null}
         onStartFree={handleOpenAgreementGate}
+        onVisibilityChange={setMobileCtaVisible}
       />
     </div>
   );
