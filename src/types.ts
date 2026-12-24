@@ -145,7 +145,33 @@ export type MenuDesignId =
   | 'matchbook'
   | 'chalkboard'
   | 'carousel'
-  | 'dimsum';
+  | 'dimsum'
+  | 'bentostory'
+  | 'swatchbook'
+  | 'diptych'
+  | 'pebble'
+  | 'coupon'
+  | 'plaza'
+  | 'scallop'
+  | 'chamfer'
+  | 'storystack'
+  | 'splitbook'
+  | 'radialdial'
+  | 'ledgerbar'
+  | 'zinewall'
+  | 'dishfeed'
+  | 'cinestrip'
+  | 'colorblock'
+  | 'dockcard'
+  | 'centerfold'
+  | 'exhibit'
+  | 'counter'
+  | 'kiosk'
+  | 'matboard'
+  | 'cloudcafe'
+  | 'scrapbook'
+  | 'tagbook'
+  | 'picnic';
 
 export type MenuDesignTier = 'default' | 'pro' | 'lifetime';
 
@@ -661,6 +687,162 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     subtitle: 'Compact circular-dish order ledger with dotted leaders & stamp boxes',
     tier: 'lifetime',
   },
+  {
+    id: 'bentostory',
+    name: 'Bento Story',
+    subtitle: 'Asymmetric photo & type bento mosaic with spacious Myanmar captions',
+    tier: 'lifetime',
+  },
+  {
+    id: 'swatchbook',
+    name: 'Color Swatch',
+    subtitle: 'Category color-coded cards with popular picks & spacious Myanmar type',
+    tier: 'lifetime',
+  },
+  {
+    id: 'diptych',
+    name: 'Swiss Poster',
+    subtitle: 'Sharp ink-framed marigold posters with hard shadows & bold price cells',
+    tier: 'lifetime',
+  },
+  {
+    id: 'pebble',
+    name: 'River Pebble',
+    subtitle: 'Cardless floating cobalt zigzag rows with organic pebble photo frames',
+    tier: 'lifetime',
+  },
+  {
+    id: 'coupon',
+    name: 'Tear-Off Ticket',
+    subtitle: 'Perforated burgundy meal stubs with punched side notches & price wing',
+    tier: 'lifetime',
+  },
+  {
+    id: 'plaza',
+    name: 'Pop-Out Tray',
+    subtitle: 'Floating circular dish platters raised above soft mint-fog café trays',
+    tier: 'lifetime',
+  },
+  {
+    id: 'scallop',
+    name: 'Patisserie',
+    subtitle: 'Striped bakery awning valance with navy & crimson bistro menu plaques',
+    tier: 'lifetime',
+  },
+  {
+    id: 'chamfer',
+    name: 'Bevel Studio',
+    subtitle: 'Industrial 45-degree beveled frames with titanium & signal-orange specs',
+    tier: 'lifetime',
+  },
+  {
+    id: 'storystack',
+    name: 'Story Deck',
+    subtitle: 'Swipeable stacked photo deck with story progress bar & quick text index',
+    tier: 'lifetime',
+  },
+  {
+    id: 'splitbook',
+    name: 'Split Book',
+    subtitle: 'Live master-detail photo stage paired with a pure-type Myanmar dish list',
+    tier: 'lifetime',
+  },
+  {
+    id: 'radialdial',
+    name: 'Orbit Wheel',
+    subtitle: 'Interactive circular dish turntable with swipe dial & satellite photo ring',
+    tier: 'lifetime',
+  },
+  {
+    id: 'ledgerbar',
+    name: 'Receipt Slip',
+    subtitle: 'Serrated paper order check with ink tally boxes & tap-to-peek photos',
+    tier: 'lifetime',
+  },
+  {
+    id: 'zinewall',
+    name: 'Poster Zine',
+    subtitle: 'Cardless indie food zine alternating wide spreads & twin portrait plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'dishfeed',
+    name: 'Food Feed',
+    subtitle: 'Full-width social dish posts with clean photo, caption & thumb action bar',
+    tier: 'lifetime',
+  },
+  {
+    id: 'cinestrip',
+    name: 'Cinema Strip',
+    subtitle: 'Ultra-wide letterbox film frames with divided price & order column',
+    tier: 'lifetime',
+  },
+  {
+    id: 'colorblock',
+    name: 'Color Block',
+    subtitle: 'Alternating duotone poster splits pairing full-bleed photos with pastel blocks',
+    tier: 'lifetime',
+  },
+  {
+    id: 'dockcard',
+    name: 'Floating Dock',
+    subtitle: 'Elevated price & order bar hovering across clean full-width photo frames',
+    tier: 'lifetime',
+  },
+  {
+    id: 'centerfold',
+    name: 'Grand Menu',
+    subtitle: 'Symmetrical double-ruled fine-dining sheet with pure-type centered Myanmar courses',
+    tier: 'lifetime',
+  },
+  {
+    id: 'exhibit',
+    name: 'Gallery Wall',
+    subtitle: 'Asymmetric museum masonry wall with unboxed placard labels & ultramarine accents',
+    tier: 'lifetime',
+  },
+  {
+    id: 'counter',
+    name: 'Cafe Counter',
+    subtitle: 'Swipeable top-picks strip paired with a crisp fast-order Myanmar price ledger',
+    tier: 'lifetime',
+  },
+  {
+    id: 'kiosk',
+    name: 'Tile Kiosk',
+    subtitle: 'Zero-gap fused hairline grid with flush photos & full-width mechanical order bars',
+    tier: 'lifetime',
+  },
+  {
+    id: 'matboard',
+    name: 'Mat Board',
+    subtitle: 'Wide museum-matted photobook sheets with alternating sage & sand paper margins',
+    tier: 'lifetime',
+  },
+  {
+    id: 'cloudcafe',
+    name: 'Cloud Cafe',
+    subtitle: 'Ultra-rounded stadium-pill food photos on dreamy oat-milk & matcha surfaces',
+    tier: 'lifetime',
+  },
+  {
+    id: 'scrapbook',
+    name: 'Washi Note',
+    subtitle: 'Gently tilted photo prints held with pastel washi tape on dot-grid sketchbook paper',
+    tier: 'lifetime',
+  },
+  {
+    id: 'tagbook',
+    name: 'Hang Tag',
+    subtitle: 'Boutique hang-tags with punched eyelet holes strung across horizontal café rails',
+    tier: 'lifetime',
+  },
+  {
+    id: 'picnic',
+    name: 'Gingham Cafe',
+    subtitle: 'Woven French-blue gingham table runners & stitched linen napkin dish mats',
+    tier: 'lifetime',
+  },
 ];
 
 export function normalizeMenuDesignId(value: unknown): MenuDesignId {
@@ -747,7 +929,33 @@ export function normalizeMenuDesignId(value: unknown): MenuDesignId {
     value === 'matchbook' ||
     value === 'chalkboard' ||
     value === 'carousel' ||
-    value === 'dimsum'
+    value === 'dimsum' ||
+    value === 'bentostory' ||
+    value === 'swatchbook' ||
+    value === 'diptych' ||
+    value === 'pebble' ||
+    value === 'coupon' ||
+    value === 'plaza' ||
+    value === 'scallop' ||
+    value === 'chamfer' ||
+    value === 'storystack' ||
+    value === 'splitbook' ||
+    value === 'radialdial' ||
+    value === 'ledgerbar' ||
+    value === 'zinewall' ||
+    value === 'dishfeed' ||
+    value === 'cinestrip' ||
+    value === 'colorblock' ||
+    value === 'dockcard' ||
+    value === 'centerfold' ||
+    value === 'exhibit' ||
+    value === 'counter' ||
+    value === 'kiosk' ||
+    value === 'matboard' ||
+    value === 'cloudcafe' ||
+    value === 'scrapbook' ||
+    value === 'tagbook' ||
+    value === 'picnic'
   ) {
     return value;
   }
