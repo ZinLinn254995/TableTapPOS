@@ -3274,52 +3274,6 @@ export function MenuDesignPreviewThumb({
     );
   }
 
-  if (designId === 'cardfan') {
-    return (
-      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F2EFF0] dark:bg-[#0C0B0F] border border-[#DBD3D6] dark:border-white/[0.1] p-1.5 flex flex-col items-center justify-between gap-1">
-        {/* Curved 5-Card Fanned Photo Hand */}
-        <div className="relative w-full h-13 flex items-end justify-center shrink-0">
-          <span className="absolute w-7 h-9 rounded-md bg-[#B33220]/22 dark:bg-[#FF8A75]/20 -rotate-[22deg] -translate-x-8 translate-y-1 ring-1 ring-white/80 dark:ring-black/40" />
-          <span className="absolute w-8 h-10 rounded-md bg-[#B33220]/34 dark:bg-[#FF8A75]/30 -rotate-[11deg] -translate-x-4 translate-y-0.5 ring-1 ring-white/80 dark:ring-black/40" />
-          <span className="absolute w-7 h-9 rounded-md bg-[#B33220]/22 dark:bg-[#FF8A75]/20 rotate-[22deg] translate-x-8 translate-y-1 ring-1 ring-white/80 dark:ring-black/40" />
-          <span className="absolute w-8 h-10 rounded-md bg-[#B33220]/34 dark:bg-[#FF8A75]/30 rotate-[11deg] translate-x-4 translate-y-0.5 ring-1 ring-white/80 dark:ring-black/40" />
-          <span className="relative z-10 w-10 h-12 rounded-lg bg-[#B33220]/62 dark:bg-[#FF8A75]/58 ring-2 ring-white dark:ring-[#1E1A1E] shadow-sm" />
-        </div>
-        {/* Open-Air Centered Myanmar Type + Action */}
-        <div className="flex flex-col items-center gap-0.5 w-full shrink-0">
-          <span className="w-14 h-1 rounded-full bg-[#1C1618]/80 dark:bg-[#F4EFF0]/80" />
-          <span className="w-10 h-0.5 rounded-full bg-[#5F5357]/45 dark:bg-white/30" />
-          <span className="mt-0.5 w-9 h-2 rounded-full bg-[#B33220] dark:bg-[#FF8A75]" />
-        </div>
-      </div>
-    );
-  }
-
-  if (designId === 'halfplate') {
-    return (
-      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#ECEFED] dark:bg-[#0A0D0E] border border-[#D3DBD7] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
-        {/* Graphic Poster Slab 1 with Half-Bleeding Circle */}
-        <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden bg-white dark:bg-[#141A1D] border border-[#D3DBD7] dark:border-white/[0.08] px-2 flex items-center">
-          <div className="space-y-1 w-[62%]">
-            <span className="block w-11 h-1 rounded-full bg-[#11181C]/85 dark:bg-[#EEF2F0]/85" />
-            <span className="block w-8 h-0.5 rounded-full bg-[#52605C]/45 dark:bg-white/30" />
-            <span className="block w-6 h-2 rounded-full bg-[#C2410C] dark:bg-[#FB923C]" />
-          </div>
-          <span className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-[#C2410C]/32 dark:bg-[#FB923C]/28 ring-4 ring-[#ECEFED] dark:ring-[#0A0D0E]" />
-        </div>
-        {/* Graphic Poster Slab 2 with Half-Bleeding Circle */}
-        <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden bg-white dark:bg-[#141A1D] border border-[#D3DBD7] dark:border-white/[0.08] px-2 flex items-center">
-          <div className="space-y-1 w-[62%]">
-            <span className="block w-9 h-1 rounded-full bg-[#11181C]/80 dark:bg-[#EEF2F0]/80" />
-            <span className="block w-6 h-0.5 rounded-full bg-[#52605C]/40 dark:bg-white/25" />
-            <span className="block w-5 h-2 rounded-full bg-[#11181C] dark:bg-[#EEF2F0]" />
-          </div>
-          <span className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-[#1E3A34]/28 dark:bg-[#6EE7B7]/22 ring-4 ring-[#ECEFED] dark:ring-[#0A0D0E]" />
-        </div>
-      </div>
-    );
-  }
-
   // Classic (Default)
   return (
     <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F4F0] dark:bg-[#0F1218] border border-[#E5E3DC]/80 dark:border-white/[0.06] p-1.5 flex flex-col gap-1.5">

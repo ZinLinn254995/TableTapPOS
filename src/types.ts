@@ -191,9 +191,7 @@ export type MenuDesignId =
   | 'storyrings'
   | 'photoslices'
   | 'dishpager'
-  | 'swipestrip'
-  | 'cardfan'
-  | 'halfplate';
+  | 'swipestrip';
 
 export type MenuDesignTier = 'default' | 'pro' | 'lifetime';
 
@@ -985,18 +983,6 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     subtitle: 'Smooth peek-edge horizontal dish cards with a one-tap list view switch',
     tier: 'lifetime',
   },
-  {
-    id: 'cardfan',
-    name: 'Card Fan',
-    subtitle: 'Curved fanned hand of dish cards with open-air centered Myanmar typography',
-    tier: 'lifetime',
-  },
-  {
-    id: 'halfplate',
-    name: 'Half Plate',
-    subtitle: 'Sculptural graphic slabs with giant circular plates bleeding off the right edge',
-    tier: 'lifetime',
-  },
 ];
 
 export function normalizeMenuDesignId(value: unknown): MenuDesignId {
@@ -1129,9 +1115,7 @@ export function normalizeMenuDesignId(value: unknown): MenuDesignId {
     value === 'storyrings' ||
     value === 'photoslices' ||
     value === 'dishpager' ||
-    value === 'swipestrip' ||
-    value === 'cardfan' ||
-    value === 'halfplate'
+    value === 'swipestrip'
   ) {
     return value;
   }
