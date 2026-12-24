@@ -140,6 +140,35 @@ interface OwnerDashboardViewProps {
   ) => void;
 }
 
+function AppLaunchLoader() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading Table Tap"
+      className="min-h-[100dvh] bg-[#F5F4F0] dark:bg-[#0B0D11] flex flex-col items-center justify-center px-6"
+    >
+      <div className="flex flex-col items-center gap-5">
+        <div className="w-12 h-12 rounded-2xl overflow-hidden shadow-[0_8px_24px_rgba(20,23,32,0.16)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] ring-1 ring-black/5 dark:ring-white/10">
+          <img
+            src="/icon.svg?v=3"
+            alt="Table Tap"
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <div className="flex flex-col items-center gap-3">
+          <span className="font-display text-base font-extrabold tracking-tight text-[#141720] dark:text-[#F5F3EE]">
+            Table Tap
+          </span>
+          <div className="w-32 h-[2px] rounded-full bg-[#E1DED5] dark:bg-white/[0.1] overflow-hidden">
+            <div className="h-full w-1/2 rounded-full bg-amber-500 animate-launch-bar" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function OwnerDashboardView({
   user,
   authReady,
@@ -158,7 +187,7 @@ export function OwnerDashboardView({
   const uid = user?.uid ?? null;
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [loadingShops, setLoadingShops] = useState(false);
+  const [loadedShopsUid, setLoadedShopsUid] = useState<string | null>(null);
   const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
   const [creatingNewShop, setCreatingNewShop] = useState(false);
 
@@ -357,7 +386,6 @@ export function OwnerDashboardView({
 
   const loadShops = useCallback(async () => {
     if (!uid) return;
-    setLoadingShops(true);
     try {
       const list = await fetchOwnerRestaurants(uid);
       setRestaurants(list);
@@ -367,7 +395,7 @@ export function OwnerDashboardView({
     } catch (err) {
       console.error('Failed to load owner restaurants:', err);
     } finally {
-      setLoadingShops(false);
+      setLoadedShopsUid(uid);
     }
   }, [uid]);
 
@@ -394,6 +422,7 @@ export function OwnerDashboardView({
   useEffect(() => {
     if (!authReady || !uid) {
       setRestaurants([]);
+      setLoadedShopsUid(null);
       setActiveShopGallery([]);
       setOtherShopsGallery([]);
       setActiveHiddenPresets([]);
@@ -1101,15 +1130,25 @@ export function OwnerDashboardView({
     return `${diffHr}h ago`;
   }
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-[#646873] dark:text-[#9499A6]">
-          <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
-          <span>Loading...</span>
-        </div>
-      </div>
-    );
+  const effectivePolicyAgreement =
+    user && policyAgreement?.uid === user.uid
+      ? policyAgreement
+      : user
+        ? getLocalPolicyAgreement(user.uid)
+        : null;
+  const isCheckingPolicyAgreement = Boolean(
+    user &&
+      !isAdminEmail(user.email) &&
+      !effectivePolicyAgreement &&
+      checkedAgreementUid !== user.uid
+  );
+  const isCheckingShops = Boolean(
+    user && restaurants.length === 0 && loadedShopsUid !== user.uid
+  );
+
+  // Keep a single unified launch loader across auth resolution, shop fetch, and policy check
+  if (!authReady || isCheckingShops || isCheckingPolicyAgreement) {
+    return <AppLaunchLoader />;
   }
 
   if (!user) {
@@ -1121,26 +1160,6 @@ export function OwnerDashboardView({
         authError={authError}
         onSignIn={onSignIn}
       />
-    );
-  }
-
-  const effectivePolicyAgreement =
-    policyAgreement?.uid === user.uid
-      ? policyAgreement
-      : getLocalPolicyAgreement(user.uid);
-  const isCheckingPolicyAgreement =
-    !isAdminEmail(user.email) &&
-    !effectivePolicyAgreement &&
-    checkedAgreementUid !== user.uid;
-
-  if ((loadingShops && restaurants.length === 0) || isCheckingPolicyAgreement) {
-    return (
-      <div className="min-h-screen bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-center">
-        <div className="flex items-center gap-2.5 text-sm font-medium text-[#646873] dark:text-[#9499A6]">
-          <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
-          <span>Loading your workspace...</span>
-        </div>
-      </div>
     );
   }
 

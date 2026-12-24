@@ -2017,6 +2017,110 @@ export function MenuDesignPreviewThumb({
     );
   }
 
+  if (designId === 'matchbook') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5EFE4] dark:bg-[#0B0907] border border-[#DFD2BA] dark:border-[#2C241B] flex flex-col divide-y divide-[#9E6812]/40 dark:divide-[#F0B95A]/30">
+        {/* Stacked Full-Bleed Poster Band 1 */}
+        <div className="relative flex-1 bg-gradient-to-tr from-[#1A140F] via-[#3A2B1D] to-[#7D5726] dark:from-[#0A0806] dark:via-[#2D2014] dark:to-[#6E4919] px-2.5 py-1.5 flex items-end justify-between">
+          <div className="space-y-0.5">
+            <div className="w-12 h-1.5 rounded-full bg-[#FBF6EC]" />
+            <div className="w-7 h-1 rounded-full bg-[#F0B95A]" />
+          </div>
+          <span className="font-mono text-[10px] font-bold text-[#FBF6EC]/55 leading-none self-start">01</span>
+        </div>
+        {/* Stacked Full-Bleed Poster Band 2 */}
+        <div className="relative flex-1 bg-gradient-to-tr from-[#261D15] via-[#4D3B2B] to-[#946A34] dark:from-[#120E0A] dark:via-[#38291B] dark:to-[#825922] px-2.5 py-1.5 flex items-end justify-between">
+          <div className="space-y-0.5">
+            <div className="w-10 h-1.5 rounded-full bg-[#FBF6EC]" />
+            <div className="w-6 h-1 rounded-full bg-[#F0B95A]" />
+          </div>
+          <span className="font-mono text-[10px] font-bold text-[#FBF6EC]/55 leading-none self-start">02</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'chalkboard') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#EEF1EC] dark:bg-[#0E1210] border border-[#D4DCD1] dark:border-white/[0.08] p-2 grid grid-cols-2 gap-1.5">
+        {/* Left Masonry Column: Tall + Short */}
+        <div className="flex flex-col gap-1.5">
+          <div className="relative flex-[1.5] rounded bg-white dark:bg-[#171E1A] border border-[#D8E0D5] dark:border-white/[0.08] p-1 flex flex-col gap-1">
+            <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#2F5D46] dark:bg-[#8AD1AE]" />
+            <div className="flex-1 rounded-[3px] bg-[#C5D3C2] dark:bg-[#24342B]" />
+            <div className="w-8 h-1 rounded-full bg-[#161D19]/75 dark:bg-[#E7ECE8]/75" />
+          </div>
+          <div className="h-4 rounded bg-white dark:bg-[#171E1A] border border-[#D8E0D5] dark:border-white/[0.08] px-1 flex items-center justify-between">
+            <div className="w-6 h-1 rounded-full bg-[#161D19]/60 dark:bg-[#E7ECE8]/60" />
+            <div className="w-3 h-1 rounded-full bg-[#2F5D46] dark:bg-[#8AD1AE]" />
+          </div>
+        </div>
+        {/* Right Masonry Column: Compact + Medium */}
+        <div className="flex flex-col gap-1.5">
+          <div className="h-7 rounded bg-white dark:bg-[#171E1A] border border-[#D8E0D5] dark:border-white/[0.08] p-1 flex flex-col justify-between">
+            <div className="w-7 h-1 rounded-full bg-[#161D19]/75 dark:bg-[#E7ECE8]/75" />
+            <div className="w-4 h-1 rounded-full bg-[#2F5D46] dark:bg-[#8AD1AE]" />
+          </div>
+          <div className="relative flex-1 rounded bg-white dark:bg-[#171E1A] border border-[#D8E0D5] dark:border-white/[0.08] p-1 flex flex-col gap-1">
+            <span className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#2F5D46] dark:bg-[#8AD1AE]" />
+            <div className="flex-1 rounded-[3px] bg-[#B8C9B6] dark:bg-[#213028]" />
+            <div className="w-9 h-1 rounded-full bg-[#161D19]/70 dark:bg-[#E7ECE8]/70" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'carousel') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F6F5F2] dark:bg-[#0C0E12] border border-[#E2DED6] dark:border-white/[0.08] p-1.5 flex flex-col gap-1.5">
+        {/* Large Spotlight Feature Stage */}
+        <div className="relative flex-1 rounded-lg bg-gradient-to-tr from-[#2B201C] via-[#7A3F2B] to-[#C97B5E] dark:from-[#1B1310] dark:via-[#5E2E1D] dark:to-[#9F5137] px-2 py-1 flex items-end justify-between">
+          <div className="space-y-0.5">
+            <div className="w-11 h-1.5 rounded-full bg-white/95" />
+            <div className="w-6 h-1 rounded-full bg-[#F09270]" />
+          </div>
+          <span className="font-mono text-[8px] text-white/75 self-start">01/04</span>
+        </div>
+        {/* Horizontal Thumbnail Filmstrip */}
+        <div className="grid grid-cols-4 gap-1 h-4">
+          <div className="rounded-[3px] bg-[#B04C2B] dark:bg-[#F09270] ring-1 ring-[#181A1F]/40 dark:ring-white/60" />
+          <div className="rounded-[3px] bg-[#DCD6CB] dark:bg-[#232730]" />
+          <div className="rounded-[3px] bg-[#CFC8BC] dark:bg-[#1E222A]" />
+          <div className="rounded-[3px] bg-[#DCD6CB] dark:bg-[#232730]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'dimsum') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FBF8F1] dark:bg-[#0D1018] border border-[#E6DDC8] dark:border-white/[0.09] p-2 flex flex-col justify-between">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className={`flex items-center gap-1.5 ${
+              row < 2 ? 'pb-1.5 border-b border-dashed border-[#DFD4BC] dark:border-white/[0.1]' : ''
+            }`}
+          >
+            <div className="w-4 h-4 rounded-full bg-[#D7CFC0] dark:bg-[#242B3A] shrink-0" />
+            <div className="w-10 h-1 rounded-full bg-[#191A1E]/80 dark:bg-[#F0ECE4]/80" />
+            <div className="flex-1 border-b border-dotted border-[#C9BEA6] dark:border-white/20" />
+            <div
+              className={`w-3.5 h-3.5 rounded-[3px] border shrink-0 flex items-center justify-center ${
+                row === 1
+                  ? 'border-[#B83227] dark:border-[#F27B72] bg-[#B83227] dark:bg-[#F27B72]'
+                  : 'border-[#B83227]/55 dark:border-[#F27B72]/55'
+              }`}
+            >
+              {row === 1 && <span className="w-1 h-1 rounded-full bg-white dark:bg-[#0D1018]" />}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   // Classic (Default)
   return (
     <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F4F0] dark:bg-[#0F1218] border border-[#E5E3DC]/80 dark:border-white/[0.06] p-1.5 flex flex-col gap-1.5">

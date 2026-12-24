@@ -141,7 +141,11 @@ export type MenuDesignId =
   | 'reeldeck'
   | 'broadsheet'
   | 'collage'
-  | 'flipindex';
+  | 'flipindex'
+  | 'matchbook'
+  | 'chalkboard'
+  | 'carousel'
+  | 'dimsum';
 
 export type MenuDesignTier = 'default' | 'pro' | 'lifetime';
 
@@ -633,6 +637,30 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     subtitle: 'Compact tap-to-expand accordion ledger revealing photos inline',
     tier: 'lifetime',
   },
+  {
+    id: 'matchbook',
+    name: 'Matchbook Deck',
+    subtitle: 'Edge-to-edge full-bleed poster bands with oversized dish numbers',
+    tier: 'lifetime',
+  },
+  {
+    id: 'chalkboard',
+    name: 'Tasting Board',
+    subtitle: 'Two-column pinned masonry notes with varied photo aspect rhythm',
+    tier: 'lifetime',
+  },
+  {
+    id: 'carousel',
+    name: 'Spotlight Stage',
+    subtitle: 'Interactive large hero photo stage paired with a thumb filmstrip',
+    tier: 'lifetime',
+  },
+  {
+    id: 'dimsum',
+    name: 'Stamp Sheet',
+    subtitle: 'Compact circular-dish order ledger with dotted leaders & stamp boxes',
+    tier: 'lifetime',
+  },
 ];
 
 export function normalizeMenuDesignId(value: unknown): MenuDesignId {
@@ -715,7 +743,11 @@ export function normalizeMenuDesignId(value: unknown): MenuDesignId {
     value === 'reeldeck' ||
     value === 'broadsheet' ||
     value === 'collage' ||
-    value === 'flipindex'
+    value === 'flipindex' ||
+    value === 'matchbook' ||
+    value === 'chalkboard' ||
+    value === 'carousel' ||
+    value === 'dimsum'
   ) {
     return value;
   }
