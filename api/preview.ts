@@ -83,17 +83,29 @@ function isBlockedHostname(hostname: string): boolean {
   );
 }
 
-function resolvePreviewImage(rawCover: string, origin: string): { url: string; width: string; height: string } {
+function inferImageType(imageUrl: string): string {
+  const clean = imageUrl.split('?')[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+function resolvePreviewImage(
+  rawCover: string,
+  origin: string
+): { url: string; width: string; height: string; type: string } {
   const fallback = {
     url: `${origin}/og-banner.jpg`,
     width: '1376',
     height: '768',
+    type: 'image/jpeg',
   };
   const trimmed = rawCover.trim();
   if (!trimmed) return fallback;
 
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return { url: `${origin}${trimmed}`, width: '1200', height: '630' };
+    const url = `${origin}${trimmed}`;
+    return { url, width: '1200', height: '630', type: inferImageType(url) };
   }
 
   try {
@@ -102,7 +114,8 @@ function resolvePreviewImage(rawCover: string, origin: string): { url: string; w
       (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
       !isBlockedHostname(parsed.hostname)
     ) {
-      return { url: parsed.toString(), width: '1200', height: '630' };
+      const url = parsed.toString();
+      return { url, width: '1200', height: '630', type: inferImageType(url) };
     }
   } catch {
     return fallback;
@@ -199,6 +212,7 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
     url: `${origin}/og-banner.jpg`,
     width: '1376',
     height: '768',
+    type: 'image/jpeg',
   };
   let imageAlt = 'Table Tap Digital Menu and Online Ordering';
 
@@ -253,6 +267,8 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
     <meta property="og:description" content="${safeDesc}" />
     <meta property="og:url" content="${safeUrl}" />
     <meta property="og:image" content="${safeImgUrl}" />
+    ${image.url.startsWith('https://') ? `<meta property="og:image:secure_url" content="${safeImgUrl}" />` : ''}
+    <meta property="og:image:type" content="${escapeHtml(image.type)}" />
     <meta property="og:image:width" content="${escapeHtml(image.width)}" />
     <meta property="og:image:height" content="${escapeHtml(image.height)}" />
     <meta property="og:image:alt" content="${safeImgAlt}" />
