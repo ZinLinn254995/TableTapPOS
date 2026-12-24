@@ -10,72 +10,64 @@
     <meta name="apple-mobile-web-app-title" content="Table Tap" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg?v=3" />
-    <title>Table Tap — Digital Menu &amp; QR Ordering | Simple Way Technology</title>
+    <title>Table Tap — Digital Menu &amp; Online Ordering</title>
     <meta
       name="description"
-      content="Table Tap by Simple Way Technology Company Limited offers instant QR table menus, real-time kitchen ordering, live sales analytics, CSV export, service requests, and thermal receipt printing."
+      content="Browse the menu, customize your order, and order straight from your phone — no app download required."
     />
     <meta
       name="keywords"
-      content="Table Tap, Digital Menu, QR Ordering, Restaurant POS, QR Menu Myanmar, QR Menu Thailand, Simple Way Technology Company Limited, မြန်မာ QR Menu, ဆိုင်စီမံခန့်ခွဲမှု, เมนู QR, ระบบสั่งอาหาร"
+      content="Table Tap, Digital Menu, Online Ordering, QR Ordering, Restaurant Menu, Table QR, Simple Way Technology"
     />
     <meta name="author" content="Simple Way Technology Company Limited" />
     <meta name="publisher" content="Simple Way Technology Company Limited" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="googlebot" content="index, follow" />
     <link
-      rel="canonical"
-      href="https://ais-pre-s5v5kszbimmtgg7kbav4d7-981374279061.asia-east1.run.app/"
-    />
-    <link
       rel="alternate"
       hreflang="en"
-      href="https://ais-pre-s5v5kszbimmtgg7kbav4d7-981374279061.asia-east1.run.app/?lang=en"
+      href="https://tablettappos.vercel.app/?lang=en"
     />
     <link
       rel="alternate"
       hreflang="my"
-      href="https://ais-pre-s5v5kszbimmtgg7kbav4d7-981374279061.asia-east1.run.app/?lang=my"
+      href="https://tablettappos.vercel.app/?lang=my"
     />
     <link
       rel="alternate"
       hreflang="th"
-      href="https://ais-pre-s5v5kszbimmtgg7kbav4d7-981374279061.asia-east1.run.app/?lang=th"
+      href="https://tablettappos.vercel.app/?lang=th"
     />
     <link
       rel="alternate"
       hreflang="x-default"
-      href="https://ais-pre-s5v5kszbimmtgg7kbav4d7-981374279061.asia-east1.run.app/"
+      href="https://tablettappos.vercel.app/"
     />
 
-    <!-- OpenGraph Social Cards -->
+    <!-- OpenGraph Social Cards (og:url intentionally omitted on static shell; /api/preview handles per-shop cards on Vercel) -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Table Tap — Simple Way Technology Company Limited" />
-    <meta property="og:title" content="Table Tap — Digital Menu &amp; QR Ordering | Simple Way Technology" />
+    <meta property="og:site_name" content="Table Tap" />
+    <meta property="og:title" content="Table Tap — Digital Menu &amp; Online Ordering" />
     <meta
       property="og:description"
-      content="Instant QR table menus, real-time kitchen tracking, live sales analytics & CSV export, service alerts, and printable table QR cards by Simple Way Technology Company Limited."
+      content="Browse the menu, customize your order, and order straight from your phone — no app download required."
     />
-    <meta
-      property="og:url"
-      content="https://ais-pre-s5v5kszbimmtgg7kbav4d7-981374279061.asia-east1.run.app/"
-    />
-    <meta property="og:image" content="/pwa-512x512.png" />
-    <meta property="og:image:width" content="512" />
-    <meta property="og:image:height" content="512" />
-    <meta property="og:image:alt" content="Table Tap Digital Menu and QR Ordering Platform" />
+    <meta property="og:image" content="https://tablettappos.vercel.app/og-banner.jpg" />
+    <meta property="og:image:width" content="1376" />
+    <meta property="og:image:height" content="768" />
+    <meta property="og:image:alt" content="Table Tap Digital Menu and Online Ordering" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="my_MM" />
     <meta property="og:locale:alternate" content="th_TH" />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Table Tap — Digital Menu &amp; QR Ordering" />
+    <meta name="twitter:title" content="Table Tap — Digital Menu &amp; Online Ordering" />
     <meta
       name="twitter:description"
-      content="Scan table QR codes to order without an account, with live sales analytics and CSV export. Commercial hospitality SaaS by Simple Way Technology Company Limited."
+      content="Browse the menu, customize your order, and order straight from your phone — no app download required."
     />
-    <meta name="twitter:image" content="/pwa-512x512.png" />
+    <meta name="twitter:image" content="https://tablettappos.vercel.app/og-banner.jpg" />
 
     <!-- Structured Data (Schema.org JSON-LD) -->
     <script type="application/ld+json">
@@ -192,14 +184,20 @@
           if (meta) meta.setAttribute('content', isDark ? '#0B0D11' : '#F5F4F0');
 
           var origin = window.location.origin;
-          var canonicalEl = document.querySelector('link[rel="canonical"]');
-          if (canonicalEl && origin) canonicalEl.setAttribute('href', origin + window.location.pathname);
-          var ogUrlEl = document.querySelector('meta[property="og:url"]');
-          if (ogUrlEl && origin) ogUrlEl.setAttribute('content', origin + window.location.pathname);
-          var ogImgEl = document.querySelector('meta[property="og:image"]');
-          if (ogImgEl && origin) ogImgEl.setAttribute('content', origin + '/pwa-512x512.png');
-          var twImgEl = document.querySelector('meta[name="twitter:image"]');
-          if (twImgEl && origin) twImgEl.setAttribute('content', origin + '/pwa-512x512.png');
+          var fullUrl = origin + window.location.pathname + window.location.search;
+          if (origin) {
+            var canonicalEl = document.querySelector('link[rel="canonical"]');
+            if (!canonicalEl) {
+              canonicalEl = document.createElement('link');
+              canonicalEl.setAttribute('rel', 'canonical');
+              document.head.appendChild(canonicalEl);
+            }
+            canonicalEl.setAttribute('href', fullUrl);
+            var ogImgEl = document.querySelector('meta[property="og:image"]');
+            if (ogImgEl) ogImgEl.setAttribute('content', origin + '/og-banner.jpg');
+            var twImgEl = document.querySelector('meta[name="twitter:image"]');
+            if (twImgEl) twImgEl.setAttribute('content', origin + '/og-banner.jpg');
+          }
 
           window.__ttDeferredPrompt = null;
           window.addEventListener('beforeinstallprompt', function (e) {

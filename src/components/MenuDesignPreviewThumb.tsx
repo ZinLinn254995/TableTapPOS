@@ -1351,6 +1351,672 @@ export function MenuDesignPreviewThumb({
     );
   }
 
+  if (designId === 'emerald') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F4F7F4] dark:bg-[#0C1814] border border-[#0D4A3A]/28 dark:border-[#6FD3B3]/25 p-1.5 flex flex-col gap-1.5">
+        <div className="h-9 rounded-lg bg-[#0D4A3A] dark:bg-[#16392F] border border-[#B59454]/55 dark:border-[#DFC07A]/45 p-1 flex items-end justify-between shrink-0 relative overflow-hidden">
+          <div className="absolute inset-x-1.5 top-1 h-4 rounded-t-full border-t border-x border-[#B59454]/45 dark:border-[#DFC07A]/40" />
+          <div className="relative bg-white dark:bg-[#0C1814] rounded-md px-1.5 py-0.5 flex items-center gap-1">
+            <div className="w-1.5 h-1.5 rotate-45 bg-[#B59454] dark:bg-[#DFC07A]" />
+            <div className="w-8 h-1 rounded-full bg-[#0D4A3A] dark:bg-[#6FD3B3]" />
+          </div>
+          <div className="relative w-3 h-1.5 rounded-full bg-[#DFC07A]/90" />
+        </div>
+        <div className="flex-1 grid grid-cols-2 gap-1.5">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="rounded-lg bg-white dark:bg-[#12241E] border border-[#0D4A3A]/20 dark:border-[#6FD3B3]/18 p-0.5 flex flex-col gap-0.5"
+            >
+              <div className="flex-1 rounded-t-xl rounded-b-sm bg-[#DCEBE4] dark:bg-[#1E3B31] border-b border-[#B59454]/35" />
+              <div className="flex items-center justify-between px-0.5 pb-0.5">
+                <div className="w-5 h-1 rounded-full bg-[#0D4A3A]/80 dark:bg-[#EAF5F0]/80" />
+                <div className="w-2.5 h-2.5 rounded-full bg-[#0D4A3A] dark:bg-[#6FD3B3]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'sienna') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F8F2EA] dark:bg-[#17110E] border border-[#9E3E22]/28 dark:border-[#F09A74]/25 p-1.5 flex flex-col gap-1.5">
+        <div className="h-9 rounded-lg overflow-hidden border border-[#DFCBB8] dark:border-[#F09A74]/25 flex shrink-0">
+          <div className="w-4 bg-[#9E3E22] dark:bg-[#B84C2B] flex flex-col items-center justify-center gap-0.5 shrink-0">
+            <div className="w-1.5 h-1.5 rounded-full bg-[#F8F2EA]/90" />
+            <div className="w-0.5 h-3 rounded-full bg-[#F8F2EA]/50" />
+          </div>
+          <div className="flex-1 bg-[#FFFCF8] dark:bg-[#221915] px-1.5 flex items-center justify-between gap-1">
+            <div className="space-y-1 flex-1 min-w-0">
+              <div className="w-10 h-1.5 rounded-xs bg-[#2A1B14] dark:bg-[#F5ECE2]" />
+              <div className="w-6 h-1 rounded-xs bg-[#9E3E22]/55 dark:bg-[#F09A74]/60" />
+            </div>
+            <div className="w-6 h-6 rounded-sm bg-[#E8D5C3] dark:bg-[#3A2820] border border-[#DFCBB8] dark:border-[#F09A74]/25 shrink-0" />
+          </div>
+        </div>
+        <div className="flex-1 rounded-lg bg-[#FFFCF8] dark:bg-[#221915] border border-[#DFCBB8] dark:border-white/10 divide-y divide-dashed divide-[#DFCBB8] dark:divide-white/12 px-1.5 flex flex-col justify-between">
+          {[0, 1].map((idx) => (
+            <div key={idx} className="flex items-center gap-1.5 py-0.5">
+              <div className="w-4 h-4 rounded-xs bg-[#E8D5C3] dark:bg-[#3A2820] border border-[#9E3E22]/25 shrink-0" />
+              <div className="flex-1 h-1 rounded-full bg-[#2A1B14]/75 dark:bg-[#F5ECE2]/75" />
+              <div className="w-3 h-2.5 rounded-xs bg-[#9E3E22] dark:bg-[#F09A74] shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'blueprint') {
+    return (
+      <div className="w-full h-24 rounded-none overflow-hidden bg-[#F2F6FB] dark:bg-[#0B2240] border border-[#103766] dark:border-[#9EC4E8]/70 bg-[linear-gradient(to_right,rgba(16,55,102,0.09)_1px,transparent_1px),linear-gradient(to_bottom,rgba(16,55,102,0.09)_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,rgba(255,255,255,0.09)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.09)_1px,transparent_1px)] bg-[size:8px_8px] flex flex-col">
+        {/* Top Ruler Strip */}
+        <div className="h-2.5 border-b border-[#103766] dark:border-[#9EC4E8]/60 bg-[#E6EFF8]/80 dark:bg-[#081930] px-1 flex items-end justify-between shrink-0">
+          {Array.from({ length: 11 }).map((_, idx) => (
+            <span
+              key={idx}
+              className={`w-px bg-[#103766] dark:bg-[#9EC4E8] ${idx % 5 === 0 ? 'h-2' : 'h-1 opacity-60'}`}
+            />
+          ))}
+        </div>
+        {/* CAD Title Block Split */}
+        <div className="h-8 border-b border-[#103766] dark:border-[#9EC4E8]/60 flex shrink-0">
+          <div className="w-[38%] border-r border-[#103766] dark:border-[#9EC4E8]/60 p-1">
+            <div className="w-full h-full bg-[#BBD2EA] dark:bg-[#163C6B] border border-[#103766]/60 dark:border-[#9EC4E8]/60" />
+          </div>
+          <div className="flex-1 flex flex-col divide-y divide-[#103766] dark:divide-[#9EC4E8]/60">
+            <div className="flex-1 px-1 flex items-center justify-between">
+              <div className="w-10 h-1 bg-[#103766] dark:bg-[#EAF2FA]" />
+              <div className="w-2.5 h-1 bg-[#D94E1F] dark:bg-[#F4B942]" />
+            </div>
+            <div className="h-3 px-1 flex items-center gap-1">
+              <div className="w-5 h-0.5 bg-[#103766]/60 dark:bg-[#9EC4E8]/70" />
+              <div className="w-4 h-0.5 bg-[#103766]/40 dark:bg-[#9EC4E8]/50" />
+            </div>
+          </div>
+        </div>
+        {/* Border-Collapsed Schedule Matrix */}
+        <div className="flex-1 grid grid-cols-2 divide-x divide-[#103766] dark:divide-[#9EC4E8]/60">
+          {[0, 1].map((idx) => (
+            <div key={idx} className="p-1 flex items-center gap-1">
+              <div className="w-5 h-5 bg-[#CBDCEE] dark:bg-[#173D6E] border border-[#103766]/60 dark:border-[#9EC4E8]/60 shrink-0" />
+              <div className="flex-1 flex flex-col justify-between self-stretch py-0.5">
+                <div className="w-6 h-1 bg-[#103766] dark:bg-[#EAF2FA]" />
+                <div className="flex items-center justify-between">
+                  <div className="w-3.5 h-1 bg-[#103766]/55 dark:bg-[#9EC4E8]/75" />
+                  <div className="w-2.5 h-2.5 bg-[#D94E1F] dark:bg-[#F4B942]" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'platter') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#EEF0F2] dark:bg-[#14161A] border border-[#DCE0E4] dark:border-white/[0.08] flex flex-col">
+        {/* Curved Horizon Cover + Overlapping Round Medallion */}
+        <div className="relative h-7 bg-[#22302C] dark:bg-[#232830] rounded-b-[50%] shrink-0">
+          <div className="absolute left-1/2 -translate-x-1/2 -bottom-2.5 w-6 h-6 rounded-full bg-white dark:bg-[#242830] p-0.5 shadow-sm">
+            <div className="w-full h-full rounded-full bg-[#C8CED4] dark:bg-[#3A404B]" />
+          </div>
+        </div>
+        {/* Bare Canvas Alternating Circular Plates (Zero Boxes!) */}
+        <div className="flex-1 pt-3.5 pb-1.5 px-2.5 flex flex-col justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 rounded-full bg-white dark:bg-[#242830] p-0.5 shadow-sm shrink-0">
+              <div className="w-full h-full rounded-full bg-[#D1D5DB] dark:bg-[#3E4552]" />
+            </div>
+            <div className="flex-1 space-y-1">
+              <div className="w-10 h-1 rounded-full bg-[#122320] dark:bg-[#F3F4F6]" />
+              <div className="w-5 h-1 rounded-full bg-[#CE5A28] dark:bg-[#F07C4A]" />
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <div className="flex-1 flex flex-col items-end space-y-1">
+              <div className="w-9 h-1 rounded-full bg-[#122320] dark:bg-[#F3F4F6]" />
+              <div className="w-4 h-1 rounded-full bg-[#CE5A28] dark:bg-[#F07C4A]" />
+            </div>
+            <div className="w-6 h-6 rounded-full bg-white dark:bg-[#242830] p-0.5 shadow-sm shrink-0">
+              <div className="w-full h-full rounded-full bg-[#D1D5DB] dark:bg-[#3E4552]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'rail') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F8FAFC] dark:bg-[#0D151C] border border-[#D4DFE8] dark:border-[#5BC0DE]/20 flex flex-col">
+        {/* Clean Full-Width Top Band */}
+        <div className="h-6 bg-[#0B4F6C] dark:bg-[#13293A] px-2 flex items-center justify-between shrink-0">
+          <div className="w-12 h-1.5 rounded-full bg-white/90" />
+          <div className="w-4 h-1.5 rounded-full bg-[#5BC0DE]" />
+        </div>
+        {/* Persistent Left Category Rail + Wide Horizontal Rows */}
+        <div className="flex-1 flex min-h-0">
+          <div className="w-8 bg-[#EDF2F6] dark:bg-[#13202B] border-r border-[#D4DFE8] dark:border-white/[0.08] p-1 flex flex-col gap-1 shrink-0">
+            <div className="h-1.5 rounded-sm bg-[#0B4F6C] dark:bg-[#5BC0DE]" />
+            <div className="h-1.5 rounded-sm bg-[#C7D6E2] dark:bg-white/20" />
+            <div className="h-1.5 rounded-sm bg-[#C7D6E2] dark:bg-white/20" />
+          </div>
+          <div className="flex-1 p-1.5 flex flex-col justify-between divide-y divide-[#E4ECF2] dark:divide-white/[0.06]">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="flex items-center gap-1.5 py-0.5 first:pt-0 last:pb-0">
+                <div className="w-6 h-4 rounded-sm bg-[#DCE7F0] dark:bg-[#1D3242] shrink-0" />
+                <div className="flex-1 space-y-1 min-w-0">
+                  <div className="w-full h-1 rounded-full bg-[#0F2433]/80 dark:bg-white/80" />
+                  <div className="w-6 h-1 rounded-full bg-[#0B4F6C]/45 dark:bg-[#5BC0DE]/60" />
+                </div>
+                <div className="w-3.5 h-2.5 rounded-sm bg-[#0B4F6C] dark:bg-[#5BC0DE] shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'folio') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F9F8F6] dark:bg-[#121114] border border-[#E3DFE0] dark:border-[#D89BC6]/20 p-1.5 flex flex-col gap-1.5">
+        {/* Widescreen Poster Dish Card */}
+        <div className="flex-1 rounded-lg bg-white dark:bg-[#1B191E] overflow-hidden flex flex-col border border-[#E7E2E4] dark:border-white/[0.07]">
+          <div className="flex-1 bg-gradient-to-br from-[#3C2235] via-[#6B2D5C] to-[#271824] dark:from-[#2F1B2B] dark:to-[#1C161D] relative">
+            <span className="absolute bottom-1 left-1.5 w-14 h-1.5 rounded-full bg-white/90" />
+          </div>
+          <div className="px-1.5 py-1 flex flex-col gap-1">
+            <div className="w-16 h-1 rounded-full bg-[#1C1917]/80 dark:bg-[#F7F5F2]/85" />
+            <div className="flex items-center justify-between">
+              <div className="w-7 h-1 rounded-full bg-[#6B2D5C]/65 dark:bg-[#D89BC6]/80" />
+              <div className="w-6 h-2 rounded-full bg-[#6B2D5C] dark:bg-[#D89BC6]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'receipt') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#ECE8DF] dark:bg-[#0E1013] p-1.5 flex items-center justify-center">
+        {/* Centered Perforated Thermal Receipt Slip */}
+        <div className="w-[74%] h-full bg-[#FFFDF7] dark:bg-[#181A1E] border-x border-dashed border-[#C7BEAA] dark:border-[#3A3F49] px-2 py-1.5 flex flex-col justify-between shadow-sm">
+          <div className="flex flex-col items-center gap-0.5 border-b border-dashed border-[#CFC7B4] dark:border-[#3A3F49] pb-1">
+            <div className="w-10 h-1 rounded-full bg-[#1E1C1A] dark:bg-[#F1EFEA]" />
+            <div className="w-6 h-0.5 rounded-full bg-[#B33622] dark:bg-[#E8B85C]" />
+          </div>
+          {[0, 1].map((idx) => (
+            <div key={idx} className="flex items-center gap-1">
+              <div className="w-2 h-1 bg-[#B33622] dark:bg-[#E8B85C] shrink-0" />
+              <div className="w-7 h-1 rounded-full bg-[#1E1C1A]/80 dark:bg-[#F1EFEA]/80 shrink-0" />
+              <div className="flex-1 border-b border-dotted border-[#B8B09E] dark:border-white/25" />
+              <div className="w-4 h-1 rounded-full bg-[#1E1C1A] dark:bg-[#F1EFEA] shrink-0" />
+            </div>
+          ))}
+          <div className="border-t border-dashed border-[#CFC7B4] dark:border-[#3A3F49] pt-0.5 flex justify-center">
+            <div className="w-8 h-0.5 rounded-full bg-[#8D8576] dark:bg-white/30" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'showcase') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-white dark:bg-[#121614] border border-[#D8DDD9] dark:border-white/[0.1] flex flex-col">
+        {/* Top 50/50 Solid Forest Split */}
+        <div className="h-8 grid grid-cols-2 shrink-0">
+          <div className="bg-[#17382F] dark:bg-[#1D4439] px-1.5 flex flex-col justify-center gap-1">
+            <div className="w-9 h-1.5 bg-white/90" />
+            <div className="w-5 h-0.5 bg-white/50" />
+          </div>
+          <div className="bg-[#C9D3CE] dark:bg-[#2A3A35]" />
+        </div>
+        {/* Alternating 50/50 Checkerboard Rows */}
+        <div className="flex-1 grid grid-cols-2">
+          <div className="bg-[#DFE5E1] dark:bg-[#24302C]" />
+          <div className="bg-white dark:bg-[#171C1A] px-1.5 flex flex-col justify-center gap-1">
+            <div className="w-8 h-1 bg-[#17382F] dark:bg-[#E7F2EE]" />
+            <div className="w-4 h-1 bg-[#17382F]/55 dark:bg-[#7CC2AC]" />
+          </div>
+        </div>
+        <div className="flex-1 grid grid-cols-2">
+          <div className="bg-[#F4F2EE] dark:bg-[#1C221F] px-1.5 flex flex-col justify-center gap-1">
+            <div className="w-8 h-1 bg-[#17382F] dark:bg-[#E7F2EE]" />
+            <div className="w-4 h-1 bg-[#17382F]/55 dark:bg-[#7CC2AC]" />
+          </div>
+          <div className="bg-[#D1D9D4] dark:bg-[#2A3732]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'timeline') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F7F5F0] dark:bg-[#11121A] border border-[#DDD8CE] dark:border-[#A7A4F2]/20 p-2 flex flex-col">
+        <div className="relative flex-1 flex flex-col justify-between pl-4">
+          {/* Continuous Vertical Storyline Spine */}
+          <span className="absolute left-[5px] top-1.5 bottom-1.5 w-px bg-[#2D2A5E]/40 dark:bg-[#A7A4F2]/40" />
+          {/* Chapter Milestone Node */}
+          <div className="relative flex items-center gap-2">
+            <span className="absolute -left-4 w-3 h-3 rounded-full bg-[#2D2A5E] dark:bg-[#A7A4F2]" />
+            <div className="w-14 h-1.5 rounded-full bg-[#2D2A5E] dark:bg-[#ECEBFF]" />
+          </div>
+          {/* Branched Open Dish Rows */}
+          {[0, 1].map((idx) => (
+            <div key={idx} className="relative flex items-center gap-1.5">
+              <span className="absolute -left-[12px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[#C46A2B] dark:bg-[#F2A365] ring-2 ring-[#F7F5F0] dark:ring-[#11121A]" />
+              <div className="flex-1 space-y-1 min-w-0">
+                <div className="w-11 h-1 rounded-full bg-[#2D2A5E]/80 dark:bg-[#ECEBFF]/80" />
+                <div className="w-6 h-1 rounded-full bg-[#C46A2B]/80 dark:bg-[#F2A365]" />
+              </div>
+              <div className="w-6 h-4 rounded bg-[#DDD7CC] dark:bg-[#232538] shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'stack') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F2EFE7] dark:bg-[#121214] border border-[#DFD8CA] dark:border-white/[0.08] p-2 flex flex-col justify-between gap-1.5">
+        {/* Diagonal-Corner Overlapping Hero + Slab */}
+        <div className="relative flex items-center">
+          <div className="w-[58%] h-8 rounded-tl-[12px] rounded-br-[12px] bg-[#2D2A26] dark:bg-[#2D2D34]" />
+          <div className="w-[52%] -ml-3 rounded-sm bg-white dark:bg-[#1E1E22] shadow-sm px-1.5 py-1 space-y-1 z-10">
+            <div className="w-full h-1 bg-[#161618] dark:bg-[#F2F2F4]" />
+            <div className="w-5 h-1 bg-[#C88200] dark:bg-[#F2B84B]" />
+          </div>
+        </div>
+        {/* Flipped Overlapping Photo + Floating Caption */}
+        <div className="relative flex flex-row-reverse items-center">
+          <div className="w-[58%] h-8 rounded-tr-[12px] rounded-bl-[12px] bg-[#C9C1B0] dark:bg-[#32323A]" />
+          <div className="w-[52%] -mr-3 rounded-sm bg-white dark:bg-[#1E1E22] shadow-sm px-1.5 py-1 space-y-1 z-10">
+            <div className="w-full h-1 bg-[#161618] dark:bg-[#F2F2F4]" />
+            <div className="w-5 h-1 bg-[#C88200] dark:bg-[#F2B84B]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'palm') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F1F5F3] dark:bg-[#0C1210] border border-[#DCE4DF] dark:border-white/[0.08] p-2 flex flex-col gap-1.5">
+        {/* Compact App Identity Row */}
+        <div className="flex items-center gap-1.5">
+          <div className="w-4 h-4 rounded-md bg-[#113B30] dark:bg-[#9CE0C4] shrink-0" />
+          <div className="w-12 h-1.5 rounded-full bg-[#113B30] dark:bg-[#ECF6F2]" />
+        </div>
+        {/* Mobile Thumb-Dock Card */}
+        <div className="flex-1 rounded-lg bg-white dark:bg-[#141D19] border border-[#DCE4DF]/70 dark:border-white/[0.06] p-1.5 flex flex-col justify-between gap-1">
+          <div className="flex items-start justify-between gap-1.5">
+            <div className="space-y-1 flex-1 min-w-0 pt-0.5">
+              <div className="w-12 h-1 rounded-full bg-[#113B30]/85 dark:bg-[#ECF6F2]/85" />
+              <div className="w-8 h-1 rounded-full bg-[#4D665E]/45 dark:bg-[#99B3A9]/45" />
+            </div>
+            <div className="w-7 h-7 rounded-md bg-[#D5E0D9] dark:bg-[#223029] shrink-0" />
+          </div>
+          {/* Bottom Full-Width Action Dock */}
+          <div className="h-4 rounded-md bg-[#E9EFEA] dark:bg-[#1B2621] px-1 flex items-center justify-between">
+            <div className="w-6 h-1 rounded-full bg-[#113B30] dark:bg-[#ECF6F2]" />
+            <div className="w-6 h-2.5 rounded bg-[#E05324] dark:bg-[#FF8256]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'fold') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F3F5FA] dark:bg-[#0E1119] border border-[#DCE2F0] dark:border-white/[0.08] p-2 flex flex-col gap-1.5">
+        {/* Folder-Tab Header Line */}
+        <div className="flex items-end border-b border-[#1B3FCC] dark:border-[#80A6FF]">
+          <div className="w-7 h-2.5 rounded-t bg-[#1B3FCC] dark:bg-[#80A6FF]" />
+        </div>
+        {/* Featured Lead Card with Butter-Cream Apron */}
+        <div className="flex-1 rounded-lg overflow-hidden bg-white dark:bg-[#151A26] border border-[#DCE2F0]/80 dark:border-white/[0.06] flex flex-col">
+          <div className="flex-1 bg-[#CFD7EE] dark:bg-[#232B40]" />
+          <div className="bg-[#FFF1C4] dark:bg-[#221F16] px-1.5 py-1 flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <div className="w-10 h-1 rounded-full bg-[#171E30] dark:bg-[#F2F5FC]" />
+              <div className="w-5 h-1 rounded-full bg-[#1B3FCC] dark:bg-[#80A6FF]" />
+            </div>
+            <div className="w-full h-2.5 rounded bg-[#1B3FCC] dark:bg-[#80A6FF]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'arch') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F7F4F0] dark:bg-[#0E1411] border border-[#DFD9D0] dark:border-white/[0.08] p-2 flex flex-col items-center justify-between gap-1.5">
+        {/* Centered Sculpted Roman Arch */}
+        <div className="w-10 h-11 rounded-t-full rounded-b-[4px] bg-[#D6CEC2] dark:bg-[#232F28] border border-[#C7BEB0]/60 dark:border-white/[0.08] shrink-0" />
+        {/* Delicate Centered Caption + Hairline Plus */}
+        <div className="w-full flex flex-col items-center gap-1">
+          <div className="w-12 h-1 rounded-full bg-[#26332B] dark:bg-[#F2EEE7]" />
+          <div className="w-full border-t border-[#DFD9D0] dark:border-white/[0.1] pt-1 flex items-center justify-between px-1">
+            <div className="w-6 h-1 rounded-full bg-[#A5594B] dark:bg-[#E0A294]" />
+            <div className="w-2.5 h-2.5 rounded-full border border-[#26332B]/55 dark:border-[#F2EEE7]/55" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'film') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FBFBF9] dark:bg-[#070707] border border-[#DEDED8] dark:border-white/[0.1] p-2 flex flex-col justify-between gap-1">
+        {/* Razor-Sharp 35mm Wide Frame */}
+        <div className="flex items-center justify-between">
+          <div className="w-5 h-0.5 bg-[#111110]/40 dark:bg-white/40" />
+          <div className="w-3 h-0.5 bg-[#C83226] dark:bg-[#EF5A4D]" />
+        </div>
+        <div className="h-8 w-full bg-[#1C1C1A] dark:bg-[#222220]" />
+        {/* Minimalist Exhibition Diptych Caption */}
+        <div className="flex items-center gap-1.5 border-t border-[#111110]/15 dark:border-white/[0.12] pt-1">
+          <div className="w-5 h-6 bg-[#D5D5CE] dark:bg-[#2A2A27] shrink-0" />
+          <div className="flex-1 space-y-1">
+            <div className="w-11 h-1 bg-[#111110] dark:bg-[#F3F3EF]" />
+            <div className="w-6 h-0.5 bg-[#C83226] dark:bg-[#EF5A4D]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'linen') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F6F2E9] dark:bg-[#14110E] border border-[#DDD4C4] dark:border-white/[0.08] p-1.5 flex flex-col">
+        {/* Double-Rule Inner Book Cover */}
+        <div className="flex-1 border border-[#C9BEA9] dark:border-white/[0.12] p-1.5 grid grid-cols-[1fr_1px_1fr] gap-1.5 items-center">
+          {/* Left Page: Marginalia + Copy Lines */}
+          <div className="space-y-1">
+            <div className="w-4 h-0.5 bg-[#5E7261] dark:bg-[#9EB5A1]" />
+            <div className="w-full h-1 bg-[#2E2119] dark:bg-[#EFE8DC]" />
+            <div className="w-7 h-1 bg-[#2E2119]/45 dark:bg-[#EFE8DC]/45" />
+            <div className="w-5 h-0.5 bg-[#5E7261] dark:bg-[#9EB5A1] mt-1" />
+          </div>
+          {/* Vertical Spine Crease */}
+          <div className="h-full bg-[#D8CEBC] dark:bg-white/[0.12]" />
+          {/* Right Page: Matted Book Plate Photo */}
+          <div className="h-full bg-white dark:bg-[#1E1A16] p-1 border border-[#E2D9C9] dark:border-white/[0.06]">
+            <div className="w-full h-full bg-[#D2C7B4] dark:bg-[#2F2821]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'prism') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FAF9F5] dark:bg-[#0F0D1A] border border-[#E2DFEE] dark:border-white/[0.08] flex flex-col">
+        {/* Diagonal Color-Band Hero */}
+        <div className="relative h-10 bg-[#1E1938] dark:bg-[#241E46] px-2 flex items-center justify-between overflow-hidden">
+          <div className="w-10 h-1.5 rounded-full bg-white/90" />
+          <div className="w-6 h-6 rounded-md bg-[#DF4A4A] dark:bg-[#FF7878] -rotate-6 border border-white/80" />
+          <div className="absolute -bottom-2 inset-x-0 h-3 bg-[#FAF9F5] dark:bg-[#0F0D1A] -skew-y-2" />
+        </div>
+        {/* Alternating Soft-Tint Ribbon Rows */}
+        <div className="flex-1 bg-[#DDF2EE] dark:bg-[#162928] px-2 flex items-center justify-between gap-2">
+          <div className="w-6 h-6 rounded-md bg-[#B9DDD6] dark:bg-[#244341] rotate-3 shrink-0" />
+          <div className="flex-1 space-y-1">
+            <div className="w-12 h-1 rounded-full bg-[#1E1938] dark:bg-[#F5F3FA]" />
+            <div className="w-7 h-1 rounded-full bg-[#DF4A4A] dark:bg-[#FF7878]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'pane') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F4F2EE] dark:bg-[#0D1413] border border-[#D8D1C6] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Greenhouse Split-Pane Hero */}
+        <div className="flex-1 grid grid-cols-[1fr_1fr] gap-1.5">
+          <div className="rounded-tl-[16px] rounded-br-[16px] rounded-tr-[3px] rounded-bl-[3px] bg-[#1F5652] dark:bg-[#234744]" />
+          <div className="border-l border-b border-[#D8D1C6] dark:border-white/[0.12] pl-1.5 flex flex-col justify-center gap-1">
+            <div className="w-9 h-1.5 rounded-full bg-[#3C2E24] dark:bg-[#F1EDE6]" />
+            <div className="w-6 h-1 rounded-full bg-[#1F5652] dark:bg-[#7EC2BA]" />
+          </div>
+        </div>
+        {/* Leaf-Drop Row */}
+        <div className="flex items-center gap-1.5 pt-1 border-t border-[#D8D1C6] dark:border-white/[0.1]">
+          <div className="flex-1 space-y-1">
+            <div className="w-10 h-1 bg-[#3C2E24] dark:bg-[#F1EDE6]" />
+            <div className="w-5 h-0.5 bg-[#1F5652] dark:bg-[#7EC2BA]" />
+          </div>
+          <div className="w-6 h-6 rounded-tr-[10px] rounded-bl-[10px] bg-[#C9C2B4] dark:bg-[#293B39] shrink-0" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'stamp') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F8F5EE] dark:bg-[#0E1420] border border-[#D9D3C7] dark:border-white/[0.1] flex flex-col">
+        {/* Airmail Striped Trim */}
+        <div className="h-1.5 w-full bg-[repeating-linear-gradient(135deg,#B83B3B_0_6px,#F8F5EE_6px_10px,#1E325C_10px_16px,#F8F5EE_16px_20px)] dark:bg-[repeating-linear-gradient(135deg,#EE8282_0_6px,#0E1420_6px_10px,#7EA4E0_10px_16px,#0E1420_16px_20px)]" />
+        <div className="flex-1 p-2 flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1 pt-0.5">
+              <div className="w-10 h-1.5 bg-[#1E325C] dark:bg-[#F2ECE0]" />
+              <div className="w-6 h-0.5 bg-[#B83B3B] dark:bg-[#EE8282]" />
+            </div>
+            {/* Postmark Circle Ring */}
+            <div className="w-5 h-5 rounded-full border border-dashed border-[#B83B3B]/65 dark:border-[#EE8282]/65 shrink-0" />
+          </div>
+          {/* Dashed Stamp Row */}
+          <div className="flex items-center gap-1.5 border-t border-dashed border-[#C7D0DF] dark:border-white/[0.14] pt-1.5">
+            <div className="w-6 h-6 p-0.5 border border-dashed border-[#9AA6BD] bg-white dark:bg-[#161F31] shrink-0">
+              <div className="w-full h-full bg-[#CCD4E0] dark:bg-[#2A3955]" />
+            </div>
+            <div className="flex-1 space-y-1">
+              <div className="w-11 h-1 bg-[#1E325C] dark:bg-[#F2ECE0]" />
+              <div className="w-5 h-0.5 bg-[#B83B3B] dark:bg-[#EE8282]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'steps') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FAF9F7] dark:bg-[#0F1117] border border-[#E4E0D9] dark:border-white/[0.08] p-2 flex flex-col justify-between gap-1.5">
+        {/* Step 1: Left-Aligned Flat-Shadow Card */}
+        <div className="w-[78%] h-5.5 bg-white dark:bg-[#181B24] border border-[#182138] dark:border-[#F4F2EC]/70 shadow-[3px_3px_0_#D96B38] dark:shadow-[3px_3px_0_#F29A6E] px-1.5 flex items-center justify-between">
+          <div className="w-10 h-1 bg-[#182138] dark:bg-[#F4F2EC]" />
+          <div className="w-3.5 h-3.5 bg-[#E6DDD1] dark:bg-[#2A2F3D]" />
+        </div>
+        {/* Step 2: Center Indented */}
+        <div className="w-[78%] mx-auto h-5.5 bg-white dark:bg-[#181B24] border border-[#182138] dark:border-[#F4F2EC]/70 shadow-[3px_3px_0_#182138] dark:shadow-[3px_3px_0_#F4F2EC] px-1.5 flex items-center justify-between">
+          <div className="w-10 h-1 bg-[#182138] dark:bg-[#F4F2EC]" />
+          <div className="w-3.5 h-3.5 bg-[#F2DFD5] dark:bg-[#3A2B26]" />
+        </div>
+        {/* Step 3: Right Indented */}
+        <div className="w-[78%] ml-auto h-5.5 bg-white dark:bg-[#181B24] border border-[#182138] dark:border-[#F4F2EC]/70 shadow-[3px_3px_0_#D96B38] dark:shadow-[3px_3px_0_#F29A6E] px-1.5 flex items-center justify-between">
+          <div className="w-10 h-1 bg-[#182138] dark:bg-[#F4F2EC]" />
+          <div className="w-3.5 h-3.5 bg-[#E6DDD1] dark:bg-[#2A2F3D]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'halo') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F9F6F7] dark:bg-[#110D14] border border-[#E7DDE5] dark:border-white/[0.08] p-2 flex flex-col items-center justify-between">
+        {/* Concentric Halo Oval Medallion */}
+        <div className="relative p-1.5 rounded-full border border-dashed border-[#8A6D9C]/45 dark:border-[#C9AEDB]/40">
+          <div className="p-1 rounded-full border border-[#D9CCE0] dark:border-[#C9AEDB]/30">
+            <div className="w-8 h-10 rounded-full bg-[#DFD2E3] dark:bg-[#2C2033]" />
+          </div>
+        </div>
+        {/* Poetic Centered Lines */}
+        <div className="w-full flex flex-col items-center gap-1">
+          <div className="w-12 h-1 rounded-full bg-[#2E1E2B] dark:bg-[#F6F1F5]" />
+          <div className="w-6 h-0.5 rounded-full bg-[#8A6D9C] dark:bg-[#C9AEDB]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'pleat') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F4F3EC] dark:bg-[#0D130F] border border-[#DAD7CB] dark:border-white/[0.1] grid grid-cols-3">
+        {/* Three Alternating Byobu Folding-Screen Pleats */}
+        <div className="bg-[#F4F3EC] dark:bg-[#0D130F] border-r border-[#DFDCD0] dark:border-white/[0.06] p-1.5 flex flex-col justify-between">
+          <div className="w-full h-1.5 bg-[#2E4734] dark:bg-[#F1F0E7]" />
+          <div className="w-4 h-0.5 bg-[#C8552E] dark:bg-[#EE8A64]" />
+        </div>
+        <div className="bg-[#ECEADF] dark:bg-[#131C16] border-r border-[#DFDCD0] dark:border-white/[0.06] p-1 flex flex-col justify-center">
+          <div className="w-full h-10 bg-[#C7CEBD] dark:bg-[#243429]" />
+        </div>
+        <div className="bg-[#F4F3EC] dark:bg-[#0D130F] p-1.5 flex flex-col justify-end gap-1">
+          <div className="w-full h-1 bg-[#2E4734]/75 dark:bg-[#F1F0E7]/75" />
+          <div className="w-5 h-0.5 bg-[#C8552E] dark:bg-[#EE8A64]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'eclipse') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F3F0EA] dark:bg-[#09090B] border border-[#DDD7CC] dark:border-[#D9B466]/20 flex flex-col justify-between">
+        {/* Obsidian Dome + Rising Semicircle Horizon */}
+        <div className="h-11 bg-[#121214] dark:bg-[#17171B] relative flex flex-col items-center justify-end overflow-hidden pt-2">
+          <div className="w-11 h-5.5 rounded-t-full bg-[#D9B466]/80 dark:bg-[#D9B466]" />
+        </div>
+        {/* Alternating Crescent Half-Moon Rows */}
+        <div className="flex-1 py-1.5 flex flex-col justify-between">
+          <div className="flex items-center gap-1.5 pr-2">
+            <div className="w-6 h-4 rounded-r-full bg-[#C7BEB0] dark:bg-[#2B2B31] shrink-0" />
+            <div className="flex-1 h-1 bg-[#121214] dark:bg-[#F4EFE6]" />
+          </div>
+          <div className="flex flex-row-reverse items-center gap-1.5 pl-2">
+            <div className="w-6 h-4 rounded-l-full bg-[#9A7532]/55 dark:bg-[#D9B466]/55 shrink-0" />
+            <div className="flex-1 h-1 bg-[#121214]/70 dark:bg-[#F4EFE6]/70" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'reeldeck') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-white dark:bg-[#0B0B0D] border border-[#E6E6E2] dark:border-white/[0.08] p-2 pr-0 flex flex-col gap-1.5">
+        {/* Category Header + Swipe Hint */}
+        <div className="flex items-center justify-between pr-2">
+          <div className="w-10 h-1.5 rounded-full bg-[#111111] dark:bg-white" />
+          <div className="w-4 h-1 rounded-full bg-[#A1A1AA]/60" />
+        </div>
+        {/* Horizontal Swipe-Snap Tall Portrait Deck with Peeking Next Card */}
+        <div className="flex-1 flex gap-1.5 overflow-hidden">
+          <div className="w-[46%] h-full rounded-lg bg-[#27272A] dark:bg-[#1E1E24] p-1.5 flex flex-col justify-between shrink-0">
+            <div className="self-end w-2.5 h-2.5 rounded-full bg-white/30" />
+            <div className="space-y-1">
+              <div className="w-full h-1 rounded-full bg-white/85" />
+              <div className="w-5 h-0.5 rounded-full bg-white/55" />
+            </div>
+          </div>
+          <div className="w-[46%] h-full rounded-lg bg-[#52525B] dark:bg-[#2A2A32] p-1.5 flex flex-col justify-between shrink-0">
+            <div className="self-end w-2.5 h-2.5 rounded-full bg-white/30" />
+            <div className="space-y-1">
+              <div className="w-9 h-1 rounded-full bg-white/85" />
+              <div className="w-5 h-0.5 rounded-full bg-white/55" />
+            </div>
+          </div>
+          <div className="w-[14%] h-full rounded-l-lg bg-[#A1A1AA] dark:bg-[#3A3A44] shrink-0" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'broadsheet') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F0EEE6] dark:bg-[#111214] border border-[#111111]/15 dark:border-white/[0.1] p-2 flex flex-col gap-1.5">
+        {/* Bold Broadsheet Category Word */}
+        <div className="flex items-end justify-between">
+          <div className="w-12 h-2 bg-[#111111] dark:bg-[#F5F3EC]" />
+          <div className="w-3 h-1 bg-[#D4381E] dark:bg-[#FF6B4A]" />
+        </div>
+        {/* 3-Photo Zero-Gap Collage Header Strip */}
+        <div className="h-5 grid grid-cols-3 gap-0.5">
+          <div className="bg-[#C8C3B8] dark:bg-[#2A2B2E]" />
+          <div className="bg-[#B0AAA0] dark:bg-[#35363B]" />
+          <div className="bg-[#D5D0C6] dark:bg-[#232428]" />
+        </div>
+        {/* Pure Typography Zero-Thumbnail Rows */}
+        <div className="flex-1 flex flex-col justify-between pt-0.5 border-t border-[#111111]/40 dark:border-white/[0.3]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="w-14 h-1 bg-[#111111] dark:bg-[#F5F3EC]" />
+            <div className="w-5 h-1 bg-[#D4381E] dark:bg-[#FF6B4A]" />
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-[#111111]/15 dark:border-white/[0.12] pt-1">
+            <div className="w-11 h-1 bg-[#111111] dark:bg-[#F5F3EC]" />
+            <div className="w-5 h-1 bg-[#111111]/60 dark:bg-[#F5F3EC]/60" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'collage') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FAF8F4] dark:bg-[#0E0D0C] border border-[#E4DDD5] dark:border-white/[0.08] p-1.5 flex flex-col gap-1.5">
+        {/* 1 Full-Width Magazine Lead Plate */}
+        <div className="h-9 w-full rounded-md bg-[#4E1624]/80 dark:bg-[#2E1820] px-1.5 flex items-end pb-1">
+          <div className="w-14 h-1 rounded-full bg-white/85" />
+        </div>
+        {/* 2 Side-by-Side Square Gallery Tiles */}
+        <div className="flex-1 grid grid-cols-2 gap-1.5">
+          <div className="flex flex-col gap-0.5">
+            <div className="flex-1 rounded bg-[#D8CDD0] dark:bg-[#2A2024]" />
+            <div className="w-8 h-1 rounded-full bg-[#4E1624]/75 dark:bg-[#F0B6C1]/75" />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <div className="flex-1 rounded bg-[#C9BFC2] dark:bg-[#35262B]" />
+            <div className="w-7 h-1 rounded-full bg-[#4E1624]/75 dark:bg-[#F0B6C1]/75" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'flipindex') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F7F8] dark:bg-[#0B0E11] border border-[#D8E0E3] dark:border-white/[0.08] p-2 flex flex-col justify-between">
+        {/* Collapsed Compact Row 1 */}
+        <div className="flex items-center justify-between border-b border-[#D8E0E3] dark:border-white/[0.1] pb-1">
+          <div className="w-12 h-1 rounded-full bg-[#132026] dark:bg-[#EEF2F4]" />
+          <div className="w-4 h-1 rounded-full bg-[#0C6B51] dark:bg-[#5CD6B2]" />
+        </div>
+        {/* Expanded Inline Photo Row 2 */}
+        <div className="py-1 flex flex-col gap-1 border-b border-[#0C6B51]/40 dark:border-[#5CD6B2]/40">
+          <div className="flex items-center justify-between">
+            <div className="w-11 h-1 rounded-full bg-[#0C6B51] dark:bg-[#5CD6B2]" />
+            <div className="w-2 h-1 rounded-full bg-[#0C6B51] dark:bg-[#5CD6B2]" />
+          </div>
+          <div className="h-7 w-full rounded bg-[#CFE0DB] dark:bg-[#192C27]" />
+        </div>
+        {/* Collapsed Compact Row 3 */}
+        <div className="flex items-center justify-between pt-0.5">
+          <div className="w-10 h-1 rounded-full bg-[#132026]/70 dark:bg-[#EEF2F4]/70" />
+          <div className="w-4 h-1 rounded-full bg-[#0C6B51]/70 dark:bg-[#5CD6B2]/70" />
+        </div>
+      </div>
+    );
+  }
+
   // Classic (Default)
   return (
     <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F4F0] dark:bg-[#0F1218] border border-[#E5E3DC]/80 dark:border-white/[0.06] p-1.5 flex flex-col gap-1.5">

@@ -115,7 +115,33 @@ export type MenuDesignId =
   | 'cinema'
   | 'chalet'
   | 'opera'
-  | 'delft';
+  | 'delft'
+  | 'emerald'
+  | 'sienna'
+  | 'blueprint'
+  | 'platter'
+  | 'rail'
+  | 'folio'
+  | 'receipt'
+  | 'showcase'
+  | 'timeline'
+  | 'stack'
+  | 'palm'
+  | 'fold'
+  | 'arch'
+  | 'film'
+  | 'linen'
+  | 'prism'
+  | 'pane'
+  | 'stamp'
+  | 'steps'
+  | 'halo'
+  | 'pleat'
+  | 'eclipse'
+  | 'reeldeck'
+  | 'broadsheet'
+  | 'collage'
+  | 'flipindex';
 
 export type MenuDesignTier = 'default' | 'pro' | 'lifetime';
 
@@ -451,6 +477,162 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     subtitle: 'Glazed cobalt-and-bone salon with medallion tasting plates',
     tier: 'lifetime',
   },
+  {
+    id: 'emerald',
+    name: 'Emerald Orangerie',
+    subtitle: 'Botanical glasshouse canopy with malachite & brass arches',
+    tier: 'lifetime',
+  },
+  {
+    id: 'sienna',
+    name: 'Sienna Villa',
+    subtitle: 'Tuscan travertine split-hero with burnt-sienna dining ledger',
+    tier: 'lifetime',
+  },
+  {
+    id: 'blueprint',
+    name: 'Drafting Sheet',
+    subtitle: 'Exposed cyanotype grid, ruler ticks & CAD schedule matrix',
+    tier: 'lifetime',
+  },
+  {
+    id: 'platter',
+    name: 'Ceramic Table',
+    subtitle: 'Cardless floating round plates in alternating table spread',
+    tier: 'lifetime',
+  },
+  {
+    id: 'rail',
+    name: 'Index Directory',
+    subtitle: 'Sticky chapter rail & wide Myanmar-friendly horizontal rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'folio',
+    name: 'Poster Story',
+    subtitle: 'Full-width widescreen plates & spacious caption bands',
+    tier: 'lifetime',
+  },
+  {
+    id: 'receipt',
+    name: 'Order Slip',
+    subtitle: 'Perforated tear-off receipt slip with Myanmar-friendly rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'showcase',
+    name: 'Checkerboard',
+    subtitle: 'Seamless alternating 50/50 full-bleed photo & text spreads',
+    tier: 'lifetime',
+  },
+  {
+    id: 'timeline',
+    name: 'Tasting Path',
+    subtitle: 'Connected vertical milestone spine with open Myanmar rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'stack',
+    name: 'Offset Collage',
+    subtitle: 'Sculptural curved photos overlapped by floating caption slabs',
+    tier: 'lifetime',
+  },
+  {
+    id: 'palm',
+    name: 'Thumb Dock',
+    subtitle: 'Mobile app-style cards with full-width bottom tap docks',
+    tier: 'lifetime',
+  },
+  {
+    id: 'fold',
+    name: 'Tab Sheet',
+    subtitle: 'Folder-tab sections with featured lead card & bottom tap bars',
+    tier: 'lifetime',
+  },
+  {
+    id: 'arch',
+    name: 'Archway',
+    subtitle: 'Sculpted Roman arch frames, airy porcelain & delicate hairline rings',
+    tier: 'lifetime',
+  },
+  {
+    id: 'film',
+    name: 'Contact Sheet',
+    subtitle: 'Sharp darkroom frame strips with editorial plates & fine captions',
+    tier: 'lifetime',
+  },
+  {
+    id: 'linen',
+    name: 'Booklet',
+    subtitle: 'Double-rule cookbook spreads with vertical spine & matted plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'prism',
+    name: 'Ribbon Zine',
+    subtitle: 'Angled color-band hero & softly tinted alternating ribbon rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'pane',
+    name: 'Window Pane',
+    subtitle: 'Greenhouse split-pane grid & sculpted leaf-curve photo frames',
+    tier: 'lifetime',
+  },
+  {
+    id: 'stamp',
+    name: 'Postcard',
+    subtitle: 'Airmail striped stationery & perforated postage-stamp photos',
+    tier: 'lifetime',
+  },
+  {
+    id: 'steps',
+    name: 'Staircase',
+    subtitle: 'Stepped offset rhythm with flat shadow blocks & big step numbers',
+    tier: 'lifetime',
+  },
+  {
+    id: 'halo',
+    name: 'Halo',
+    subtitle: 'Floating oval medallions inside whisper-thin concentric halo rings',
+    tier: 'lifetime',
+  },
+  {
+    id: 'pleat',
+    name: 'Folded Fan',
+    subtitle: 'Japanese byobu pleated panels with vertical crease & pine accents',
+    tier: 'lifetime',
+  },
+  {
+    id: 'eclipse',
+    name: 'Eclipse',
+    subtitle: 'Obsidian dome hero & alternating half-moon semicircle photo plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'reeldeck',
+    name: 'Reel Deck',
+    subtitle: 'Horizontal swipe-snap tall photo cards with overlaid captions',
+    tier: 'lifetime',
+  },
+  {
+    id: 'broadsheet',
+    name: 'Type Index',
+    subtitle: 'Full-width pure-type Michelin list with category photo triptych',
+    tier: 'lifetime',
+  },
+  {
+    id: 'collage',
+    name: 'Editorial Spread',
+    subtitle: 'Repeating 1-wide & 2-square magazine collage photo clusters',
+    tier: 'lifetime',
+  },
+  {
+    id: 'flipindex',
+    name: 'Flip Index',
+    subtitle: 'Compact tap-to-expand accordion ledger revealing photos inline',
+    tier: 'lifetime',
+  },
 ];
 
 export function normalizeMenuDesignId(value: unknown): MenuDesignId {
@@ -507,7 +689,33 @@ export function normalizeMenuDesignId(value: unknown): MenuDesignId {
     value === 'cinema' ||
     value === 'chalet' ||
     value === 'opera' ||
-    value === 'delft'
+    value === 'delft' ||
+    value === 'emerald' ||
+    value === 'sienna' ||
+    value === 'blueprint' ||
+    value === 'platter' ||
+    value === 'rail' ||
+    value === 'folio' ||
+    value === 'receipt' ||
+    value === 'showcase' ||
+    value === 'timeline' ||
+    value === 'stack' ||
+    value === 'palm' ||
+    value === 'fold' ||
+    value === 'arch' ||
+    value === 'film' ||
+    value === 'linen' ||
+    value === 'prism' ||
+    value === 'pane' ||
+    value === 'stamp' ||
+    value === 'steps' ||
+    value === 'halo' ||
+    value === 'pleat' ||
+    value === 'eclipse' ||
+    value === 'reeldeck' ||
+    value === 'broadsheet' ||
+    value === 'collage' ||
+    value === 'flipindex'
   ) {
     return value;
   }

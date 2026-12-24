@@ -50,6 +50,7 @@ import {
   MENU_DESIGNS,
   normalizeMenuDesignId,
   type CartEntry,
+  type CurrencyCode,
   type DiningTable,
   type MenuDefaultTheme,
   type MenuDesignId,
@@ -203,6 +204,169 @@ function getStatusAccent(status: OrderStatus) {
 function formatOrderClockTime(order: Order): string {
   if (!order.createdAt || typeof order.createdAt.toDate !== 'function') return '';
   return order.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+interface FlipIndexDishRowProps {
+  item: MenuItem;
+  index: number;
+  defaultOpen: boolean;
+  qtyInCart: number;
+  currency: CurrencyCode;
+  popularTag: string;
+  soldOutTag: string;
+  onAdd: () => void;
+  onDecrement: () => void;
+  onOpenSheet: () => void;
+}
+
+function FlipIndexDishRow({
+  item,
+  index,
+  defaultOpen,
+  qtyInCart,
+  currency,
+  popularTag,
+  soldOutTag,
+  onAdd,
+  onDecrement,
+  onOpenSheet,
+}: FlipIndexDishRowProps) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+
+  return (
+    <article
+      className={`border-b border-[#D5DFE2] dark:border-white/[0.1] transition-colors ${
+        isOpen ? 'bg-[#ECF2F0]/55 dark:bg-[#111B19]' : ''
+      } ${item.isAvailable ? '' : 'opacity-55'}`}
+    >
+      {/* Compact Header Row: Tap to Expand Inline Photo & Details */}
+      <div className="flex items-start gap-2.5 py-3.5 px-1.5 sm:px-2.5">
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          className="flex-1 min-w-0 flex items-start gap-2.5 text-left cursor-pointer group"
+        >
+          <ChevronRight
+            className={`w-4 h-4 mt-1.5 shrink-0 transition-transform duration-200 ${
+              isOpen
+                ? 'rotate-90 text-[#0C6B51] dark:text-[#5CD6B2]'
+                : 'text-[#6A7B82] dark:text-[#7E9298] group-hover:text-[#0C6B51]'
+            }`}
+          />
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] font-mono">
+              <span className="text-[#6A7B82] dark:text-[#86989E] tabular-nums">
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              {item.isPopular && (
+                <span className="font-semibold text-[#0C6B51] dark:text-[#5CD6B2]">
+                  {popularTag}
+                </span>
+              )}
+              {hasPromo && (
+                <span className="font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                </span>
+              )}
+            </div>
+            <h3 className="font-display text-[16px] sm:text-[18px] font-bold text-[#132026] dark:text-[#EEF2F4] leading-[1.72] break-words">
+              {item.name}
+            </h3>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-2.5 shrink-0 pt-1">
+          <div className="flex flex-col items-end">
+            <span className="font-mono text-[13.5px] font-bold text-[#132026] dark:text-[#EEF2F4] tabular-nums whitespace-nowrap">
+              {formatCurrency(hasPromo ? item.promoPrice! : item.price, currency)}
+            </span>
+            {hasPromo && (
+              <span className="font-mono text-[10px] line-through text-[#7B8B91] tabular-nums whitespace-nowrap">
+                {formatCurrency(item.price, currency)}
+              </span>
+            )}
+          </div>
+
+          {item.isAvailable ? (
+            qtyInCart > 0 ? (
+              <div className="inline-flex items-center rounded-full bg-[#0C6B51] dark:bg-[#5CD6B2] text-white dark:text-[#0B0E11] px-0.5">
+                <button
+                  type="button"
+                  aria-label="Decrease"
+                  onClick={onDecrement}
+                  className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
+                >
+                  <Minus className="w-3 h-3" />
+                </button>
+                <span className="min-w-[16px] text-center font-mono text-[11px] font-bold tabular-nums">
+                  {qtyInCart}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Increase"
+                  onClick={onAdd}
+                  className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                aria-label={`Add ${item.name}`}
+                onClick={onAdd}
+                className="w-7 h-7 rounded-full border border-[#0C6B51]/55 dark:border-[#5CD6B2]/55 text-[#0C6B51] dark:text-[#5CD6B2] hover:bg-[#0C6B51] hover:text-white dark:hover:bg-[#5CD6B2] dark:hover:text-[#0B0E11] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+              </button>
+            )
+          ) : (
+            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              {soldOutTag}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Inline Unfolded Panoramic Photo + Description Panel */}
+      {isOpen && (
+        <div className="px-2 sm:px-3 pb-4 pt-1 space-y-3">
+          <button
+            type="button"
+            onClick={onOpenSheet}
+            className="relative w-full aspect-[16/9] sm:aspect-[21/9] rounded-xl overflow-hidden bg-[#DCE5E3] dark:bg-[#192825] block cursor-pointer group"
+          >
+            <FoodImage
+              src={item.imageUrl}
+              alt={item.name}
+              fallbackTitle={item.name}
+              className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            />
+          </button>
+
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 px-0.5">
+            {item.description ? (
+              <p className="text-[12.5px] sm:text-[13px] text-[#45565D] dark:text-[#B1C1C7] leading-[1.92] break-words flex-1">
+                {item.description}
+              </p>
+            ) : (
+              <span />
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenSheet}
+              className="font-mono text-[11px] font-semibold text-[#0C6B51] dark:text-[#5CD6B2] underline underline-offset-4 cursor-pointer shrink-0 self-start whitespace-nowrap"
+            >
+              Details & note
+            </button>
+          </div>
+        </div>
+      )}
+    </article>
+  );
 }
 
 export function CustomerMenuView({
@@ -5422,6 +5586,1807 @@ export function CustomerMenuView({
                 </div>
 
                 {renderTableAndStaffBar('default')}
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'emerald') {
+            return (
+              <section className="relative rounded-3xl overflow-hidden bg-white dark:bg-[#12241E] border border-[#0D4A3A]/20 dark:border-[#6FD3B3]/20 shadow-[0_12px_36px_rgba(13,74,58,0.1)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.48)]">
+                {/* Botanical Glasshouse Canopy Hero */}
+                <div className="relative h-48 sm:h-60 w-full bg-[#0D4A3A] overflow-hidden">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#092C22]/90 via-[#0D4A3A]/35 to-[#0D4A3A]/20" />
+                  {/* Architectural Double Glasshouse Arch Frame */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-3 sm:inset-x-5 top-3 sm:top-4 bottom-0 rounded-t-[120px] sm:rounded-t-[180px] border-t border-x border-[#DFC07A]/55"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-4.5 sm:inset-x-7 top-4.5 sm:top-6 bottom-0 rounded-t-[110px] sm:rounded-t-[170px] border-t border-x border-white/25"
+                  />
+
+                  {/* Top-Right Status Jewel */}
+                  <div className="absolute top-3.5 right-4 sm:top-4.5 sm:right-6 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#092C22]/75 backdrop-blur-md border border-[#DFC07A]/40 text-[10.5px] font-semibold text-[#F4F7F4]">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isCurrentChannelEnabled ? 'bg-[#6FD3B3]' : 'bg-rose-400'
+                      }`}
+                    />
+                    <span>{isCurrentChannelEnabled ? 'Open' : 'Paused'}</span>
+                  </div>
+                </div>
+
+                {/* Overlapping Conservatory Crest Plaque */}
+                <div className="relative -mt-10 mx-3 sm:mx-5 mb-3 rounded-2xl bg-white dark:bg-[#10201A] border border-[#B59454]/40 dark:border-[#DFC07A]/30 px-4 py-4 sm:px-6 sm:py-5 shadow-[0_8px_28px_rgba(13,74,58,0.08)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.42)]">
+                  <div className="space-y-2 text-center sm:text-left">
+                    <div className="inline-flex items-center gap-2 text-[#0D4A3A] dark:text-[#6FD3B3]">
+                      <span className="w-2 h-2 rotate-45 bg-[#B59454] dark:bg-[#DFC07A] shrink-0" />
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em]">
+                        {restaurant.cuisine || 'Botanical Dining'}
+                      </span>
+                      <span className="w-2 h-2 rotate-45 bg-[#B59454] dark:bg-[#DFC07A] shrink-0 sm:hidden" />
+                    </div>
+
+                    <h1 className="font-serif text-2xl sm:text-[31px] font-bold text-[#0E2921] dark:text-[#EDF7F3] leading-[1.28] break-words">
+                      {restaurant.name}
+                    </h1>
+
+                    {restaurant.tagline && (
+                      <p className="text-xs sm:text-[13px] text-[#4C685F] dark:text-[#9EC0B4] leading-[1.78] whitespace-pre-wrap break-words max-w-xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-2.5 border-t border-dotted border-[#B59454]/45 dark:border-[#DFC07A]/30 flex flex-wrap items-center justify-center sm:justify-start gap-x-3.5 gap-y-1.5 text-[11px]">
+                      <span className="font-mono font-bold text-[#0D4A3A] dark:text-[#6FD3B3] tabular-nums">
+                        {allowedMenuItems.length} dishes
+                      </span>
+                      {cleanShopPhone ? (
+                        <>
+                          <span aria-hidden="true" className="w-1 h-1 rounded-full bg-[#B59454]/70 dark:bg-[#DFC07A]/60" />
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#0D4A3A] dark:text-[#6FD3B3] hover:underline tabular-nums"
+                          >
+                            <Phone className="w-2.5 h-2.5 shrink-0" />
+                            <span>{cleanShopPhone}</span>
+                          </a>
+                        </>
+                      ) : restaurant.city ? (
+                        <>
+                          <span aria-hidden="true" className="w-1 h-1 rounded-full bg-[#B59454]/70 dark:bg-[#DFC07A]/60" />
+                          <span className="font-medium text-[#4C685F] dark:text-[#9EC0B4]">{restaurant.city}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                {renderTableAndStaffBar('default')}
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'sienna') {
+            const siennaMonogram = (restaurant.name || 'S').trim().slice(0, 1).toUpperCase();
+            return (
+              <section className="relative rounded-3xl overflow-hidden bg-[#FFFCF8] dark:bg-[#221915] border border-[#DFCBB8] dark:border-[#F09A74]/22 shadow-[0_12px_34px_rgba(42,27,20,0.08)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.48)]">
+                {/* Split-Spine Tuscan Villa Hero */}
+                <div className="flex items-stretch">
+                  {/* Left Burnt-Sienna Vertical Spine */}
+                  <div className="w-11 sm:w-14 shrink-0 bg-[#9E3E22] dark:bg-[#B84C2B] text-[#F8F2EA] flex flex-col items-center justify-between py-4 px-1">
+                    <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#F8F2EA]/50 font-serif text-sm sm:text-base font-bold flex items-center justify-center">
+                      {siennaMonogram}
+                    </span>
+                    <div className="flex-1 my-3 w-px bg-[#F8F2EA]/30" />
+                    <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] [writing-mode:vertical-rl] rotate-180 opacity-90">
+                      {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                    </span>
+                  </div>
+
+                  {/* Right Travertine Content + Framed Photo */}
+                  <div className="flex-1 min-w-0 p-4 sm:p-6 bg-[#F8F2EA]/65 dark:bg-[#1C1410] space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <span className="inline-block font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#9E3E22] dark:text-[#F09A74] border-b border-[#9E3E22]/35 dark:border-[#F09A74]/35 pb-0.5">
+                          {restaurant.cuisine || 'Tuscan Kitchen'}
+                        </span>
+                        <h1 className="font-serif text-2xl sm:text-[31px] font-bold text-[#2A1B14] dark:text-[#F5ECE2] leading-[1.24] break-words">
+                          {restaurant.name}
+                        </h1>
+                        {restaurant.tagline && (
+                          <p className="text-xs sm:text-[13px] text-[#6B5346] dark:text-[#C5AEA0] leading-[1.76] whitespace-pre-wrap break-words max-w-md">
+                            {restaurant.tagline}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Mat-Framed Landscape Cover Plate */}
+                      <div className="sm:w-52 lg:w-60 shrink-0 p-1.5 rounded-xl bg-[#FFFCF8] dark:bg-[#2A1F19] border border-[#DFCBB8] dark:border-[#F09A74]/22">
+                        <div className="aspect-[16/10] sm:aspect-[4/3] w-full rounded-lg overflow-hidden bg-[#E8D5C3] dark:bg-[#3A2820]">
+                          <FoodImage
+                            src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                            alt={restaurant.name}
+                            fallbackTitle={restaurant.name}
+                            className="w-full h-full object-cover object-center"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-dashed border-[#CBB39C] dark:border-[#F09A74]/25 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
+                      <span className="font-mono font-bold text-[#2A1B14] dark:text-[#F5ECE2] tabular-nums">
+                        {allowedMenuItems.length} plates
+                      </span>
+                      {cleanShopPhone ? (
+                        <>
+                          <span aria-hidden="true" className="text-[#9E3E22]/45 dark:text-[#F09A74]/45">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#9E3E22] dark:text-[#F09A74] hover:underline tabular-nums"
+                          >
+                            <Phone className="w-2.5 h-2.5 shrink-0" />
+                            <span>{cleanShopPhone}</span>
+                          </a>
+                        </>
+                      ) : restaurant.city ? (
+                        <>
+                          <span aria-hidden="true" className="text-[#9E3E22]/45 dark:text-[#F09A74]/45">·</span>
+                          <span className="font-medium text-[#6B5346] dark:text-[#C5AEA0]">{restaurant.city}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                {renderTableAndStaffBar('default')}
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'blueprint') {
+            return (
+              <section className="relative rounded-none border border-[#103766] dark:border-[#9EC4E8]/70 bg-[#F2F6FB] dark:bg-[#0B2240] text-[#103766] dark:text-[#EAF2FA] bg-[linear-gradient(to_right,rgba(16,55,102,0.065)_1px,transparent_1px),linear-gradient(to_bottom,rgba(16,55,102,0.065)_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:18px_18px]">
+                {/* Top Architectural Calibration Ruler */}
+                <div className="h-6 border-b border-[#103766] dark:border-[#9EC4E8]/65 bg-[#E6EFF8]/90 dark:bg-[#081A33]/90 px-3 flex items-end justify-between select-none">
+                  {Array.from({ length: 21 }).map((_, tickIdx) => {
+                    const isMajor = tickIdx % 5 === 0;
+                    return (
+                      <div key={tickIdx} className="flex flex-col items-center gap-0.5">
+                        {isMajor && (
+                          <span className="font-mono text-[8px] font-bold leading-none text-[#103766]/70 dark:text-[#9EC4E8]/80 tabular-nums">
+                            {tickIdx * 5}
+                          </span>
+                        )}
+                        <span
+                          className={`w-px bg-[#103766] dark:bg-[#9EC4E8] ${
+                            isMajor ? 'h-2.5' : 'h-1.5 opacity-45'
+                          }`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* CAD Title Block Split (No Rounded Card, Shared Hairline Walls) */}
+                <div className="flex flex-col sm:flex-row">
+                  {/* Left Specimen Plate with L-shaped Crop Marks */}
+                  <div className="sm:w-[38%] p-4 sm:p-5 border-b sm:border-b-0 sm:border-r border-[#103766] dark:border-[#9EC4E8]/65 flex flex-col justify-between gap-2.5">
+                    <div className="relative p-2">
+                      <span aria-hidden="true" className="absolute top-0 left-0 w-3.5 h-3.5 border-t-2 border-l-2 border-[#103766] dark:border-[#F4B942]" />
+                      <span aria-hidden="true" className="absolute top-0 right-0 w-3.5 h-3.5 border-t-2 border-r-2 border-[#103766] dark:border-[#F4B942]" />
+                      <span aria-hidden="true" className="absolute bottom-0 left-0 w-3.5 h-3.5 border-b-2 border-l-2 border-[#103766] dark:border-[#F4B942]" />
+                      <span aria-hidden="true" className="absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 border-[#103766] dark:border-[#F4B942]" />
+                      <div className="aspect-[16/10] sm:aspect-[4/3] w-full overflow-hidden border border-[#103766]/40 dark:border-[#9EC4E8]/45 bg-[#D7E4F2] dark:bg-[#133560]">
+                        <FoodImage
+                          src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                          alt={restaurant.name}
+                          fallbackTitle={restaurant.name}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between font-mono text-[9.5px] font-semibold tracking-[0.14em] text-[#103766]/75 dark:text-[#9EC4E8]/85 border-t border-dashed border-[#103766]/35 dark:border-[#9EC4E8]/35 pt-1.5">
+                      <span>FIG. 01</span>
+                      <span>MENU SHEET</span>
+                    </div>
+                  </div>
+
+                  {/* Right Subdivided Title Block */}
+                  <div className="flex-1 min-w-0 flex flex-col">
+                    <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#103766] dark:border-[#9EC4E8]/65 flex-1 flex flex-col justify-center gap-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <h1 className="font-display text-xl sm:text-[30px] font-extrabold tracking-tight text-[#0B2240] dark:text-[#F4F8FC] leading-[1.65] py-0.5 break-words min-w-0">
+                          {restaurant.name}
+                        </h1>
+                        <span
+                          className={`px-2 py-0.5 border font-mono text-[9.5px] font-bold tracking-[0.14em] shrink-0 whitespace-nowrap mt-2 ${
+                            isCurrentChannelEnabled
+                              ? 'border-[#D94E1F] text-[#D94E1F] bg-[#D94E1F]/8 dark:border-[#F4B942] dark:text-[#F4B942] dark:bg-[#F4B942]/10'
+                              : 'border-rose-600 text-rose-600 dark:border-rose-400 dark:text-rose-400'
+                          }`}
+                        >
+                          {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                        </span>
+                      </div>
+
+                      {restaurant.tagline && (
+                        <p className="text-xs sm:text-[13px] text-[#294D7A] dark:text-[#C5DCF2] leading-[1.9] whitespace-pre-wrap break-words max-w-xl">
+                          {restaurant.tagline}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Crisp 3-Column Specification Row */}
+                    <div className="grid grid-cols-3 divide-x divide-[#103766] dark:divide-[#9EC4E8]/65 bg-[#E6EFF8]/65 dark:bg-[#081A33]/65">
+                      <div className="px-3 py-3 sm:px-4 min-w-0">
+                        <span className="block font-mono text-[8.5px] font-semibold tracking-[0.16em] text-[#103766]/65 dark:text-[#9EC4E8]/75">
+                          TYPE
+                        </span>
+                        <span className="block text-[11px] sm:text-xs font-bold text-[#0B2240] dark:text-[#F4F8FC] leading-[1.7] break-words">
+                          {restaurant.cuisine || 'House Kitchen'}
+                        </span>
+                      </div>
+                      <div className="px-3 py-3 sm:px-4 min-w-0">
+                        <span className="block font-mono text-[8.5px] font-semibold tracking-[0.16em] text-[#103766]/65 dark:text-[#9EC4E8]/75">
+                          ITEMS
+                        </span>
+                        <span className="block font-mono text-[11px] sm:text-xs font-bold text-[#0B2240] dark:text-[#F4F8FC] leading-[1.7] tabular-nums">
+                          {String(allowedMenuItems.length).padStart(2, '0')} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                        </span>
+                      </div>
+                      <div className="px-3 py-3 sm:px-4 min-w-0">
+                        <span className="block font-mono text-[8.5px] font-semibold tracking-[0.16em] text-[#103766]/65 dark:text-[#9EC4E8]/75">
+                          {cleanShopPhone ? 'PHONE' : 'CITY'}
+                        </span>
+                        {cleanShopPhone ? (
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="block font-mono text-[11px] sm:text-xs font-bold text-[#D94E1F] dark:text-[#F4B942] leading-[1.7] hover:underline tabular-nums break-all"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        ) : (
+                          <span className="block text-[11px] sm:text-xs font-bold text-[#0B2240] dark:text-[#F4F8FC] leading-[1.7] break-words">
+                            {restaurant.city || '—'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-[#103766] dark:border-[#9EC4E8]/65 bg-white/85 dark:bg-[#081A33]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'platter') {
+            return (
+              <section className="relative bg-transparent">
+                {/* Full-Width Curved Horizon Cover (Zero Box Border!) */}
+                <div className="relative h-40 sm:h-52 w-full rounded-b-[40px] sm:rounded-b-[64px] overflow-hidden bg-[#1F2D29] shadow-[0_14px_34px_rgba(18,35,32,0.16)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#122320]/45 via-transparent to-transparent" />
+                </div>
+
+                {/* Floating Circular Porcelain Medallion Overlapping the Horizon */}
+                <div className="relative z-10 flex justify-center -mt-12 sm:-mt-16 px-4">
+                  <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-white dark:bg-[#23272F] p-1.5 shadow-[0_16px_38px_rgba(18,35,32,0.2)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.55)]">
+                    <div className="w-full h-full rounded-full overflow-hidden bg-[#E5E8EB] dark:bg-[#323741]">
+                      <FoodImage
+                        src={allowedMenuItems[0]?.imageUrl || restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Open Bare-Canvas Centered Typography */}
+                <div className="pt-4 pb-5 px-4 text-center space-y-2 max-w-xl mx-auto">
+                  <span className="block text-[11px] font-semibold tracking-[0.12em] text-[#CE5A28] dark:text-[#F07C4A] leading-[1.7]">
+                    {restaurant.cuisine || 'Chef Table'}
+                  </span>
+                  <h1 className="font-display text-2xl sm:text-[32px] font-extrabold tracking-tight text-[#122320] dark:text-[#F4F5F7] leading-[1.6] break-words">
+                    {restaurant.name}
+                  </h1>
+                  {restaurant.tagline && (
+                    <p className="text-xs sm:text-[13.5px] text-[#52605B] dark:text-[#A3ACB8] leading-[1.9] whitespace-pre-wrap break-words">
+                      {restaurant.tagline}
+                    </p>
+                  )}
+
+                  <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11.5px] text-[#52605B] dark:text-[#A3ACB8]">
+                    <span className={`font-semibold ${isCurrentChannelEnabled ? 'text-[#122320] dark:text-[#F4F5F7]' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">
+                      {allowedMenuItems.length} dishes
+                    </span>
+                    {cleanShopPhone ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <a
+                          href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                          className="inline-flex items-center gap-1 font-mono font-semibold text-[#CE5A28] dark:text-[#F07C4A] hover:underline tabular-nums"
+                        >
+                          <Phone className="w-3 h-3 shrink-0" />
+                          <span>{cleanShopPhone}</span>
+                        </a>
+                      </>
+                    ) : restaurant.city ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{restaurant.city}</span>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Borderless Hairline Table & Staff Bar */}
+                <div className="border-y border-[#D4D9DC] dark:border-white/[0.1] bg-[#EEF0F2]/80 dark:bg-[#14161A]/80">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'rail') {
+            return (
+              <section className="overflow-hidden rounded-2xl bg-[#F8FAFC] dark:bg-[#0D151C] border border-[#D4DFE8] dark:border-[#5BC0DE]/22">
+                {/* Clean Panoramic Top Band */}
+                <div className="relative h-36 sm:h-44 w-full bg-[#0B4F6C] overflow-hidden">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0B4F6C]/70 via-[#0B4F6C]/20 to-transparent" />
+                </div>
+
+                {/* Wide Myanmar-Friendly Open Title Band */}
+                <div className="px-4 py-5 sm:px-7 sm:py-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#D4DFE8] dark:border-white/[0.08]">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] font-semibold text-[#0B4F6C] dark:text-[#5BC0DE]">
+                      <span>{restaurant.cuisine || 'Dining House'}</span>
+                      <span aria-hidden="true" className="opacity-40">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                      </span>
+                    </div>
+                    <h1 className="font-display text-2xl sm:text-[32px] font-extrabold text-[#0F2433] dark:text-[#F4F8FB] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[13px] sm:text-sm text-[#496375] dark:text-[#9BB2C2] leading-[1.9] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-x-3 gap-y-1 text-xs text-[#496375] dark:text-[#9BB2C2] shrink-0">
+                    <span className="font-mono font-bold text-[#0F2433] dark:text-[#F4F8FB] tabular-nums">
+                      {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                    </span>
+                    {cleanShopPhone ? (
+                      <a
+                        href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                        className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#0B4F6C] dark:text-[#5BC0DE] hover:underline tabular-nums"
+                      >
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <span>{cleanShopPhone}</span>
+                      </a>
+                    ) : restaurant.city ? (
+                      <span>{restaurant.city}</span>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="bg-[#EDF2F6] dark:bg-[#13202B]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'folio') {
+            return (
+              <section className="space-y-0">
+                {/* Edge-to-Edge Poster Cover with Full-Width Bottom Title */}
+                <div className="relative min-h-[250px] sm:min-h-[300px] w-full rounded-[26px] overflow-hidden bg-[#271824] shadow-[0_14px_38px_rgba(44,20,39,0.18)] dark:shadow-[0_18px_46px_rgba(0,0,0,0.52)] flex flex-col justify-end">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="absolute inset-0 w-full h-full object-cover object-center"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1A0E17]/95 via-[#1A0E17]/55 to-[#1A0E17]/15" />
+
+                  <div className="relative z-10 px-5 pt-14 pb-6 sm:px-8 sm:pb-8 space-y-2.5 text-[#F9F8F6]">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] font-semibold text-[#E8B8DA]">
+                      <span>{restaurant.cuisine || 'House Menu'}</span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span>{isCurrentChannelEnabled ? 'Open' : 'Paused'}</span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className="font-mono tabular-nums">{allowedMenuItems.length} dishes</span>
+                    </div>
+                    <h1 className="font-display text-2xl sm:text-[36px] font-extrabold text-white leading-[1.68] break-words max-w-3xl">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[13px] sm:text-sm text-[#EDE6EB] leading-[1.9] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                    {cleanShopPhone ? (
+                      <a
+                        href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                        className="pt-1 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[#F1CDE6] hover:underline tabular-nums"
+                      >
+                        <Phone className="w-3.5 h-3.5 shrink-0" />
+                        <span>{cleanShopPhone}</span>
+                      </a>
+                    ) : restaurant.city ? (
+                      <span className="block pt-0.5 text-xs text-[#E5D7E0]">{restaurant.city}</span>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Clean Alabaster Command Strip */}
+                <div className="mt-3 rounded-2xl bg-white dark:bg-[#1B191E] border border-[#E5E0E2] dark:border-white/[0.08] overflow-hidden">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'receipt') {
+            return (
+              <section className="max-w-2xl mx-auto bg-[#FFFDF7] dark:bg-[#181A1E] border-x border-t border-dashed border-[#C7BEAA] dark:border-[#3A3F49] shadow-[0_10px_28px_rgba(30,28,26,0.08)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
+                {/* Perforated Serrated Top Edge */}
+                <div
+                  aria-hidden="true"
+                  className="h-2.5 w-full bg-[repeating-linear-gradient(90deg,#B33622_0,#B33622_14px,transparent_14px,transparent_20px)] dark:bg-[repeating-linear-gradient(90deg,#E8B85C_0,#E8B85C_14px,transparent_14px,transparent_20px)] opacity-85"
+                />
+
+                <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7 sm:pb-6 space-y-5">
+                  {/* Centered Order-Slip Shop Seal & Title */}
+                  <div className="text-center space-y-2.5">
+                    <div className="mx-auto w-20 h-20 rounded-full overflow-hidden border-2 border-dashed border-[#B33622]/55 dark:border-[#E8B85C]/55 p-1 bg-[#F7F2E7] dark:bg-[#23262C]">
+                      <div className="w-full h-full rounded-full overflow-hidden">
+                        <FoodImage
+                          src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                          alt={restaurant.name}
+                          fallbackTitle={restaurant.name}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="block font-mono text-[10px] font-bold tracking-[0.22em] text-[#B33622] dark:text-[#E8B85C]">
+                        MENU RECEIPT · {restaurant.cuisine || 'HOUSE KITCHEN'}
+                      </span>
+                      <h1 className="font-display text-2xl sm:text-[30px] font-extrabold text-[#1E1C1A] dark:text-[#F1EFEA] leading-[1.7] break-words">
+                        {restaurant.name}
+                      </h1>
+                      {restaurant.tagline && (
+                        <p className="text-[12.5px] sm:text-[13px] text-[#5D554B] dark:text-[#AEACA4] leading-[1.9] whitespace-pre-wrap break-words max-w-lg mx-auto">
+                          {restaurant.tagline}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Authentic Receipt Key-Value Lines */}
+                  <div className="border-y border-dashed border-[#C7BEAA] dark:border-[#3A3F49] py-3 space-y-1.5 font-mono text-[11.5px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[#6E665B] dark:text-[#9A9890]">STATUS</span>
+                      <span className={`font-bold ${isCurrentChannelEnabled ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                        {isCurrentChannelEnabled ? 'OPEN FOR ORDER' : 'PAUSED'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[#6E665B] dark:text-[#9A9890]">TOTAL ITEMS</span>
+                      <span className="font-bold text-[#1E1C1A] dark:text-[#F1EFEA] tabular-nums">
+                        {String(allowedMenuItems.length).padStart(2, '0')} {allowedMenuItems.length === 1 ? 'DISH' : 'DISHES'}
+                      </span>
+                    </div>
+                    {(cleanShopPhone || restaurant.city) && (
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#6E665B] dark:text-[#9A9890]">
+                          {cleanShopPhone ? 'HOTLINE' : 'LOCATION'}
+                        </span>
+                        {cleanShopPhone ? (
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="font-bold text-[#B33622] dark:text-[#E8B85C] hover:underline tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        ) : (
+                          <span className="font-bold text-[#1E1C1A] dark:text-[#F1EFEA] break-words text-right">
+                            {restaurant.city}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-t border-dashed border-[#C7BEAA] dark:border-[#3A3F49] bg-[#F7F2E7] dark:bg-[#1E2126]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'showcase') {
+            return (
+              <section className="overflow-hidden rounded-none sm:rounded-2xl border border-[#D4DBD6] dark:border-white/[0.1] bg-[#17382F] dark:bg-[#1D4439]">
+                {/* Seamless Edge-to-Edge 50/50 Architectural Split Hero */}
+                <div className="grid grid-cols-1 md:grid-cols-2 items-stretch">
+                  <div className="px-5 py-7 sm:px-8 sm:py-9 flex flex-col justify-between gap-5 text-[#F6F5F0]">
+                    <div className="space-y-2.5">
+                      <span className="block font-mono text-[10.5px] font-bold tracking-[0.18em] text-[#A8D5C4]">
+                        {restaurant.cuisine || 'HOUSE SELECTION'}
+                      </span>
+                      <h1 className="font-display text-2xl sm:text-[34px] font-extrabold text-white leading-[1.68] break-words">
+                        {restaurant.name}
+                      </h1>
+                      {restaurant.tagline && (
+                        <p className="text-[13px] sm:text-sm text-[#D6E5DE] leading-[1.9] whitespace-pre-wrap break-words">
+                          {restaurant.tagline}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t border-white/20 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#D6E5DE]">
+                      <span className={`font-bold ${isCurrentChannelEnabled ? 'text-[#A8D5C4]' : 'text-rose-300'}`}>
+                        {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                      </span>
+                      <span aria-hidden="true" className="opacity-45">·</span>
+                      <span className="font-mono tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      </span>
+                      {cleanShopPhone ? (
+                        <>
+                          <span aria-hidden="true" className="opacity-45">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-white hover:underline tabular-nums"
+                          >
+                            <Phone className="w-3.5 h-3.5 shrink-0" />
+                            <span>{cleanShopPhone}</span>
+                          </a>
+                        </>
+                      ) : restaurant.city ? (
+                        <>
+                          <span aria-hidden="true" className="opacity-45">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Full-Bleed Butt-Joined Cover Photograph */}
+                  <div className="relative h-52 md:h-auto md:min-h-[260px] w-full bg-[#102821] overflow-hidden">
+                    <FoodImage
+                      src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                      alt={restaurant.name}
+                      fallbackTitle={restaurant.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#121614] border-t border-[#D4DBD6] dark:border-white/[0.1]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'timeline') {
+            return (
+              <section className="space-y-4">
+                {/* Unboxed Open-Canvas Editorial Journey Header */}
+                <div className="px-1 sm:px-2 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="px-2.5 py-1 rounded-full bg-[#2D2A5E] dark:bg-[#A7A4F2] text-[#F7F5F0] dark:text-[#11121A] font-mono text-[10px] font-bold tracking-[0.16em] shrink-0">
+                      START
+                    </span>
+                    <span className="h-px flex-1 bg-[#2D2A5E]/30 dark:bg-[#A7A4F2]/30" />
+                    <span className={`font-mono text-[10.5px] font-bold shrink-0 ${isCurrentChannelEnabled ? 'text-[#2D2A5E] dark:text-[#A7A4F2]' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-semibold text-[#C46A2B] dark:text-[#F2A365]">
+                      {restaurant.cuisine || 'Chef Tasting Journey'}
+                    </span>
+                    <h1 className="font-display text-2xl sm:text-[36px] font-extrabold text-[#2D2A5E] dark:text-[#F2F1FF] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[13px] sm:text-sm text-[#575470] dark:text-[#B4B2CA] leading-[1.9] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#575470] dark:text-[#B4B2CA]">
+                    <span className="font-mono font-bold text-[#2D2A5E] dark:text-[#F2F1FF] tabular-nums">
+                      {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                    </span>
+                    {cleanShopPhone ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <a
+                          href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                          className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#C46A2B] dark:text-[#F2A365] hover:underline tabular-nums"
+                        >
+                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                          <span>{cleanShopPhone}</span>
+                        </a>
+                      </>
+                    ) : restaurant.city ? (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{restaurant.city}</span>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Clean Full-Width Storyline Cover Strip */}
+                <div className="relative h-44 sm:h-56 w-full rounded-2xl overflow-hidden bg-[#2D2A5E]/15 dark:bg-[#1D1C30]">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="w-full h-full object-cover object-center"
+                  />
+                </div>
+
+                <div className="border-y border-[#2D2A5E]/20 dark:border-[#A7A4F2]/20 bg-[#F7F5F0]/80 dark:bg-[#11121A]/80">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'stack') {
+            return (
+              <section className="space-y-4">
+                {/* Sculptural Diagonal-Corner Cover + Overlapping Floating Title Slab */}
+                <div className="relative flex flex-col md:flex-row md:items-center">
+                  <div className="w-full md:w-[60%] h-52 sm:h-64 md:h-72 rounded-tl-[48px] rounded-br-[48px] overflow-hidden bg-[#2A2622] dark:bg-[#242429] shadow-[0_14px_34px_rgba(22,22,24,0.16)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.5)]">
+                    <FoodImage
+                      src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                      alt={restaurant.name}
+                      fallbackTitle={restaurant.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+
+                  {/* Overlapping High-Contrast Solid Slab */}
+                  <div className="relative z-10 -mt-10 mx-3 sm:mx-6 md:mt-0 md:mx-0 md:-ml-16 md:w-[48%] bg-white dark:bg-[#1E1E22] p-5 sm:p-7 shadow-[0_14px_36px_rgba(22,22,24,0.12)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.52)] space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-bold tracking-[0.12em] text-[#A86D00] dark:text-[#F2B84B]">
+                      <span>{restaurant.cuisine || 'SIGNATURE HOUSE'}</span>
+                      <span aria-hidden="true" className="opacity-45">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#161618] dark:text-[#F2F2F4]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                      </span>
+                    </div>
+
+                    <h1 className="font-display text-2xl sm:text-[32px] font-extrabold text-[#161618] dark:text-[#F5F5F7] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#55524C] dark:text-[#B5B5BC] leading-[1.9] whitespace-pre-wrap break-words">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-2 border-t border-[#E8E2D4] dark:border-white/[0.1] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#55524C] dark:text-[#B5B5BC]">
+                      <span className="font-mono font-bold text-[#161618] dark:text-[#F2B84B] tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      </span>
+                      {cleanShopPhone ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#A86D00] dark:text-[#F2B84B] hover:underline tabular-nums"
+                          >
+                            <Phone className="w-3.5 h-3.5 shrink-0" />
+                            <span>{cleanShopPhone}</span>
+                          </a>
+                        </>
+                      ) : restaurant.city ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white dark:bg-[#1E1E22] border border-[#E2DCCA] dark:border-white/[0.08]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'palm') {
+            return (
+              <section className="space-y-3.5 sm:space-y-4">
+                {/* Mobile-First Native App Identity Row */}
+                <div className="px-1 flex items-start gap-3.5 sm:gap-4">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-[22px] overflow-hidden bg-[#113B30] dark:bg-[#1B2A24] shrink-0 shadow-[0_6px_18px_rgba(17,59,48,0.14)] dark:shadow-none">
+                    <FoodImage
+                      src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                      alt={restaurant.name}
+                      fallbackTitle={restaurant.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 pt-0.5 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-semibold">
+                      <span className="text-[#E05324] dark:text-[#FF8256]">
+                        {restaurant.cuisine || 'House Kitchen'}
+                      </span>
+                      <span aria-hidden="true" className="text-[#93A69E] dark:text-[#5B7068]">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#113B30] dark:text-[#9CE0C4]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                      </span>
+                    </div>
+                    <h1 className="font-display text-[21px] sm:text-[28px] font-extrabold text-[#113B30] dark:text-[#ECF6F2] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#4D665E] dark:text-[#99B3A9] leading-[1.88] whitespace-pre-wrap break-words">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Tactile Rounded Cover Card */}
+                <div className="relative h-44 sm:h-56 w-full rounded-[26px] overflow-hidden bg-[#113B30]/15 dark:bg-[#16211D]">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="w-full h-full object-cover object-center"
+                  />
+                </div>
+
+                {/* Thumb-Friendly 2-Column Quick Meta Strip */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="min-h-[48px] px-3.5 py-2.5 rounded-[18px] bg-white dark:bg-[#141D19] border border-[#DCE4DF] dark:border-white/[0.07] flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[#4D665E] dark:text-[#99B3A9]">Menu</span>
+                    <span className="font-mono text-sm font-bold text-[#113B30] dark:text-[#ECF6F2] tabular-nums whitespace-nowrap">
+                      {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
+                  {cleanShopPhone ? (
+                    <a
+                      href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                      className="min-h-[48px] px-3.5 py-2.5 rounded-[18px] bg-[#113B30] dark:bg-[#9CE0C4] text-white dark:text-[#0C1210] flex items-center justify-center gap-2 text-xs font-bold active:scale-[0.98] transition-transform"
+                    >
+                      <Phone className="w-4 h-4 shrink-0" />
+                      <span className="font-mono tabular-nums break-all">{cleanShopPhone}</span>
+                    </a>
+                  ) : (
+                    <div className="min-h-[48px] px-3.5 py-2.5 rounded-[18px] bg-white dark:bg-[#141D19] border border-[#DCE4DF] dark:border-white/[0.07] flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[#4D665E] dark:text-[#99B3A9]">City</span>
+                      <span className="text-xs font-bold text-[#113B30] dark:text-[#ECF6F2] break-words text-right">
+                        {restaurant.city || 'Dine-in'}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-[20px] bg-white dark:bg-[#141D19] border border-[#DCE4DF] dark:border-white/[0.07] overflow-hidden">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'fold') {
+            return (
+              <section className="space-y-3.5">
+                {/* Bold Ultramarine Curved-Bottom Mobile Poster Hero */}
+                <div className="rounded-[28px] overflow-hidden bg-white dark:bg-[#151A26] border border-[#DCE2F0] dark:border-white/[0.08] shadow-[0_10px_28px_rgba(27,63,204,0.08)] dark:shadow-none">
+                  <div className="bg-[#1B3FCC] dark:bg-[#1B2B63] px-3.5 pt-3.5 pb-12 sm:px-5 sm:pt-5 sm:pb-14 rounded-b-[32px]">
+                    <div className="relative h-44 sm:h-60 w-full rounded-[22px] overflow-hidden bg-[#10298A] dark:bg-[#111938]">
+                      <FoodImage
+                        src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Clean Butter-Cream Cutout Title Card Overlapping the Arch */}
+                  <div className="relative z-10 -mt-8 mx-3 sm:mx-5 mb-3.5 sm:mb-5 rounded-[22px] bg-[#FFF1C4] dark:bg-[#221F16] px-4 py-4 sm:px-6 sm:py-5 space-y-2">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] font-bold">
+                      <span className="text-[#1B3FCC] dark:text-[#80A6FF]">
+                        {restaurant.cuisine || 'Daily Kitchen'}
+                      </span>
+                      <span aria-hidden="true" className="text-[#171E30]/35 dark:text-white/30">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#171E30] dark:text-[#F2F5FC]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'Open now' : 'Paused'}
+                      </span>
+                    </div>
+
+                    <h1 className="font-display text-[22px] sm:text-[30px] font-extrabold text-[#171E30] dark:text-[#F5F7FC] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#434B61] dark:text-[#C5C9D6] leading-[1.9] whitespace-pre-wrap break-words">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-2.5 border-t border-[#171E30]/10 dark:border-white/[0.1] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                      <span className="font-mono font-bold text-[#171E30] dark:text-[#F2F5FC] tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                        {restaurant.city ? ` · ${restaurant.city}` : ''}
+                      </span>
+                      {cleanShopPhone && (
+                        <a
+                          href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                          className="min-h-[40px] px-3.5 rounded-[12px] bg-[#1B3FCC] dark:bg-[#80A6FF] text-white dark:text-[#0E1119] inline-flex items-center gap-1.5 font-mono font-bold tabular-nums active:scale-[0.98] transition-transform"
+                        >
+                          <Phone className="w-3.5 h-3.5 shrink-0" />
+                          <span>{cleanShopPhone}</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-[20px] bg-white dark:bg-[#151A26] border border-[#DCE2F0] dark:border-white/[0.08] overflow-hidden">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'arch') {
+            return (
+              <section className="space-y-6 pt-2 pb-1">
+                {/* Serene Roman Arch Cover Framed by Open Porcelain Canvas */}
+                <div className="flex flex-col items-center text-center space-y-5 px-2">
+                  <div className="w-[70%] max-w-[230px] sm:max-w-[270px] aspect-[3/4] rounded-t-full rounded-b-[16px] overflow-hidden bg-[#E5DFD6] dark:bg-[#19231E] ring-1 ring-[#D7CFC3] dark:ring-white/[0.1] p-1.5">
+                    <div className="w-full h-full rounded-t-full rounded-b-[11px] overflow-hidden">
+                      <FoodImage
+                        src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-w-xl">
+                    <div className="flex items-center justify-center gap-2.5 text-[11px] tracking-[0.14em] font-medium text-[#A5594B] dark:text-[#E0A294]">
+                      <span>{restaurant.cuisine || 'House Kitchen'}</span>
+                      <span aria-hidden="true" className="opacity-45">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#26332B] dark:text-[#F2EEE7]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                      </span>
+                    </div>
+
+                    <h1 className="font-display text-[25px] sm:text-[36px] font-bold text-[#26332B] dark:text-[#F2EEE7] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#5D685F] dark:text-[#AEB7AF] leading-[1.95] whitespace-pre-wrap break-words max-w-md mx-auto">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11.5px] text-[#5D685F] dark:text-[#AEB7AF]">
+                      <span className="font-mono tabular-nums text-[#26332B] dark:text-[#F2EEE7]">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      </span>
+                      {restaurant.city && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      )}
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="font-mono text-[#A5594B] dark:text-[#E0A294] hover:underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#DFD9D0] dark:border-white/[0.09]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'film') {
+            return (
+              <section className="space-y-4">
+                {/* Stark Editorial Exhibition Header + Edge-to-Edge 35mm Strip */}
+                <div className="px-0.5 space-y-3">
+                  <div className="flex items-center justify-between border-t border-b border-[#111110]/20 dark:border-white/[0.16] py-1.5 font-mono text-[10.5px] tracking-[0.12em]">
+                    <span className="text-[#6C6C66] dark:text-[#8E8E87] tabular-nums">
+                      NO. {String(allowedMenuItems.length).padStart(2, '0')}
+                    </span>
+                    <span className={`font-semibold ${isCurrentChannelEnabled ? 'text-[#C83226] dark:text-[#EF5A4D]' : 'text-[#6C6C66] dark:text-[#8E8E87]'}`}>
+                      {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1">
+                    <h1 className="font-display text-[26px] sm:text-[40px] font-extrabold tracking-tight text-[#111110] dark:text-[#F3F3EF] leading-[1.66] break-words">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#575752] dark:text-[#A4A49D] leading-[1.92] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sharp 0px-Radius 35mm Cinema Frame */}
+                <figure className="space-y-1.5">
+                  <div className="relative w-full aspect-[16/9] bg-[#141413] overflow-hidden">
+                    <FoodImage
+                      src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                      alt={restaurant.name}
+                      fallbackTitle={restaurant.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+                  <figcaption className="flex flex-wrap items-center justify-between gap-2 px-0.5 font-mono text-[10.5px] text-[#6C6C66] dark:text-[#8E8E87]">
+                    <span>
+                      FRAME 00 · {restaurant.cuisine || 'TABLE ARCHIVE'}
+                      {restaurant.city ? ` · ${restaurant.city}` : ''}
+                    </span>
+                    {cleanShopPhone && (
+                      <a
+                        href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                        className="text-[#111110] dark:text-[#F3F3EF] hover:text-[#C83226] dark:hover:text-[#EF5A4D] underline underline-offset-4 tabular-nums"
+                      >
+                        {cleanShopPhone}
+                      </a>
+                    )}
+                  </figcaption>
+                </figure>
+
+                <div className="border-y border-[#111110]/15 dark:border-white/[0.12]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'linen') {
+            return (
+              <section className="space-y-4">
+                {/* Hardcover Boutique Cookbook Double-Rule Inset Frame */}
+                <div className="bg-[#F6F2E9] dark:bg-[#14110E] p-2 sm:p-3 border border-[#DDD4C4] dark:border-white/[0.1]">
+                  <div className="border border-[#C9BEA9] dark:border-white/[0.14] px-4 py-6 sm:px-8 sm:py-8 flex flex-col items-center text-center space-y-4">
+                    <div className="flex items-center gap-2.5 text-[10.5px] font-mono tracking-[0.18em] text-[#5E7261] dark:text-[#9EB5A1]">
+                      <span>{restaurant.cuisine || 'HOUSE EDITION'}</span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#2E2119] dark:text-[#EFE8DC]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                      </span>
+                    </div>
+
+                    <h1 className="font-display text-[24px] sm:text-[34px] font-bold text-[#2E2119] dark:text-[#F4EEE3] leading-[1.7] break-words max-w-xl">
+                      {restaurant.name}
+                    </h1>
+
+                    {/* Matted Inner Book Plate Photo */}
+                    <div className="w-full max-w-[340px] bg-white dark:bg-[#1E1A16] p-2 border border-[#DFD6C6] dark:border-white/[0.08] shadow-[0_6px_18px_rgba(46,33,25,0.06)] dark:shadow-none">
+                      <div className="aspect-[16/10] w-full overflow-hidden bg-[#E5DDD0] dark:bg-[#29231D]">
+                        <FoodImage
+                          src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                          alt={restaurant.name}
+                          fallbackTitle={restaurant.name}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </div>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#665649] dark:text-[#B9AD9E] leading-[1.95] whitespace-pre-wrap break-words max-w-md">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-2 border-t border-[#DDD4C4] dark:border-white/[0.1] w-full max-w-xs flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#5E7261] dark:text-[#9EB5A1]">
+                      <span className="tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'page' : 'pages'}
+                      </span>
+                      {restaurant.city && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      )}
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-[#2E2119] dark:text-[#EFE8DC] underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-[#F6F2E9] dark:bg-[#14110E] border-y border-[#DDD4C4] dark:border-white/[0.1]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'prism') {
+            return (
+              <section className="space-y-4">
+                {/* Diagonal Color-Band Zine Hero with Gently Tilted Framed Photo */}
+                <div className="relative overflow-hidden rounded-[26px] bg-[#1E1938] dark:bg-[#1F193D] text-[#FAF9F5]">
+                  <div className="px-5 pt-6 pb-14 sm:px-8 sm:pt-8 sm:pb-16 flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7">
+                    <div className="flex-1 min-w-0 space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold tracking-[0.12em]">
+                        <span className="text-[#FF8A8A]">
+                          {restaurant.cuisine || 'SIGNATURE MENU'}
+                        </span>
+                        <span aria-hidden="true" className="opacity-40">·</span>
+                        <span className={isCurrentChannelEnabled ? 'text-[#A8EAE0]' : 'text-rose-300'}>
+                          {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                        </span>
+                      </div>
+
+                      <h1 className="font-display text-[25px] sm:text-[34px] font-extrabold text-white leading-[1.68] break-words">
+                        {restaurant.name}
+                      </h1>
+
+                      {restaurant.tagline && (
+                        <p className="text-[12.5px] sm:text-[13.5px] text-white/80 leading-[1.92] whitespace-pre-wrap break-words max-w-lg">
+                          {restaurant.tagline}
+                        </p>
+                      )}
+
+                      <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-white/75">
+                        <span className="tabular-nums text-[#A8EAE0]">
+                          {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                        </span>
+                        {cleanShopPhone ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <a
+                              href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                              className="text-white underline underline-offset-4 tabular-nums"
+                            >
+                              {cleanShopPhone}
+                            </a>
+                          </>
+                        ) : restaurant.city ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{restaurant.city}</span>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Gently Tilted Framed Feature Photo */}
+                    <div className="w-[74%] sm:w-[210px] aspect-[4/3] mx-auto sm:mx-0 bg-white p-1.5 rounded-[18px] shadow-[0_14px_28px_rgba(0,0,0,0.28)] sm:-rotate-2 shrink-0">
+                      <div className="w-full h-full rounded-[12px] overflow-hidden bg-[#2D2652]">
+                        <FoodImage
+                          src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                          alt={restaurant.name}
+                          fallbackTitle={restaurant.name}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Clean Diagonal Cut Horizon Edge */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-5 -inset-x-4 h-10 bg-[#FAF9F5] dark:bg-[#0F0D1A] -rotate-[1.6deg]"
+                  />
+                </div>
+
+                <div className="rounded-2xl bg-[#EFEBF7] dark:bg-[#19152E] overflow-hidden">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'pane') {
+            return (
+              <section className="space-y-4">
+                {/* Architectural Greenhouse Split-Pane Window Hero */}
+                <div className="border border-[#D8D1C6] dark:border-white/[0.12] bg-[#F4F2EE] dark:bg-[#0D1413] p-3 sm:p-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-[1.08fr_1fr] gap-4 sm:gap-5 items-stretch">
+                    {/* Sculpted Leaf-Curve Feature Pane */}
+                    <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[240px] rounded-tl-[44px] rounded-br-[44px] rounded-tr-[6px] rounded-bl-[6px] overflow-hidden bg-[#1F5652]/15 dark:bg-[#192A28]">
+                      <FoodImage
+                        src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+
+                    {/* Stacked Right Mullion Title & Metadata Panes */}
+                    <div className="flex flex-col justify-between gap-4 sm:border-l sm:border-[#D8D1C6] sm:dark:border-white/[0.1] sm:pl-5">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 border-b border-[#D8D1C6] dark:border-white/[0.1] pb-2 text-[11px] font-medium">
+                          <span className="text-[#1F5652] dark:text-[#7EC2BA]">
+                            {restaurant.cuisine || 'Conservatory'}
+                          </span>
+                          <span className={isCurrentChannelEnabled ? 'text-[#3C2E24] dark:text-[#F1EDE6]' : 'text-rose-600 dark:text-rose-400'}>
+                            {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                          </span>
+                        </div>
+
+                        <h1 className="font-display text-[24px] sm:text-[30px] font-bold text-[#3C2E24] dark:text-[#F1EDE6] leading-[1.7] break-words pt-1">
+                          {restaurant.name}
+                        </h1>
+
+                        {restaurant.tagline && (
+                          <p className="text-[12.5px] sm:text-[13.5px] text-[#66584D] dark:text-[#AEB7B5] leading-[1.94] whitespace-pre-wrap break-words">
+                            {restaurant.tagline}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-2.5 border-t border-[#D8D1C6] dark:border-white/[0.1] flex flex-wrap items-center justify-between gap-2 text-xs text-[#66584D] dark:text-[#AEB7B5]">
+                        <span className="font-mono tabular-nums text-[#3C2E24] dark:text-[#F1EDE6]">
+                          {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                          {restaurant.city ? ` · ${restaurant.city}` : ''}
+                        </span>
+                        {cleanShopPhone && (
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="font-mono text-[#1F5652] dark:text-[#7EC2BA] underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#D8D1C6] dark:border-white/[0.12] bg-[#F4F2EE] dark:bg-[#0D1413]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'stamp') {
+            return (
+              <section className="space-y-4">
+                {/* Vintage Air-Mail Postcard Correspondence Hero */}
+                <div className="overflow-hidden border border-[#D9D3C7] dark:border-white/[0.12] bg-[#F8F5EE] dark:bg-[#0E1420] shadow-[0_6px_22px_rgba(30,50,92,0.06)] dark:shadow-none">
+                  {/* Iconic Diagonal Airmail Striped Trim */}
+                  <div
+                    aria-hidden="true"
+                    className="h-2 w-full bg-[repeating-linear-gradient(135deg,#B83B3B_0_10px,#F8F5EE_10px_16px,#1E325C_16px_26px,#F8F5EE_26px_32px)] dark:bg-[repeating-linear-gradient(135deg,#EE8282_0_10px,#0E1420_10px_16px,#7EA4E0_16px_26px,#0E1420_26px_32px)]"
+                  />
+
+                  <div className="p-4 sm:p-7 space-y-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <span className="block font-mono text-[10.5px] tracking-[0.16em] text-[#B83B3B] dark:text-[#EE8282]">
+                          {restaurant.cuisine || 'TABLE DISPATCH'}
+                        </span>
+                        <h1 className="font-display text-[24px] sm:text-[34px] font-bold text-[#1E325C] dark:text-[#F2ECE0] leading-[1.7] break-words">
+                          {restaurant.name}
+                        </h1>
+                      </div>
+
+                      {/* Delicate Circular Postmark Stamp */}
+                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-dashed border-[#B83B3B]/70 dark:border-[#EE8282]/70 flex flex-col items-center justify-center shrink-0 rotate-[-10deg]">
+                        <span className="font-mono text-[8.5px] tracking-[0.12em] text-[#1E325C] dark:text-[#F2ECE0]">
+                          MENU
+                        </span>
+                        <span className="h-px w-8 bg-[#B83B3B]/50 dark:bg-[#EE8282]/50 my-0.5" />
+                        <span className={`font-mono text-[8.5px] font-bold tracking-[0.08em] ${isCurrentChannelEnabled ? 'text-[#B83B3B] dark:text-[#EE8282]' : 'text-[#737B8C]'}`}>
+                          {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Perforated Postage-Stamp Cover Photo */}
+                    <div className="p-1.5 bg-white dark:bg-[#161F31] border border-dashed border-[#BFC8D8] dark:border-[#9EB4DC]/35">
+                      <div className="relative h-44 sm:h-60 w-full overflow-hidden bg-[#DCE2EC] dark:bg-[#212D44]">
+                        <FoodImage
+                          src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                          alt={restaurant.name}
+                          fallbackTitle={restaurant.name}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </div>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#4C5873] dark:text-[#B9C2D4] leading-[1.94] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-2.5 border-t border-dashed border-[#C7D0DF] dark:border-white/[0.14] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#4C5873] dark:text-[#B9C2D4]">
+                      <span className="tabular-nums text-[#1E325C] dark:text-[#F2ECE0]">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'entry' : 'entries'}
+                        {restaurant.city ? ` · ${restaurant.city}` : ''}
+                      </span>
+                      {cleanShopPhone && (
+                        <a
+                          href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                          className="text-[#B83B3B] dark:text-[#EE8282] underline underline-offset-4 tabular-nums"
+                        >
+                          {cleanShopPhone}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-dashed border-[#C7D0DF] dark:border-white/[0.14] bg-[#F8F5EE] dark:bg-[#0E1420]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'steps') {
+            return (
+              <section className="space-y-5 px-0.5">
+                {/* 3-Step Cascading Architectural Offset Hero */}
+                <div className="space-y-3.5">
+                  {/* Step 1: Left-Anchored Crisp Header Bar */}
+                  <div className="w-[92%] sm:w-[82%] bg-white dark:bg-[#181B24] border border-[#182138] dark:border-[#F4F2EC]/70 shadow-[5px_5px_0_#182138] dark:shadow-[5px_5px_0_#F29A6E] px-4 py-4 sm:px-6 sm:py-5 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[10.5px] font-bold tracking-[0.14em]">
+                      <span className="text-[#D96B38] dark:text-[#F29A6E]">
+                        {restaurant.cuisine || 'ARCHITECTURE'}
+                      </span>
+                      <span aria-hidden="true" className="opacity-35">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#182138] dark:text-[#F4F2EC]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                      </span>
+                    </div>
+                    <h1 className="font-display text-[23px] sm:text-[34px] font-extrabold text-[#182138] dark:text-[#F4F2EC] leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+                  </div>
+
+                  {/* Step 2: Center-Indented Cover Photo with Flat Apricot Offset Slab */}
+                  <div className="w-[90%] sm:w-[80%] mx-auto border border-[#182138] dark:border-[#F4F2EC]/70 shadow-[6px_6px_0_#D96B38] dark:shadow-[6px_6px_0_#F4F2EC]/85 bg-[#E6E2DC] dark:bg-[#232734]">
+                    <div className="relative h-44 sm:h-60 w-full overflow-hidden">
+                      <FoodImage
+                        src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Step 3: Right-Anchored Quiet Metadata & Tagline */}
+                  <div className="w-[90%] sm:w-[76%] ml-auto text-right space-y-1.5 pt-1 pr-1">
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#50566A] dark:text-[#B4BAC9] leading-[1.92] whitespace-pre-wrap break-words">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 font-mono text-[11px] text-[#182138] dark:text-[#F4F2EC]">
+                      <span className="tabular-nums font-bold">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      </span>
+                      {restaurant.city && (
+                        <>
+                          <span aria-hidden="true" className="opacity-35">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      )}
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true" className="opacity-35">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-[#D96B38] dark:text-[#F29A6E] font-bold underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#182138]/25 dark:border-white/[0.15] bg-[#FAF9F7] dark:bg-[#0F1117]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'halo') {
+            return (
+              <section className="space-y-6 pt-3 pb-1">
+                {/* Ethereal Double-Halo Oval Medallion Hero */}
+                <div className="flex flex-col items-center text-center space-y-5 px-2">
+                  <div className="relative p-3 sm:p-4 rounded-full border border-dashed border-[#8A6D9C]/40 dark:border-[#C9AEDB]/35">
+                    <div className="p-2 rounded-full border border-[#D9CCE0] dark:border-[#C9AEDB]/30">
+                      <div className="w-[186px] sm:w-[220px] aspect-[3/4] rounded-full overflow-hidden bg-[#E9E0EB] dark:bg-[#231A29]">
+                        <FoodImage
+                          src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                          alt={restaurant.name}
+                          fallbackTitle={restaurant.name}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-w-lg">
+                    <div className="flex items-center justify-center gap-2.5 text-[11px] tracking-[0.16em] text-[#8A6D9C] dark:text-[#C9AEDB]">
+                      <span>{restaurant.cuisine || 'Tea Salon'}</span>
+                      <span aria-hidden="true" className="opacity-45">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#2E1E2B] dark:text-[#F6F1F5]' : 'text-rose-600 dark:text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'Open' : 'Paused'}
+                      </span>
+                    </div>
+
+                    <h1 className="font-display text-[24px] sm:text-[34px] font-bold text-[#2E1E2B] dark:text-[#F6F1F5] leading-[1.7] break-words">
+                      {restaurant.name}
+                    </h1>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-[#6A5867] dark:text-[#BFB0BE] leading-[1.95] whitespace-pre-wrap break-words max-w-md mx-auto">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#6A5867] dark:text-[#BFB0BE]">
+                      <span className="tabular-nums text-[#2E1E2B] dark:text-[#F6F1F5]">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      </span>
+                      {restaurant.city && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      )}
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-[#8A6D9C] dark:text-[#C9AEDB] underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#E7DDE5] dark:border-white/[0.09]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'pleat') {
+            return (
+              <section className="space-y-4">
+                {/* Japanese Byobu Folding-Screen 3-Pleat Hero */}
+                <div className="overflow-hidden border border-[#DAD7CB] dark:border-white/[0.1] grid grid-cols-1 sm:grid-cols-[1.08fr_0.92fr] bg-[#F4F3EC] dark:bg-[#0D130F]">
+                  {/* Left Pleated Typography Panel */}
+                  <div className="relative bg-[linear-gradient(90deg,#F4F3EC_0%,#F4F3EC_50%,#ECEADF_50%,#ECEADF_100%)] dark:bg-[linear-gradient(90deg,#0D130F_0%,#0D130F_50%,#121A14_50%,#121A14_100%)] px-5 py-6 sm:px-7 sm:py-8 flex flex-col justify-between gap-5">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2.5 text-[11px] font-mono tracking-[0.16em]">
+                        <span className="text-[#C8552E] dark:text-[#EE8A64]">
+                          {restaurant.cuisine || 'WASHI HOUSE'}
+                        </span>
+                        <span aria-hidden="true" className="opacity-35">·</span>
+                        <span className={isCurrentChannelEnabled ? 'text-[#2E4734] dark:text-[#F1F0E7]' : 'text-rose-600 dark:text-rose-400'}>
+                          {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                        </span>
+                      </div>
+
+                      <h1 className="font-display text-[25px] sm:text-[34px] font-bold text-[#2E4734] dark:text-[#F1F0E7] leading-[1.7] break-words">
+                        {restaurant.name}
+                      </h1>
+
+                      {restaurant.tagline && (
+                        <p className="text-[12.5px] sm:text-[13.5px] text-[#556458] dark:text-[#B2BDB5] leading-[1.94] whitespace-pre-wrap break-words">
+                          {restaurant.tagline}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-[#C8552E]/35 dark:border-[#EE8A64]/35 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#2E4734] dark:text-[#F1F0E7]">
+                      <span className="tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                        {restaurant.city ? ` · ${restaurant.city}` : ''}
+                      </span>
+                      {cleanShopPhone && (
+                        <a
+                          href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                          className="text-[#C8552E] dark:text-[#EE8A64] underline underline-offset-4 tabular-nums"
+                        >
+                          {cleanShopPhone}
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right Vertical Screen Photo Panel */}
+                  <div className="relative h-48 sm:h-auto sm:min-h-[250px] p-3 bg-[#E8E5D9] dark:bg-[#141D17] border-t sm:border-t-0 sm:border-l border-[#D6D2C5] dark:border-white/[0.08]">
+                    <div className="w-full h-full overflow-hidden bg-[#CFD5C7] dark:bg-[#223026]">
+                      <FoodImage
+                        src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#DAD7CB] dark:border-white/[0.1] bg-[#F4F3EC] dark:bg-[#0D130F]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'eclipse') {
+            return (
+              <section className="space-y-4">
+                {/* Celestial Obsidian Dome with Rising Semicircle Horizon Photo */}
+                <div className="overflow-hidden bg-[#121214] dark:bg-[#141418] text-[#F4EFE6] rounded-b-[28px]">
+                  <div className="px-5 pt-7 pb-6 sm:px-8 sm:pt-10 sm:pb-7 text-center space-y-2.5 max-w-xl mx-auto">
+                    <div className="flex items-center justify-center gap-2.5 font-mono text-[10.5px] tracking-[0.2em]">
+                      <span className="text-[#D9B466]">
+                        {restaurant.cuisine || 'AFTER HOURS'}
+                      </span>
+                      <span aria-hidden="true" className="opacity-35">·</span>
+                      <span className={isCurrentChannelEnabled ? 'text-[#F4EFE6]' : 'text-rose-400'}>
+                        {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                      </span>
+                    </div>
+
+                    <h1 className="font-display text-[26px] sm:text-[38px] font-bold text-white leading-[1.68] break-words">
+                      {restaurant.name}
+                    </h1>
+
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-[13.5px] text-white/75 leading-[1.94] whitespace-pre-wrap break-words">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+
+                    <div className="pt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-[11px] text-white/70">
+                      <span className="tabular-nums text-[#D9B466]">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'course' : 'courses'}
+                      </span>
+                      {cleanShopPhone ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-white underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      ) : restaurant.city ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Rising Semicircle Eclipse Cover Photo */}
+                  <div className="px-6 sm:px-14 flex justify-center">
+                    <div className="w-full max-w-[360px] aspect-[16/9] rounded-t-full overflow-hidden bg-[#26262C] ring-1 ring-[#D9B466]/45">
+                      <FoodImage
+                        src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                        alt={restaurant.name}
+                        fallbackTitle={restaurant.name}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#DDD7CC] dark:border-[#D9B466]/20 bg-[#F3F0EA] dark:bg-[#09090B]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'reeldeck') {
+            return (
+              <section className="space-y-3.5">
+                {/* Full-Bleed Story Cover Card with Overlaid Typography */}
+                <div className="relative h-[300px] sm:h-[360px] w-full rounded-[28px] overflow-hidden bg-[#141416]">
+                  <FoodImage
+                    src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                    alt={restaurant.name}
+                    fallbackTitle={restaurant.name}
+                    className="w-full h-full object-cover object-center"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-black/15" />
+
+                  <div className="absolute top-4 inset-x-4 sm:top-5 sm:inset-x-6 flex items-center justify-between gap-3 text-[11px] font-medium text-white/90">
+                    <span>{restaurant.cuisine || 'Curated Menu'}</span>
+                    <span className={isCurrentChannelEnabled ? 'text-white' : 'text-rose-300'}>
+                      {isCurrentChannelEnabled ? 'Open now' : 'Paused'}
+                    </span>
+                  </div>
+
+                  <div className="absolute inset-x-4 bottom-5 sm:inset-x-6 sm:bottom-6 text-white space-y-2">
+                    <h1 className="font-display text-[26px] sm:text-[38px] font-extrabold leading-[1.64] break-words">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-sm text-white/82 leading-[1.88] whitespace-pre-wrap break-words max-w-xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                    <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-white/75">
+                      <span className="tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      </span>
+                      {restaurant.city && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{restaurant.city}</span>
+                        </>
+                      )}
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-white underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-y border-[#E5E5E0] dark:border-white/[0.09]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'broadsheet') {
+            return (
+              <section className="space-y-4">
+                {/* Pure-Typography Masthead Broadsheet (Zero Cover Image Clutter!) */}
+                <div className="bg-[#F0EEE6] dark:bg-[#111214] border-t-4 border-b-2 border-[#111111] dark:border-[#F5F3EC] px-2 py-6 sm:px-4 sm:py-8 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] tracking-[0.14em] border-b border-[#111111]/20 dark:border-white/[0.15] pb-2.5">
+                    <span className="text-[#111111] dark:text-[#F5F3EC]">
+                      {restaurant.cuisine || 'DAILY BILL OF FARE'}
+                      {restaurant.city ? ` · ${restaurant.city}` : ''}
+                    </span>
+                    <span className={`font-bold ${isCurrentChannelEnabled ? 'text-[#D4381E] dark:text-[#FF6B4A]' : 'text-[#6F6D66]'}`}>
+                      {isCurrentChannelEnabled ? 'SERVING NOW' : 'PAUSED'}
+                    </span>
+                  </div>
+
+                  <h1 className="font-display text-[30px] sm:text-[48px] font-black tracking-tight text-[#111111] dark:text-[#F5F3EC] leading-[1.58] break-words">
+                    {restaurant.name}
+                  </h1>
+
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
+                    {restaurant.tagline ? (
+                      <p className="text-[13px] sm:text-sm text-[#43413B] dark:text-[#B9B6AC] leading-[1.92] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    ) : (
+                      <span />
+                    )}
+
+                    <div className="flex items-center gap-3 font-mono text-[11px] text-[#111111] dark:text-[#F5F3EC] shrink-0">
+                      <span className="tabular-nums">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-[#D4381E] dark:text-[#FF6B4A] font-bold underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-b border-[#111111]/20 dark:border-white/[0.14] bg-[#F0EEE6] dark:bg-[#111214]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'collage') {
+            return (
+              <section className="space-y-4">
+                {/* Warm Editorial Magazine Cover Hero */}
+                <div className="space-y-3 bg-[#FAF8F4] dark:bg-[#0E0D0C] pt-1">
+                  <div className="px-1 flex items-center justify-between gap-2 border-b border-[#4E1624]/20 dark:border-[#F0B6C1]/20 pb-2 font-mono text-[10.5px] tracking-[0.14em]">
+                    <span className="text-[#4E1624] dark:text-[#F0B6C1]">
+                      {restaurant.cuisine || 'FEATURE ISSUE'}
+                    </span>
+                    <span className={isCurrentChannelEnabled ? 'text-[#4E1624] dark:text-[#F0B6C1]' : 'text-rose-600 dark:text-rose-400'}>
+                      {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                    </span>
+                  </div>
+
+                  <div className="px-1 space-y-1.5">
+                    <h1 className="font-display text-[26px] sm:text-[38px] font-extrabold text-[#4E1624] dark:text-[#F8E7EB] leading-[1.66] break-words">
+                      {restaurant.name}
+                    </h1>
+                    {restaurant.tagline && (
+                      <p className="text-[12.5px] sm:text-sm text-[#6E565C] dark:text-[#C5B0B5] leading-[1.92] whitespace-pre-wrap break-words max-w-2xl">
+                        {restaurant.tagline}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full rounded-2xl overflow-hidden bg-[#E7DCD8] dark:bg-[#23181C]">
+                    <FoodImage
+                      src={restaurant.coverImage || GENERATED_ASSETS.hero}
+                      alt={restaurant.name}
+                      fallbackTitle={restaurant.name}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+
+                  <div className="px-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#6E565C] dark:text-[#C5B0B5]">
+                    <span className="tabular-nums text-[#4E1624] dark:text-[#F0B6C1] font-semibold">
+                      {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'dish' : 'dishes'}
+                      {restaurant.city ? ` · ${restaurant.city}` : ''}
+                    </span>
+                    {cleanShopPhone && (
+                      <a
+                        href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                        className="text-[#4E1624] dark:text-[#F0B6C1] underline underline-offset-4 tabular-nums"
+                      >
+                        {cleanShopPhone}
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-y border-[#E4DDD5] dark:border-white/[0.09] bg-[#FAF8F4] dark:bg-[#0E0D0C]">
+                  {renderTableAndStaffBar('default')}
+                </div>
+              </section>
+            );
+          }
+
+          if (activeMenuDesign === 'flipindex') {
+            return (
+              <section className="space-y-4">
+                {/* Crisp Scandinavian Compact Index Masthead */}
+                <div className="bg-[#F5F7F8] dark:bg-[#0B0E11] px-1.5 pt-2 pb-4 border-b-2 border-[#0C6B51] dark:border-[#5CD6B2] space-y-3">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] tracking-[0.12em]">
+                    <span className="text-[#0C6B51] dark:text-[#5CD6B2] font-semibold">
+                      {restaurant.cuisine || 'INTERACTIVE INDEX'}
+                    </span>
+                    <span className={isCurrentChannelEnabled ? 'text-[#132026] dark:text-[#EEF2F4]' : 'text-rose-600 dark:text-rose-400'}>
+                      {isCurrentChannelEnabled ? 'OPEN' : 'PAUSED'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div className="space-y-1.5 flex-1 min-w-0">
+                      <h1 className="font-display text-[25px] sm:text-[36px] font-extrabold text-[#132026] dark:text-[#EEF2F4] leading-[1.68] break-words">
+                        {restaurant.name}
+                      </h1>
+                      {restaurant.tagline && (
+                        <p className="text-[12.5px] sm:text-sm text-[#45565D] dark:text-[#B1C1C7] leading-[1.92] whitespace-pre-wrap break-words max-w-2xl">
+                          {restaurant.tagline}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#45565D] dark:text-[#B1C1C7] shrink-0">
+                      <span className="tabular-nums font-semibold text-[#0C6B51] dark:text-[#5CD6B2]">
+                        {allowedMenuItems.length} {allowedMenuItems.length === 1 ? 'row' : 'rows · tap to preview'}
+                      </span>
+                      {cleanShopPhone && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={dialableShopPhone ? `tel:${dialableShopPhone}` : undefined}
+                            className="text-[#132026] dark:text-[#EEF2F4] underline underline-offset-4 tabular-nums"
+                          >
+                            {cleanShopPhone}
+                          </a>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-b border-[#D5DFE2] dark:border-white/[0.1] bg-[#F5F7F8] dark:bg-[#0B0E11]">
+                  {renderTableAndStaffBar('default')}
+                </div>
               </section>
             );
           }
@@ -15152,6 +17117,4160 @@ export function CustomerMenuView({
                     </section>
                   );
                 })}
+              </div>
+            ) : activeMenuDesign === 'emerald' ? (
+              <div className="!mt-3 sm:!mt-4 space-y-9">
+                {groupedSections.map((section, sectionIdx) => {
+                  const hasLeadCard = section.items.length >= 2;
+                  const leadItem = hasLeadCard ? section.items[0] : null;
+                  const gridItems = hasLeadCard ? section.items.slice(1) : section.items;
+                  return (
+                    <section key={section.category} className="space-y-4">
+                      {/* Botanical Numbered Section Header */}
+                      <div className="flex items-center gap-2.5 px-0.5">
+                        <span className="w-6 h-6 rounded-md bg-[#0D4A3A] dark:bg-[#6FD3B3] text-[#F4F7F4] dark:text-[#0C1814] font-mono text-[10px] font-bold flex items-center justify-center border border-[#B59454]/50 dark:border-[#DFC07A]/50 shrink-0 tabular-nums">
+                          {String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <h2 className="font-serif text-lg sm:text-[21px] font-bold text-[#0E2921] dark:text-[#EDF7F3] leading-[1.35] truncate">
+                          {section.category}
+                        </h2>
+                        <span className="flex-1 h-px bg-gradient-to-r from-[#B59454]/55 via-[#0D4A3A]/20 to-transparent dark:from-[#DFC07A]/45 dark:via-[#6FD3B3]/20" />
+                        <span className="font-mono text-[10.5px] font-semibold text-[#4C685F] dark:text-[#9EC0B4] tabular-nums shrink-0">
+                          {section.items.length}
+                        </span>
+                      </div>
+
+                      {/* Featured Glasshouse Showcase Card */}
+                      {leadItem && (() => {
+                        const qtyInCart = getItemCountInCart(leadItem.id);
+                        return (
+                          <article
+                            className={`rounded-3xl overflow-hidden bg-white dark:bg-[#12241E] border border-[#0D4A3A]/22 dark:border-[#6FD3B3]/20 shadow-[0_8px_26px_rgba(13,74,58,0.07)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.4)] ${
+                              leadItem.isAvailable ? '' : 'opacity-60'
+                            }`}
+                          >
+                            <div className="grid grid-cols-1 sm:grid-cols-[1.08fr_1fr]">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(leadItem)}
+                                className="relative aspect-[16/10] sm:aspect-auto sm:min-h-[210px] w-full bg-[#DCEBE4] dark:bg-[#1E3B31] overflow-hidden block cursor-pointer"
+                              >
+                                <FoodImage
+                                  src={leadItem.imageUrl}
+                                  alt={leadItem.name}
+                                  fallbackTitle={leadItem.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.04]"
+                                />
+                                <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                                  <span className="px-2.5 py-1 rounded-full bg-[#092C22]/82 backdrop-blur-md border border-[#DFC07A]/50 font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#F4F7F4]">
+                                    {leadItem.isPopular ? t.popularTag : 'Signature'}
+                                  </span>
+                                  {hasValidPromoPrice(leadItem.price, leadItem.promoPrice) && (
+                                    <span className="px-2 py-1 rounded-full bg-[#B59454] dark:bg-[#DFC07A] text-[#092C22] font-mono text-[9.5px] font-bold tabular-nums">
+                                      -{getItemDiscountPercent(leadItem.price, leadItem.promoPrice)}%
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+
+                              <div className="p-4 sm:p-6 flex flex-col justify-between gap-4">
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(leadItem)}
+                                  className="text-left space-y-1.5 cursor-pointer block"
+                                >
+                                  <h3 className="font-serif text-xl sm:text-[22px] font-bold text-[#0E2921] dark:text-[#EDF7F3] leading-[1.32] break-words">
+                                    {leadItem.name}
+                                  </h3>
+                                  {leadItem.description && (
+                                    <p className="text-xs sm:text-[13px] text-[#4C685F] dark:text-[#9EC0B4] leading-[1.8] line-clamp-3 break-words">
+                                      {leadItem.description}
+                                    </p>
+                                  )}
+                                </button>
+
+                                <div className="pt-3 border-t border-dotted border-[#B59454]/45 dark:border-[#DFC07A]/30 flex items-center justify-between gap-3">
+                                  <div className="flex items-baseline gap-2 min-w-0">
+                                    <span className="font-mono text-base sm:text-lg font-bold text-[#0D4A3A] dark:text-[#6FD3B3] tabular-nums">
+                                      {formatCurrency(
+                                        hasValidPromoPrice(leadItem.price, leadItem.promoPrice)
+                                          ? leadItem.promoPrice
+                                          : leadItem.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasValidPromoPrice(leadItem.price, leadItem.promoPrice) && (
+                                      <span className="font-mono text-[10.5px] line-through text-[#7B958C] tabular-nums">
+                                        {formatCurrency(leadItem.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {leadItem.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center bg-[#0D4A3A] dark:bg-[#6FD3B3] text-[#F4F7F4] dark:text-[#0C1814] rounded-full p-0.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(leadItem.id)}
+                                          className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
+                                          {qtyInCart}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(leadItem, 1, '')}
+                                          className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => addToCart(leadItem, 1, '')}
+                                        className="px-4 py-2 rounded-full bg-[#0D4A3A] hover:bg-[#09382C] dark:bg-[#6FD3B3] dark:hover:bg-[#89E0C4] text-[#F4F7F4] dark:text-[#0C1814] text-xs font-bold inline-flex items-center gap-1.5 active:scale-[0.96] transition-all cursor-pointer shrink-0"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>Add</span>
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })()}
+
+                      {/* Arched Conservatory Vertical Dish Grid */}
+                      {gridItems.length > 0 && (
+                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
+                          {gridItems.map((item) => {
+                            const qtyInCart = getItemCountInCart(item.id);
+                            return (
+                              <article
+                                key={item.id}
+                                className={`rounded-2xl bg-white dark:bg-[#12241E] border border-[#0D4A3A]/18 dark:border-[#6FD3B3]/16 p-2 sm:p-2.5 flex flex-col justify-between gap-2 transition-all ${
+                                  item.isAvailable
+                                    ? 'hover:border-[#B59454]/60 dark:hover:border-[#DFC07A]/45'
+                                    : 'opacity-55'
+                                }`}
+                              >
+                                <div className="space-y-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDishSheet(item)}
+                                    className="relative aspect-[4/3] w-full rounded-t-[20px] rounded-b-lg overflow-hidden bg-[#DCEBE4] dark:bg-[#1E3B31] border-b border-[#B59454]/40 dark:border-[#DFC07A]/30 block cursor-pointer"
+                                  >
+                                    <FoodImage
+                                      src={item.imageUrl}
+                                      alt={item.name}
+                                      fallbackTitle={item.name}
+                                      className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.06]"
+                                    />
+                                    {hasValidPromoPrice(item.price, item.promoPrice) && (
+                                      <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-[#B59454] dark:bg-[#DFC07A] text-[#092C22] font-mono text-[8.5px] font-bold tabular-nums leading-none">
+                                        -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                      </span>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => openDishSheet(item)}
+                                    className="px-0.5 text-left space-y-0.5 cursor-pointer block w-full"
+                                  >
+                                    {item.isPopular && (
+                                      <span className="block font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-[#B59454] dark:text-[#DFC07A]">
+                                        {t.popularTag}
+                                      </span>
+                                    )}
+                                    <h3 className="font-serif text-[13.5px] sm:text-[14.5px] font-bold text-[#0E2921] dark:text-[#EDF7F3] leading-[1.38] line-clamp-2 break-words">
+                                      {item.name}
+                                    </h3>
+                                  </button>
+                                </div>
+
+                                <div className="px-0.5 pt-2 border-t border-dotted border-[#B59454]/35 dark:border-[#DFC07A]/25 flex items-center justify-between gap-1.5">
+                                  <div className="min-w-0">
+                                    <span className="block font-mono text-[12px] sm:text-[13px] font-bold text-[#0D4A3A] dark:text-[#6FD3B3] tabular-nums truncate">
+                                      {formatCurrency(
+                                        hasValidPromoPrice(item.price, item.promoPrice)
+                                          ? item.promoPrice
+                                          : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasValidPromoPrice(item.price, item.promoPrice) && (
+                                      <span className="block font-mono text-[9px] line-through text-[#7B958C] tabular-nums">
+                                        {formatCurrency(item.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {item.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center bg-[#0D4A3A] dark:bg-[#6FD3B3] text-[#F4F7F4] dark:text-[#0C1814] rounded-full p-0.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(item.id)}
+                                          className="w-5.5 h-5.5 rounded-full flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Minus className="w-2.5 h-2.5" />
+                                        </button>
+                                        <span className="w-4 text-center font-mono text-[10px] font-bold tabular-nums">
+                                          {qtyInCart}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-5.5 h-5.5 rounded-full flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Plus className="w-2.5 h-2.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        aria-label={`Add ${item.name}`}
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full bg-[#0D4A3A] hover:bg-[#09382C] dark:bg-[#6FD3B3] dark:hover:bg-[#89E0C4] text-[#F4F7F4] dark:text-[#0C1814] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="text-[9.5px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : activeMenuDesign === 'sienna' ? (
+              <div className="!mt-3 sm:!mt-4 space-y-9">
+                {groupedSections.map((section) => {
+                  const hasFeature = section.items.length >= 2;
+                  const leadItem = hasFeature ? section.items[0] : null;
+                  const ledgerItems = hasFeature ? section.items.slice(1) : section.items;
+                  return (
+                    <section key={section.category} className="space-y-4">
+                      {/* Double-Ruled Tuscan Category Header */}
+                      <div className="border-b-2 border-[#9E3E22] dark:border-[#F09A74] pb-1.5 flex items-baseline justify-between gap-3">
+                        <h2 className="font-serif text-lg sm:text-[21px] font-bold text-[#2A1B14] dark:text-[#F5ECE2] tracking-tight truncate">
+                          {section.category}
+                        </h2>
+                        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#9E3E22] dark:text-[#F09A74] tabular-nums shrink-0">
+                          {section.items.length} {section.items.length === 1 ? 'plate' : 'plates'}
+                        </span>
+                      </div>
+
+                      {/* Horizontal Villa Feature Card */}
+                      {leadItem && (() => {
+                        const qtyInCart = getItemCountInCart(leadItem.id);
+                        return (
+                          <article
+                            className={`rounded-2xl bg-[#FFFCF8] dark:bg-[#221915] border border-[#DFCBB8] dark:border-[#F09A74]/22 p-3 sm:p-4 flex flex-col sm:flex-row gap-4 sm:gap-5 ${
+                              leadItem.isAvailable ? '' : 'opacity-60'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(leadItem)}
+                              className="relative sm:w-[44%] aspect-[16/10] sm:aspect-[4/3] shrink-0 p-1 rounded-xl bg-[#F8F2EA] dark:bg-[#1A130F] border border-[#DFCBB8] dark:border-[#F09A74]/22 block cursor-pointer"
+                            >
+                              <div className="w-full h-full rounded-lg overflow-hidden bg-[#E8D5C3] dark:bg-[#3A2820]">
+                                <FoodImage
+                                  src={leadItem.imageUrl}
+                                  alt={leadItem.name}
+                                  fallbackTitle={leadItem.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.04]"
+                                />
+                              </div>
+                              {hasValidPromoPrice(leadItem.price, leadItem.promoPrice) && (
+                                <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#9E3E22] dark:bg-[#F09A74] text-[#F8F2EA] dark:text-[#1A110C] font-mono text-[9.5px] font-bold tabular-nums">
+                                  -{getItemDiscountPercent(leadItem.price, leadItem.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className="flex-1 min-w-0 flex flex-col justify-between gap-3 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(leadItem)}
+                                className="text-left space-y-1.5 cursor-pointer block"
+                              >
+                                <span className="inline-block font-mono text-[9.5px] font-bold uppercase tracking-[0.2em] text-[#9E3E22] dark:text-[#F09A74]">
+                                  {leadItem.isPopular ? t.popularTag : "House Feature"}
+                                </span>
+                                <h3 className="font-serif text-xl sm:text-[22px] font-bold text-[#2A1B14] dark:text-[#F5ECE2] leading-[1.3] break-words">
+                                  {leadItem.name}
+                                </h3>
+                                {leadItem.description && (
+                                  <p className="text-xs sm:text-[13px] text-[#6B5346] dark:text-[#C5AEA0] leading-[1.78] line-clamp-3 break-words">
+                                    {leadItem.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="pt-3 border-t border-dashed border-[#DFCBB8] dark:border-[#F09A74]/22 flex items-center justify-between gap-3">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-base sm:text-lg font-bold text-[#9E3E22] dark:text-[#F09A74] tabular-nums">
+                                    {formatCurrency(
+                                      hasValidPromoPrice(leadItem.price, leadItem.promoPrice)
+                                        ? leadItem.promoPrice
+                                        : leadItem.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasValidPromoPrice(leadItem.price, leadItem.promoPrice) && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#997F6F] tabular-nums">
+                                      {formatCurrency(leadItem.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {leadItem.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center bg-[#9E3E22] dark:bg-[#F09A74] text-[#F8F2EA] dark:text-[#1A110C] rounded-lg p-0.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(leadItem.id)}
+                                        className="w-7 h-7 rounded flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-3.5 h-3.5" />
+                                      </button>
+                                      <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(leadItem, 1, '')}
+                                        className="w-7 h-7 rounded flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(leadItem, 1, '')}
+                                      className="px-4 py-2 rounded-lg bg-[#9E3E22] hover:bg-[#82311A] dark:bg-[#F09A74] dark:hover:bg-[#F4AF90] text-[#F8F2EA] dark:text-[#1A110C] text-xs font-bold inline-flex items-center gap-1.5 active:scale-[0.96] transition-all cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>Add</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })()}
+
+                      {/* Offset-Mat Travertine Ledger Grid */}
+                      {ledgerItems.length > 0 && (
+                        <div className="rounded-2xl bg-[#FFFCF8] dark:bg-[#221915] border border-[#DFCBB8] dark:border-[#F09A74]/18 overflow-hidden grid grid-cols-1 md:grid-cols-2 md:[&>*:nth-child(odd)]:border-r md:[&>*:nth-child(odd)]:border-[#DFCBB8]/60 dark:md:[&>*:nth-child(odd)]:border-[#F09A74]/12">
+                          {ledgerItems.map((item) => {
+                            const qtyInCart = getItemCountInCart(item.id);
+                            return (
+                              <article
+                                key={item.id}
+                                className={`p-3.5 border-b border-dashed border-[#DFCBB8]/80 dark:border-[#F09A74]/16 last:border-b-0 flex items-start gap-3.5 transition-colors ${
+                                  item.isAvailable
+                                    ? 'hover:bg-[#F8F2EA]/70 dark:hover:bg-[#2A1F1A]'
+                                    : 'opacity-55'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="relative shrink-0 p-1 rounded-lg bg-[#F8F2EA] dark:bg-[#1A130F] border border-[#DFCBB8] dark:border-[#F09A74]/22 block cursor-pointer"
+                                >
+                                  <div className="w-18 h-18 rounded-md overflow-hidden bg-[#E8D5C3] dark:bg-[#3A2820]">
+                                    <FoodImage
+                                      src={item.imageUrl}
+                                      alt={item.name}
+                                      fallbackTitle={item.name}
+                                      className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.06]"
+                                    />
+                                  </div>
+                                  {hasValidPromoPrice(item.price, item.promoPrice) && (
+                                    <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded bg-[#9E3E22] dark:bg-[#F09A74] text-[#F8F2EA] dark:text-[#1A110C] font-mono text-[8.5px] font-bold tabular-nums leading-none">
+                                      -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                    </span>
+                                  )}
+                                </button>
+
+                                <div className="flex-1 min-w-0 flex flex-col justify-between gap-2 self-stretch">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDishSheet(item)}
+                                    className="text-left space-y-0.5 cursor-pointer block"
+                                  >
+                                    {item.isPopular && (
+                                      <span className="block font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-[#9E3E22] dark:text-[#F09A74]">
+                                        {t.popularTag}
+                                      </span>
+                                    )}
+                                    <h3 className="font-serif text-[14.5px] font-bold text-[#2A1B14] dark:text-[#F5ECE2] leading-[1.38] line-clamp-2 break-words">
+                                      {item.name}
+                                    </h3>
+                                    {item.description && (
+                                      <p className="text-[11.5px] text-[#6B5346] dark:text-[#C5AEA0] leading-[1.6] line-clamp-1 break-words">
+                                        {item.description}
+                                      </p>
+                                    )}
+                                  </button>
+
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-baseline gap-1.5 min-w-0">
+                                      <span className="font-mono text-[13px] font-bold text-[#9E3E22] dark:text-[#F09A74] tabular-nums truncate">
+                                        {formatCurrency(
+                                          hasValidPromoPrice(item.price, item.promoPrice)
+                                            ? item.promoPrice
+                                            : item.price,
+                                          restaurant.currency
+                                        )}
+                                      </span>
+                                      {hasValidPromoPrice(item.price, item.promoPrice) && (
+                                        <span className="font-mono text-[9.5px] line-through text-[#997F6F] tabular-nums">
+                                          {formatCurrency(item.price, restaurant.currency)}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {item.isAvailable ? (
+                                      qtyInCart > 0 ? (
+                                        <div className="inline-flex items-center bg-[#9E3E22] dark:bg-[#F09A74] text-[#F8F2EA] dark:text-[#1A110C] rounded-md p-0.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            aria-label="Decrease"
+                                            onClick={() => decrementItemFromMenu(item.id)}
+                                            className="w-6 h-6 rounded flex items-center justify-center cursor-pointer"
+                                          >
+                                            <Minus className="w-2.5 h-2.5" />
+                                          </button>
+                                          <span className="w-4 text-center font-mono text-[10.5px] font-bold tabular-nums">
+                                            {qtyInCart}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            aria-label="Increase"
+                                            onClick={() => addToCart(item, 1, '')}
+                                            className="w-6 h-6 rounded flex items-center justify-center cursor-pointer"
+                                          >
+                                            <Plus className="w-2.5 h-2.5" />
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          aria-label={`Add ${item.name}`}
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-7.5 h-7.5 rounded-md border border-[#9E3E22] dark:border-[#F09A74] text-[#9E3E22] dark:text-[#F09A74] hover:bg-[#9E3E22] hover:text-[#F8F2EA] dark:hover:bg-[#F09A74] dark:hover:text-[#1A110C] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      )
+                                    ) : (
+                                      <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                        {t.soldOutTag}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : activeMenuDesign === 'blueprint' ? (
+              <div className="!mt-4 space-y-7 bg-[#F2F6FB] dark:bg-[#0B2240] bg-[linear-gradient(to_right,rgba(16,55,102,0.065)_1px,transparent_1px),linear-gradient(to_bottom,rgba(16,55,102,0.065)_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[size:18px_18px] p-3 sm:p-5 border border-[#103766] dark:border-[#9EC4E8]/70">
+                {groupedSections.map((section, sectionIdx) => {
+                  const sectionCode = String.fromCharCode(65 + (sectionIdx % 26));
+                  const isSingleItem = section.items.length === 1;
+                  return (
+                    <section key={section.category} className="space-y-0">
+                      {/* Drafting Schedule Index Bar (Generous Myanmar Vertical Breathing Room) */}
+                      <div className="flex items-stretch border-x border-t border-[#103766] dark:border-[#9EC4E8]/70 bg-[#E6EFF8] dark:bg-[#081A33]">
+                        <span className="w-11 shrink-0 flex items-center justify-center bg-[#103766] dark:bg-[#F4B942] text-white dark:text-[#081A33] font-mono text-xs font-bold">
+                          {sectionCode}
+                        </span>
+                        <h2 className="flex-1 min-w-0 px-3.5 py-3 font-display text-[15px] sm:text-[17px] font-extrabold tracking-tight text-[#0B2240] dark:text-[#F4F8FC] leading-[1.9] break-words">
+                          {section.category}
+                        </h2>
+                        <span className="px-3 flex items-center border-l border-[#103766] dark:border-[#9EC4E8]/70 font-mono text-[10px] font-bold text-[#103766]/80 dark:text-[#9EC4E8] tabular-nums shrink-0 whitespace-nowrap">
+                          {String(section.items.length).padStart(2, '0')} {section.items.length === 1 ? 'ITEM' : 'ITEMS'}
+                        </span>
+                      </div>
+
+                      {/* Continuous Border-Collapsed CAD Schedule Matrix (Full-Width when Single Item) */}
+                      <div
+                        className={`grid grid-cols-1 border-t border-l border-[#103766] dark:border-[#9EC4E8]/70 ${
+                          isSingleItem ? '' : 'md:grid-cols-2'
+                        }`}
+                      >
+                        {section.items.map((item, itemIdx) => {
+                          const qtyInCart = getItemCountInCart(item.id);
+                          const itemCode = `${sectionCode}-${String(itemIdx + 1).padStart(2, '0')}`;
+                          const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                          return (
+                            <article
+                              key={item.id}
+                              className={`border-r border-b border-[#103766] dark:border-[#9EC4E8]/70 bg-white/80 dark:bg-[#0D284A]/75 flex flex-col justify-between transition-colors ${
+                                item.isAvailable
+                                  ? 'hover:bg-white dark:hover:bg-[#12335C]'
+                                  : 'opacity-55'
+                              }`}
+                            >
+                              <div className="p-3.5 sm:p-4 flex items-start gap-3.5 sm:gap-4 flex-1">
+                                {/* Sharp Square Specimen Frame */}
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="relative shrink-0 w-24 h-24 sm:w-28 sm:h-28 p-1 border border-[#103766]/65 dark:border-[#9EC4E8]/60 bg-[#E6EFF8] dark:bg-[#081A33] cursor-pointer block"
+                                >
+                                  <div className="w-full h-full overflow-hidden bg-[#D5E3F2] dark:bg-[#153B6B]">
+                                    <FoodImage
+                                      src={item.imageUrl}
+                                      alt={item.name}
+                                      fallbackTitle={item.name}
+                                      className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-[1.06]"
+                                    />
+                                  </div>
+                                  <span className="absolute top-1 left-1 px-1 py-0.5 bg-[#0B2240]/90 dark:bg-[#F4B942] text-white dark:text-[#081A33] font-mono text-[8px] font-bold leading-none tabular-nums">
+                                    {itemCode}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="absolute bottom-1 right-1 px-1 py-0.5 bg-[#D94E1F] text-white font-mono text-[8.5px] font-bold leading-none tabular-nums">
+                                      -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                    </span>
+                                  )}
+                                </button>
+
+                                {/* Technical Copy Column (Unclipped Myanmar Spacing) */}
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="flex-1 min-w-0 text-left space-y-1.5 cursor-pointer block pb-1"
+                                >
+                                  {item.isPopular && (
+                                    <span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-[#D94E1F] dark:text-[#F4B942]">
+                                      {t.popularTag}
+                                    </span>
+                                  )}
+                                  <h3 className="font-display text-[15px] sm:text-base font-bold text-[#0B2240] dark:text-[#F4F8FC] leading-[1.75] break-words">
+                                    {item.name}
+                                  </h3>
+                                  {item.description && (
+                                    <p className="text-[12px] sm:text-[12.5px] text-[#355987] dark:text-[#BDD4EC] leading-[1.95] break-words pb-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </button>
+                              </div>
+
+                              {/* Flush Bottom Datum Bar */}
+                              <div className="border-t border-[#103766]/40 dark:border-[#9EC4E8]/40 bg-[#EBF2FA]/85 dark:bg-[#081A33]/85 flex items-stretch justify-between min-h-[40px]">
+                                <div className="px-3.5 py-2 flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-bold text-[#0B2240] dark:text-[#F4B942] tabular-nums">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[9.5px] line-through text-[#5A7EA6] dark:text-[#8FB0D1] tabular-nums">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-stretch border-l border-[#103766] dark:border-[#9EC4E8]/70 bg-[#103766] dark:bg-[#F4B942] text-white dark:text-[#081A33] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-10 flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                                      >
+                                        <Minus className="w-3.5 h-3.5" />
+                                      </button>
+                                      <span className="w-7 flex items-center justify-center font-mono text-xs font-bold tabular-nums border-x border-white/25 dark:border-[#081A33]/25">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-10 flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="px-4 border-l border-[#103766] dark:border-[#9EC4E8]/70 bg-[#D94E1F] hover:bg-[#BE4117] dark:bg-[#F4B942] dark:hover:bg-[#F8C864] text-white dark:text-[#081A33] font-mono text-[11px] font-bold tracking-[0.08em] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>ADD</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="px-3 flex items-center border-l border-[#103766]/35 dark:border-[#9EC4E8]/35 font-mono text-[10px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            ) : activeMenuDesign === 'platter' ? (
+              <div className="!mt-4 space-y-12 py-4 px-1 sm:px-2 bg-[#EEF0F2] dark:bg-[#14161A]">
+                {groupedSections.map((section) => (
+                  <section key={section.category} className="space-y-8">
+                    {/* Open Bare-Canvas Centered Heading (Myanmar-safe) */}
+                    <div className="text-center space-y-1.5 px-2">
+                      <div className="flex items-center justify-center gap-3">
+                        <span className="w-6 sm:w-10 h-px bg-[#BFC6CA] dark:bg-white/20 shrink-0" />
+                        <h2 className="font-display text-lg sm:text-[22px] font-extrabold tracking-tight text-[#122320] dark:text-[#F4F5F7] leading-[1.85] py-0.5 break-words">
+                          {section.category}
+                        </h2>
+                        <span className="w-6 sm:w-10 h-px bg-[#BFC6CA] dark:bg-white/20 shrink-0" />
+                      </div>
+                      <span className="block font-mono text-[10px] text-[#5C6964] dark:text-[#98A1AE] tabular-nums">
+                        {section.items.length} {section.items.length === 1 ? 'plate' : 'plates'}
+                      </span>
+                    </div>
+
+                    {/* Mobile: Cardless Alternating Left/Right Zig-Zag Floating Plates */}
+                    <div className="md:hidden space-y-8">
+                      {section.items.map((item, idx) => {
+                        const isReversed = idx % 2 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex items-center gap-4 ${
+                              isReversed ? 'flex-row-reverse text-right' : 'flex-row text-left'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            {/* Overhead Circular Ceramic Plate */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="relative w-32 h-32 shrink-0 rounded-full bg-white dark:bg-[#23272F] p-1.5 shadow-[0_14px_30px_rgba(18,35,32,0.13)] dark:shadow-[0_16px_34px_rgba(0,0,0,0.52)] cursor-pointer block"
+                            >
+                              <div className="w-full h-full rounded-full overflow-hidden bg-[#E2E6E9] dark:bg-[#313640]">
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.06]"
+                                />
+                              </div>
+                              {hasPromo && (
+                                <span
+                                  className={`absolute top-1 ${
+                                    isReversed ? 'left-1' : 'right-1'
+                                  } w-9 h-9 rounded-full bg-[#CE5A28] text-white font-mono text-[9.5px] font-bold flex items-center justify-center shadow-md tabular-nums`}
+                                >
+                                  -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Unboxed Canvas Copy & Action */}
+                            <div className="flex-1 min-w-0 space-y-2">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className={`block w-full space-y-1 cursor-pointer ${
+                                  isReversed ? 'text-right' : 'text-left'
+                                }`}
+                              >
+                                {item.isPopular && (
+                                  <span className="block text-[10px] font-bold text-[#CE5A28] dark:text-[#F07C4A]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[15.5px] font-extrabold text-[#122320] dark:text-[#F4F5F7] leading-[1.7] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12px] text-[#5C6964] dark:text-[#9FA8B5] leading-[1.9] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div
+                                className={`flex items-center gap-2.5 ${
+                                  isReversed ? 'justify-end' : 'justify-start'
+                                }`}
+                              >
+                                <div className="flex items-baseline gap-1.5 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-bold text-[#122320] dark:text-[#F4F5F7] tabular-nums">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[9.5px] line-through text-[#84908C] tabular-nums">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center bg-[#122320] dark:bg-[#F07C4A] text-white dark:text-[#14161A] rounded-full p-0.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-9 h-9 rounded-full bg-[#122320] hover:bg-[#CE5A28] dark:bg-[#F07C4A] dark:hover:bg-[#F49368] text-white dark:text-[#14161A] flex items-center justify-center shadow-sm active:scale-[0.95] transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[10.5px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop: Staggered 3-Column Floating Ceramic Plates (Zero Boxes!) */}
+                    <div className="hidden md:grid md:grid-cols-3 gap-x-8 gap-y-12 items-start">
+                      {section.items.map((item, idx) => {
+                        const isCenterDrop = idx % 3 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex flex-col items-center text-center space-y-4 ${
+                              isCenterDrop ? 'md:pt-12' : ''
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="relative w-44 h-44 lg:w-48 lg:h-48 rounded-full bg-white dark:bg-[#23272F] p-2.5 shadow-[0_18px_40px_rgba(18,35,32,0.14)] dark:shadow-[0_20px_46px_rgba(0,0,0,0.55)] cursor-pointer block transition-transform duration-300 hover:-translate-y-1"
+                            >
+                              <div className="w-full h-full rounded-full overflow-hidden bg-[#E2E6E9] dark:bg-[#313640]">
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-[1.06]"
+                                />
+                              </div>
+                              {hasPromo && (
+                                <span className="absolute top-2 right-2 w-10 h-10 rounded-full bg-[#CE5A28] text-white font-mono text-[10px] font-bold flex items-center justify-center shadow-md tabular-nums">
+                                  -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="max-w-[260px] space-y-1.5 cursor-pointer block"
+                            >
+                              {item.isPopular && (
+                                <span className="block text-[10.5px] font-bold text-[#CE5A28] dark:text-[#F07C4A]">
+                                  {t.popularTag}
+                                </span>
+                              )}
+                              <h3 className="font-display text-base font-extrabold text-[#122320] dark:text-[#F4F5F7] leading-[1.7] break-words">
+                                {item.name}
+                              </h3>
+                              {item.description && (
+                                <p className="text-xs text-[#5C6964] dark:text-[#9FA8B5] leading-[1.9] break-words pb-0.5">
+                                  {item.description}
+                                </p>
+                              )}
+                            </button>
+
+                            <div className="flex flex-col items-center gap-2.5">
+                              <div className="flex items-baseline gap-2">
+                                <span className="font-mono text-sm font-bold text-[#122320] dark:text-[#F4F5F7] tabular-nums">
+                                  {formatCurrency(
+                                    hasPromo ? item.promoPrice! : item.price,
+                                    restaurant.currency
+                                  )}
+                                </span>
+                                {hasPromo && (
+                                  <span className="font-mono text-[10px] line-through text-[#84908C] tabular-nums">
+                                    {formatCurrency(item.price, restaurant.currency)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {item.isAvailable ? (
+                                qtyInCart > 0 ? (
+                                  <div className="inline-flex items-center bg-[#122320] dark:bg-[#F07C4A] text-white dark:text-[#14161A] rounded-full p-0.5">
+                                    <button
+                                      type="button"
+                                      aria-label="Decrease"
+                                      onClick={() => decrementItemFromMenu(item.id)}
+                                      className="w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer"
+                                    >
+                                      <Minus className="w-3.5 h-3.5" />
+                                    </button>
+                                    <span className="w-6 text-center font-mono text-xs font-bold tabular-nums">
+                                      {qtyInCart}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      aria-label="Increase"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => addToCart(item, 1, '')}
+                                    className="px-4 py-1.5 rounded-full bg-[#122320] hover:bg-[#CE5A28] dark:bg-[#F07C4A] dark:hover:bg-[#F49368] text-white dark:text-[#14161A] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                    <span>Add</span>
+                                  </button>
+                                )
+                              ) : (
+                                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                                  {t.soldOutTag}
+                                </span>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'rail' ? (
+              /* Myanmar-Friendly Split Directory: Sticky Left Chapter Rail + Wide Open Editorial Rows */
+              <div className="!mt-4 flex flex-col md:flex-row gap-6 md:gap-8 items-start bg-[#F8FAFC] dark:bg-[#0D151C] border border-[#D4DFE8] dark:border-[#5BC0DE]/20 rounded-2xl p-4 sm:p-6">
+                {/* Sticky Desktop Chapter Index Rail */}
+                <aside className="hidden md:flex md:flex-col w-48 lg:w-52 shrink-0 md:sticky md:top-24 bg-[#EDF2F6] dark:bg-[#13202B] rounded-xl p-2.5 gap-1">
+                  <span className="px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-[0.14em] text-[#496375] dark:text-[#8DA6B8]">
+                    INDEX
+                  </span>
+                  {groupedSections.map((section, sectionIdx) => (
+                    <button
+                      key={section.category}
+                      type="button"
+                      onClick={() => {
+                        const target = document.getElementById(`rail-section-${sectionIdx}`);
+                        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white dark:hover:bg-[#1B2C3B] transition-colors flex items-start gap-2.5 cursor-pointer"
+                    >
+                      <span className="font-mono text-[11px] font-bold text-[#0B4F6C] dark:text-[#5BC0DE] leading-[1.85] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="text-[13px] font-semibold text-[#0F2433] dark:text-[#E8F1F6] leading-[1.85] break-words min-w-0">
+                        {section.category}
+                      </span>
+                    </button>
+                  ))}
+                </aside>
+
+                {/* Wide Spacious Single-Column Reading Stream */}
+                <div className="flex-1 min-w-0 w-full space-y-10">
+                  {groupedSections.map((section, sectionIdx) => (
+                    <section
+                      key={section.category}
+                      id={`rail-section-${sectionIdx}`}
+                      className="scroll-mt-28 space-y-2"
+                    >
+                      {/* Spacious Numbered Chapter Heading */}
+                      <div className="flex items-start gap-3 pb-3 border-b-2 border-[#0B4F6C] dark:border-[#5BC0DE]">
+                        <span className="font-mono text-sm font-bold text-[#0B4F6C] dark:text-[#5BC0DE] leading-[2.1] tabular-nums shrink-0">
+                          {String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <h2 className="flex-1 min-w-0 font-display text-lg sm:text-[21px] font-extrabold text-[#0F2433] dark:text-[#F4F8FB] leading-[1.85] break-words">
+                          {section.category}
+                        </h2>
+                        <span className="font-mono text-[11px] font-semibold text-[#496375] dark:text-[#8DA6B8] leading-[2.3] tabular-nums shrink-0 whitespace-nowrap">
+                          {section.items.length}
+                        </span>
+                      </div>
+
+                      {/* Generous Full-Width Open Horizontal Rows (Zero Card Boxes!) */}
+                      <div className="divide-y divide-[#DCE5ED] dark:divide-white/[0.08]">
+                        {section.items.map((item) => {
+                          const qtyInCart = getItemCountInCart(item.id);
+                          const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                          return (
+                            <article
+                              key={item.id}
+                              className={`py-4 sm:py-5 flex flex-col sm:flex-row sm:items-start gap-3.5 sm:gap-5 ${
+                                item.isAvailable ? '' : 'opacity-55'
+                              }`}
+                            >
+                              <div className="flex items-start gap-3.5 sm:gap-5 flex-1 min-w-0">
+                                {/* Landscape 4:3 Dish Photo */}
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="relative w-24 sm:w-36 aspect-[4/3] rounded-xl overflow-hidden bg-[#DCE7F0] dark:bg-[#1B2C3B] shrink-0 cursor-pointer block"
+                                >
+                                  <FoodImage
+                                    src={item.imageUrl}
+                                    alt={item.name}
+                                    fallbackTitle={item.name}
+                                    className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-[1.05]"
+                                  />
+                                  {hasPromo && (
+                                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#0B4F6C] dark:bg-[#5BC0DE] text-white dark:text-[#0D151C] font-mono text-[9px] font-bold leading-none tabular-nums">
+                                      -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                    </span>
+                                  )}
+                                </button>
+
+                                {/* Wide Unclipped Myanmar Title & Prose */}
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="flex-1 min-w-0 text-left space-y-1 cursor-pointer block"
+                                >
+                                  {item.isPopular && (
+                                    <span className="block text-[11px] font-bold text-[#0B4F6C] dark:text-[#5BC0DE]">
+                                      {t.popularTag}
+                                    </span>
+                                  )}
+                                  <h3 className="font-display text-[15.5px] sm:text-[18px] font-bold text-[#0F2433] dark:text-[#F4F8FB] leading-[1.75] break-words">
+                                    {item.name}
+                                  </h3>
+                                  {item.description && (
+                                    <p className="text-[12.5px] sm:text-[13.5px] text-[#496375] dark:text-[#9EB3C3] leading-[1.95] break-words pb-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </button>
+                              </div>
+
+                              {/* Clean Price & Action Column */}
+                              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2.5 sm:pt-1 shrink-0 sm:min-w-[120px]">
+                                <div className="flex sm:flex-col items-baseline sm:items-end gap-2 sm:gap-0.5">
+                                  <span className="font-mono text-sm sm:text-[15px] font-bold text-[#0F2433] dark:text-[#5BC0DE] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#7B92A3] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center bg-[#0B4F6C] dark:bg-[#5BC0DE] text-white dark:text-[#0D151C] rounded-lg p-0.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-8 h-8 rounded flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-3.5 h-3.5" />
+                                      </button>
+                                      <span className="w-6 text-center font-mono text-xs font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-8 h-8 rounded flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="min-h-[38px] px-4 rounded-lg bg-[#0B4F6C] hover:bg-[#083B52] dark:bg-[#5BC0DE] dark:hover:bg-[#7ED0E8] text-white dark:text-[#0D151C] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>Add</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </div>
+            ) : activeMenuDesign === 'folio' ? (
+              /* Myanmar-Friendly Widescreen Poster Story Layout: Full-Width Photos + Generous Caption Bands */
+              <div className="!mt-4 space-y-12 py-2">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-6">
+                    {/* Bold Double-Accent Wide Category Header */}
+                    <div className="space-y-2">
+                      <div className="flex items-start gap-3">
+                        <span className="font-mono text-base sm:text-lg font-bold text-[#6B2D5C] dark:text-[#D89BC6] leading-[1.95] tabular-nums shrink-0">
+                          {String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <h2 className="flex-1 min-w-0 font-display text-xl sm:text-[26px] font-extrabold text-[#1C1917] dark:text-[#F7F5F2] leading-[1.85] break-words">
+                          {section.category}
+                        </h2>
+                        <span className="font-mono text-xs font-semibold text-[#7A6A74] dark:text-[#A998A4] leading-[2.4] tabular-nums shrink-0 whitespace-nowrap">
+                          {section.items.length} {section.items.length === 1 ? 'dish' : 'dishes'}
+                        </span>
+                      </div>
+                      <div className="h-[3px] w-14 bg-[#6B2D5C] dark:bg-[#D89BC6]" />
+                      <div className="h-px w-full bg-[#E2DADE] dark:bg-white/[0.1] -mt-2" />
+                    </div>
+
+                    {/* Full-Width Widescreen Dish Plates (2 Spacious Wide Columns only on xl) */}
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 sm:gap-10">
+                      {section.items.map((item) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex flex-col gap-4 ${
+                              item.isAvailable ? '' : 'opacity-55'
+                            }`}
+                          >
+                            {/* Wide 16:9 / 21:10 Photo Showcase */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="relative aspect-[16/9] sm:aspect-[21/10] xl:aspect-[16/9] w-full rounded-[24px] overflow-hidden bg-[#ECE6E9] dark:bg-[#211C21] shadow-[0_10px_28px_rgba(28,25,23,0.08)] dark:shadow-[0_14px_34px_rgba(0,0,0,0.45)] cursor-pointer block group"
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full bg-[#6B2D5C] text-white font-mono text-xs font-bold leading-none tabular-nums shadow-md">
+                                  -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Borderless Full-Width Myanmar-Friendly Caption Band */}
+                            <div className="px-1 flex flex-col gap-3 flex-1 justify-between">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1.5 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block text-xs font-bold text-[#6B2D5C] dark:text-[#D89BC6]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-lg sm:text-[21px] font-extrabold text-[#1C1917] dark:text-[#F7F5F2] leading-[1.75] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[13px] sm:text-sm text-[#5E545A] dark:text-[#B5A8B0] leading-[1.95] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              {/* Spacious Action Baseline */}
+                              <div className="pt-3 border-t border-[#E5DFE2] dark:border-white/[0.1] flex items-center justify-between gap-4">
+                                <div className="flex items-baseline gap-2.5 min-w-0">
+                                  <span className="font-mono text-base sm:text-lg font-bold text-[#6B2D5C] dark:text-[#D89BC6] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-xs line-through text-[#8D8188] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center bg-[#6B2D5C] dark:bg-[#D89BC6] text-white dark:text-[#121114] rounded-full p-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-4 h-4" />
+                                      </button>
+                                      <span className="w-7 text-center font-mono text-sm font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="min-h-[42px] px-5 rounded-full bg-[#6B2D5C] hover:bg-[#532147] dark:bg-[#D89BC6] dark:hover:bg-[#E4B3D5] text-white dark:text-[#121114] text-xs sm:text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                      <span>Add</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'receipt' ? (
+              /* Myanmar-Friendly Perforated Tear-Off Kitchen Receipt Slip */
+              <div className="!mt-3 max-w-2xl mx-auto bg-[#FFFDF7] dark:bg-[#181A1E] border-x border-b border-dashed border-[#C7BEAA] dark:border-[#3A3F49] shadow-[0_12px_32px_rgba(30,28,26,0.08)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.48)]">
+                <div className="px-4 py-6 sm:px-7 sm:py-8 space-y-9">
+                  {groupedSections.map((section, sectionIdx) => (
+                    <section key={section.category} className="space-y-4">
+                      {/* Centered Double-Dashed Receipt Category Divider */}
+                      <div className="border-y border-dashed border-[#BFA88E] dark:border-[#3E434F] py-3 px-2 text-center space-y-0.5">
+                        <span className="block font-mono text-[9.5px] font-bold tracking-[0.22em] text-[#B33622] dark:text-[#E8B85C] tabular-nums">
+                          SECTION {String(sectionIdx + 1).padStart(2, '0')} · {section.items.length} {section.items.length === 1 ? 'ITEM' : 'ITEMS'}
+                        </span>
+                        <h2 className="font-display text-lg sm:text-[21px] font-extrabold text-[#1E1C1A] dark:text-[#F1EFEA] leading-[1.85] break-words">
+                          {section.category}
+                        </h2>
+                      </div>
+
+                      {/* Full-Width Dotted-Leader Order Slip Rows */}
+                      <div className="divide-y divide-dashed divide-[#D4CCB9] dark:divide-[#32363F]">
+                        {section.items.map((item, itemIdx) => {
+                          const qtyInCart = getItemCountInCart(item.id);
+                          const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                          return (
+                            <article
+                              key={item.id}
+                              className={`py-4 sm:py-5 flex items-start gap-3.5 sm:gap-4 ${
+                                item.isAvailable ? '' : 'opacity-55'
+                              }`}
+                            >
+                              {/* Compact Stamp-Framed Dish Photo */}
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 p-1 bg-[#F4EFE3] dark:bg-[#23262C] border border-[#CFC7B4] dark:border-[#3F444F] cursor-pointer block"
+                              >
+                                <div className="w-full h-full overflow-hidden bg-[#E5DEC9] dark:bg-[#2E323A]">
+                                  <FoodImage
+                                    src={item.imageUrl}
+                                    alt={item.name}
+                                    fallbackTitle={item.name}
+                                    className="w-full h-full object-cover object-center transition-transform duration-300 hover:scale-[1.06]"
+                                  />
+                                </div>
+                                {hasPromo && (
+                                  <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 bg-[#B33622] text-white font-mono text-[8.5px] font-bold leading-none tabular-nums">
+                                    -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                  </span>
+                                )}
+                              </button>
+
+                              {/* Spacious Unclipped Myanmar Slip Copy */}
+                              <div className="flex-1 min-w-0 space-y-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="w-full text-left space-y-1 cursor-pointer block"
+                                >
+                                  <div className="flex flex-wrap sm:flex-nowrap items-baseline gap-x-2 gap-y-0.5">
+                                    <span className="font-mono text-[10.5px] font-bold text-[#B33622] dark:text-[#E8B85C] tabular-nums shrink-0">
+                                      #{String(itemIdx + 1).padStart(2, '0')}
+                                    </span>
+                                    <h3 className="font-display text-[15px] sm:text-[16.5px] font-bold text-[#1E1C1A] dark:text-[#F1EFEA] leading-[1.75] break-words min-w-0">
+                                      {item.name}
+                                    </h3>
+                                    <span aria-hidden="true" className="hidden sm:block flex-1 border-b border-dotted border-[#C0B7A3] dark:border-white/25 mx-1 min-w-[20px]" />
+                                    <span className="hidden sm:inline font-mono text-[13.5px] font-bold text-[#1E1C1A] dark:text-[#E8B85C] tabular-nums whitespace-nowrap shrink-0">
+                                      {formatCurrency(
+                                        hasPromo ? item.promoPrice! : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                  </div>
+                                  {item.description && (
+                                    <p className="text-[12px] sm:text-[12.5px] text-[#5D554B] dark:text-[#AEACA4] leading-[1.95] break-words pb-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </button>
+
+                                <div className="flex items-center justify-between gap-3 pt-1">
+                                  <div className="flex items-baseline gap-2 min-w-0">
+                                    <span className="sm:hidden font-mono text-[13.5px] font-bold text-[#1E1C1A] dark:text-[#E8B85C] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(
+                                        hasPromo ? item.promoPrice! : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasPromo && (
+                                      <span className="font-mono text-[10px] line-through text-[#8D8576] dark:text-[#787670] tabular-nums whitespace-nowrap">
+                                        {formatCurrency(item.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                    {item.isPopular && (
+                                      <span className="font-mono text-[9.5px] font-bold text-[#B33622] dark:text-[#E8B85C] whitespace-nowrap">
+                                        {t.popularTag}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {item.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center bg-[#1E1C1A] dark:bg-[#E8B85C] text-[#FFFDF7] dark:text-[#181A1E] p-0.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(item.id)}
+                                          className="w-8 h-8 flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <span className="w-6 text-center font-mono text-xs font-bold tabular-nums">
+                                          {qtyInCart}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-8 h-8 flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="min-h-[36px] px-3.5 border border-[#1E1C1A] dark:border-[#E8B85C] bg-transparent hover:bg-[#B33622] hover:border-[#B33622] hover:text-white dark:text-[#E8B85C] dark:hover:bg-[#E8B85C] dark:hover:text-[#181A1E] text-[#1E1C1A] font-mono text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>ADD</span>
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="font-mono text-[10.5px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+
+                  {/* Classic Receipt End Stamp */}
+                  <div className="pt-4 border-t border-dashed border-[#C7BEAA] dark:border-[#3A3F49] text-center font-mono text-[10px] tracking-[0.2em] text-[#7D7569] dark:text-[#8E8C84]">
+                    *** THANK YOU · ENJOY YOUR MEAL ***
+                  </div>
+                </div>
+
+                {/* Bottom Perforated Accent Edge */}
+                <div
+                  aria-hidden="true"
+                  className="h-2 w-full bg-[repeating-linear-gradient(90deg,#1E1C1A_0,#1E1C1A_10px,transparent_10px,transparent_16px)] dark:bg-[repeating-linear-gradient(90deg,#E8B85C_0,#E8B85C_10px,transparent_10px,transparent_16px)] opacity-25"
+                />
+              </div>
+            ) : activeMenuDesign === 'showcase' ? (
+              /* Myanmar-Friendly Alternating 50/50 Full-Bleed Checkerboard Editorial Spreads */
+              <div className="!mt-4 space-y-10">
+                {groupedSections.map((section) => (
+                  <section key={section.category} className="space-y-4">
+                    {/* Crisp Solid Square Accent + Generous Full-Width Myanmar Heading */}
+                    <div className="flex items-start gap-3 pb-3 border-b border-[#17382F] dark:border-[#7CC2AC]/60 px-1">
+                      <span aria-hidden="true" className="w-3.5 h-3.5 bg-[#17382F] dark:bg-[#7CC2AC] mt-2.5 shrink-0" />
+                      <h2 className="flex-1 min-w-0 font-display text-xl sm:text-[25px] font-extrabold text-[#17382F] dark:text-[#EAF3F0] leading-[1.85] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-xs font-bold text-[#4B635C] dark:text-[#96B8AE] leading-[2.4] tabular-nums shrink-0 whitespace-nowrap">
+                        {String(section.items.length).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    {/* Seamless Zero-Gap Alternating 50/50 Checkerboard Rows */}
+                    <div className="border border-[#D4DBD6] dark:border-white/[0.1] divide-y divide-[#D4DBD6] dark:divide-white/[0.1]">
+                      {section.items.map((item, idx) => {
+                        const flipSide = idx % 2 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`grid grid-cols-1 md:grid-cols-2 items-stretch ${
+                              idx % 2 === 0
+                                ? 'bg-white dark:bg-[#171C1A]'
+                                : 'bg-[#F4F2EE] dark:bg-[#1C221F]'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            {/* Full-Bleed 50% Photo Panel */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative aspect-[16/10] md:aspect-auto md:min-h-[260px] w-full overflow-hidden bg-[#DCE3DF] dark:bg-[#24302C] cursor-pointer block group ${
+                                flipSide ? 'md:order-2' : 'md:order-1'
+                              }`}
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute top-4 left-4 px-2.5 py-1 bg-[#17382F] dark:bg-[#7CC2AC] text-white dark:text-[#121614] font-mono text-xs font-bold leading-none tabular-nums">
+                                  -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Generous 50% Myanmar-Friendly Typography Panel */}
+                            <div
+                              className={`p-5 sm:p-8 lg:p-10 flex flex-col justify-between gap-5 ${
+                                flipSide ? 'md:order-1' : 'md:order-2'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-2 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10.5px] font-bold tracking-[0.14em] text-[#17382F] dark:text-[#7CC2AC]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-lg sm:text-[22px] font-extrabold text-[#121E1A] dark:text-[#F2F6F4] leading-[1.75] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[13px] sm:text-sm text-[#4A5A55] dark:text-[#A9BCB6] leading-[1.95] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="pt-4 border-t border-[#D4DBD6] dark:border-white/[0.1] flex items-center justify-between gap-4">
+                                <div className="flex items-baseline gap-2.5 min-w-0">
+                                  <span className="font-mono text-base sm:text-lg font-bold text-[#17382F] dark:text-[#7CC2AC] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-xs line-through text-[#7B8B86] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center bg-[#17382F] dark:bg-[#7CC2AC] text-white dark:text-[#121614] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-9 h-9 flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                                      >
+                                        <Minus className="w-4 h-4" />
+                                      </button>
+                                      <span className="w-7 text-center font-mono text-sm font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-9 h-9 flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                                      >
+                                        <Plus className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="min-h-[42px] px-5 bg-[#17382F] hover:bg-[#102821] dark:bg-[#7CC2AC] dark:hover:bg-[#95D2BF] text-white dark:text-[#121614] text-xs sm:text-[13px] font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                      <span>Add</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'timeline' ? (
+              /* Myanmar-Friendly Vertical Tasting Path: Continuous Node Spine + Cardless Branched Entries */
+              <div className="!mt-4 py-4 px-1 sm:px-3 bg-[#F7F5F0] dark:bg-[#11121A]">
+                <div className="relative pl-9 sm:pl-12 space-y-12">
+                  {/* Continuous Vertical Storyline Spine */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[13px] sm:left-[17px] top-3 bottom-4 w-px bg-[#2D2A5E]/30 dark:bg-[#A7A4F2]/35"
+                  />
+
+                  {groupedSections.map((section, sectionIdx) => (
+                    <section key={section.category} className="relative space-y-6">
+                      {/* Solid Milestone Node + Unclipped Myanmar Chapter Heading */}
+                      <div className="relative flex items-start gap-3">
+                        <span className="absolute -left-9 sm:-left-12 top-1 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#2D2A5E] dark:bg-[#A7A4F2] text-[#F7F5F0] dark:text-[#11121A] font-mono text-[10.5px] sm:text-xs font-bold flex items-center justify-center shadow-sm tabular-nums ring-4 ring-[#F7F5F0] dark:ring-[#11121A]">
+                          {String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <div className="flex-1 min-w-0 flex items-start justify-between gap-3 border-b border-[#2D2A5E]/20 dark:border-[#A7A4F2]/20 pb-2.5">
+                          <h2 className="font-display text-lg sm:text-[23px] font-extrabold text-[#2D2A5E] dark:text-[#F2F1FF] leading-[1.85] break-words">
+                            {section.category}
+                          </h2>
+                          <span className="font-mono text-[11px] font-semibold text-[#575470] dark:text-[#A8A6BF] leading-[2.3] tabular-nums shrink-0 whitespace-nowrap">
+                            {section.items.length} {section.items.length === 1 ? 'stop' : 'stops'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Branched Open Dish Nodes (Zero Cards!) */}
+                      <div className="space-y-7">
+                        {section.items.map((item) => {
+                          const qtyInCart = getItemCountInCart(item.id);
+                          const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                          return (
+                            <article
+                              key={item.id}
+                              className={`relative flex flex-col-reverse sm:flex-row sm:items-start gap-3.5 sm:gap-6 pb-6 border-b border-dashed border-[#D8D3CA] dark:border-white/[0.08] last:border-b-0 last:pb-0 ${
+                                item.isAvailable ? '' : 'opacity-55'
+                              }`}
+                            >
+                              {/* Branch Connector Dot on the Spine */}
+                              <span
+                                aria-hidden="true"
+                                className="absolute -left-[29px] sm:-left-[37px] top-3.5 w-3 h-3 rounded-full bg-[#C46A2B] dark:bg-[#F2A365] ring-4 ring-[#F7F5F0] dark:ring-[#11121A]"
+                              />
+                              <span
+                                aria-hidden="true"
+                                className="hidden sm:block absolute -left-[24px] top-[19px] w-4 h-px bg-[#2D2A5E]/25 dark:bg-[#A7A4F2]/30"
+                              />
+
+                              {/* Open Wide Myanmar Dish Text */}
+                              <div className="flex-1 min-w-0 space-y-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="text-left space-y-1 cursor-pointer block w-full"
+                                >
+                                  {item.isPopular && (
+                                    <span className="block font-mono text-[10.5px] font-bold text-[#C46A2B] dark:text-[#F2A365]">
+                                      {t.popularTag}
+                                    </span>
+                                  )}
+                                  <h3 className="font-display text-[16px] sm:text-[19px] font-extrabold text-[#1E1C36] dark:text-[#F2F1FF] leading-[1.75] break-words">
+                                    {item.name}
+                                  </h3>
+                                  {item.description && (
+                                    <p className="text-[12.5px] sm:text-[13.5px] text-[#575470] dark:text-[#B4B2CA] leading-[1.95] break-words pb-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </button>
+
+                                <div className="flex items-center justify-between gap-3 pt-1">
+                                  <div className="flex items-baseline gap-2 min-w-0">
+                                    <span className="font-mono text-[14.5px] sm:text-base font-bold text-[#2D2A5E] dark:text-[#F2A365] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(
+                                        hasPromo ? item.promoPrice! : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasPromo && (
+                                      <span className="font-mono text-[10.5px] line-through text-[#8986A0] tabular-nums whitespace-nowrap">
+                                        {formatCurrency(item.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {item.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center bg-[#2D2A5E] dark:bg-[#A7A4F2] text-[#F7F5F0] dark:text-[#11121A] rounded-full p-0.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(item.id)}
+                                          className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <span className="w-6 text-center font-mono text-xs font-bold tabular-nums">
+                                          {qtyInCart}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="min-h-[38px] px-4 rounded-full bg-[#2D2A5E] hover:bg-[#C46A2B] dark:bg-[#A7A4F2] dark:hover:bg-[#F2A365] text-[#F7F5F0] dark:text-[#11121A] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>Add</span>
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Clean Right-Anchored Dish Photo */}
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="relative w-full sm:w-40 md:w-48 aspect-[16/9] sm:aspect-[4/3] rounded-2xl overflow-hidden bg-[#E5E0D6] dark:bg-[#1E1D30] shrink-0 cursor-pointer block group"
+                              >
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.05]"
+                                />
+                                {hasPromo && (
+                                  <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#C46A2B] text-white font-mono text-[10px] font-bold leading-none tabular-nums">
+                                    -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                  </span>
+                                )}
+                              </button>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+
+                  {/* End-of-Path Terminal Dot */}
+                  <div className="relative flex items-center gap-3 pt-1">
+                    <span className="absolute -left-[30px] sm:-left-[38px] w-3.5 h-3.5 rounded-full border-2 border-[#2D2A5E] dark:border-[#A7A4F2] bg-[#F7F5F0] dark:bg-[#11121A]" />
+                    <span className="font-mono text-[10.5px] font-semibold tracking-[0.18em] text-[#575470] dark:text-[#9693B0]">
+                      END OF MENU
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : activeMenuDesign === 'stack' ? (
+              /* Myanmar-Friendly Offset Collage: Curved Asymmetric Photos Overlapped by Floating Caption Slabs */
+              <div className="!mt-4 space-y-14 py-3 bg-[#F2EFE7] dark:bg-[#121214]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-8">
+                    {/* Sculptural Minimalist Category Bar */}
+                    <div className="px-1 sm:px-2 flex items-start gap-3">
+                      <span className="font-mono text-xs font-bold text-[#161618] dark:text-[#121214] bg-[#F2B84B] px-2 py-1 leading-none mt-2 shrink-0 tabular-nums">
+                        {String(sectionIdx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="flex-1 min-w-0 border-b-2 border-[#161618] dark:border-[#F2B84B] pb-2">
+                        <h2 className="font-display text-xl sm:text-[26px] font-extrabold text-[#161618] dark:text-[#F5F5F7] leading-[1.85] break-words">
+                          {section.category}
+                        </h2>
+                      </div>
+                    </div>
+
+                    {/* Alternating Overlapping Photo + Floating Caption Slabs */}
+                    <div className="space-y-10 sm:space-y-12">
+                      {section.items.map((item, idx) => {
+                        const isFlipped = idx % 2 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`relative flex flex-col md:items-center ${
+                              isFlipped ? 'md:flex-row-reverse' : 'md:flex-row'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            {/* Sweeping Asymmetric-Corner Photo */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative w-full md:w-[58%] aspect-[16/10] sm:aspect-[16/9] overflow-hidden bg-[#DDD6C6] dark:bg-[#232328] shadow-[0_12px_30px_rgba(22,22,24,0.12)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.48)] shrink-0 cursor-pointer block group ${
+                                isFlipped
+                                  ? 'rounded-tl-[40px] rounded-br-[40px]'
+                                  : 'rounded-tr-[40px] rounded-bl-[40px]'
+                              }`}
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
+                              />
+                              {hasPromo && (
+                                <span
+                                  className={`absolute top-4 ${
+                                    isFlipped ? 'right-4' : 'left-4'
+                                  } px-2.5 py-1 bg-[#161618] dark:bg-[#F2B84B] text-[#F2B84B] dark:text-[#121214] font-mono text-xs font-bold leading-none tabular-nums`}
+                                >
+                                  -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Physically Overlapping Floating Solid Caption Slab */}
+                            <div
+                              className={`relative z-10 -mt-8 mx-3 sm:mx-6 md:mt-0 md:mx-0 md:w-[48%] bg-white dark:bg-[#1E1E22] p-5 sm:p-7 shadow-[0_14px_34px_rgba(22,22,24,0.11)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.52)] flex flex-col justify-between gap-4 ${
+                                isFlipped ? 'md:-mr-14' : 'md:-ml-14'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1.5 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10.5px] font-bold tracking-[0.14em] text-[#A86D00] dark:text-[#F2B84B]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-lg sm:text-[21px] font-extrabold text-[#161618] dark:text-[#F5F5F7] leading-[1.75] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] sm:text-[13.5px] text-[#55524C] dark:text-[#B5B5BC] leading-[1.95] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="pt-3 border-t border-[#EAE4D7] dark:border-white/[0.1] flex items-center justify-between gap-3">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-base font-bold text-[#161618] dark:text-[#F2B84B] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-xs line-through text-[#8D877C] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center bg-[#161618] dark:bg-[#F2B84B] text-white dark:text-[#121214] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-9 h-9 flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                                      >
+                                        <Minus className="w-4 h-4" />
+                                      </button>
+                                      <span className="w-7 text-center font-mono text-sm font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-9 h-9 flex items-center justify-center hover:bg-black/15 cursor-pointer"
+                                      >
+                                        <Plus className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="min-h-[40px] px-4.5 bg-[#161618] hover:bg-[#A86D00] dark:bg-[#F2B84B] dark:hover:bg-[#F6C86C] text-white dark:text-[#121214] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                      <span>Add</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'palm' ? (
+              /* Mobile-First Thumb Dock: Airy Myanmar-Friendly Cards with Full-Width 44px Bottom Action Docks */
+              <div className="!mt-4 space-y-8 py-2 bg-[#F1F5F3] dark:bg-[#0C1210]">
+                {groupedSections.map((section) => (
+                  <section key={section.category} className="space-y-3.5">
+                    <div className="px-1 pb-2 border-b border-[#DCE4DF] dark:border-white/[0.09] flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-lg sm:text-[23px] font-extrabold text-[#113B30] dark:text-[#ECF6F2] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-xs font-semibold text-[#4D665E] dark:text-[#99B3A9] tabular-nums shrink-0 whitespace-nowrap">
+                        {section.items.length}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 items-stretch">
+                      {section.items.map((item) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`rounded-[24px] bg-white dark:bg-[#141D19] border border-[#DCE4DF] dark:border-white/[0.07] p-3.5 sm:p-4 flex flex-col gap-3.5 shadow-[0_2px_10px_rgba(17,59,48,0.04)] dark:shadow-none ${
+                              item.isAvailable ? '' : 'opacity-55'
+                            }`}
+                          >
+                            {/* Upper Content: Generous Unclipped Myanmar Copy + Chunky Right Squircle Photo */}
+                            <div className="flex items-start gap-3.5 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="flex-1 min-w-0 text-left space-y-1.5 cursor-pointer"
+                              >
+                                {(item.isPopular || hasPromo) && (
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold">
+                                    {item.isPopular && (
+                                      <span className="text-[#113B30] dark:text-[#9CE0C4]">
+                                        {t.popularTag}
+                                      </span>
+                                    )}
+                                    {item.isPopular && hasPromo && (
+                                      <span aria-hidden="true" className="text-[#93A69E]">·</span>
+                                    )}
+                                    {hasPromo && (
+                                      <span className="font-mono text-[#E05324] dark:text-[#FF8256] tabular-nums">
+                                        -{getItemDiscountPercent(item.price, item.promoPrice)}% off
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                                <h3 className="font-display text-[16px] sm:text-[17.5px] font-extrabold text-[#113B30] dark:text-[#ECF6F2] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] sm:text-[13px] text-[#4D665E] dark:text-[#99B3A9] leading-[1.9] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-[20px] overflow-hidden bg-[#E6ECE8] dark:bg-[#1E2B25] shrink-0 cursor-pointer block group"
+                              >
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.05]"
+                                />
+                              </button>
+                            </div>
+
+                            {/* Lower Full-Width Thumb Action Dock (44px+ hit targets!) */}
+                            <div className="mt-auto rounded-[18px] bg-[#EEF3F0] dark:bg-[#1B2621] p-1.5 pl-3.5 flex items-center justify-between gap-3">
+                              <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2 min-w-0">
+                                <span className="font-mono text-[15px] font-bold text-[#113B30] dark:text-[#ECF6F2] tabular-nums whitespace-nowrap">
+                                  {formatCurrency(
+                                    hasPromo ? item.promoPrice! : item.price,
+                                    restaurant.currency
+                                  )}
+                                </span>
+                                {hasPromo && (
+                                  <span className="font-mono text-[11px] line-through text-[#7B928A] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(item.price, restaurant.currency)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {item.isAvailable ? (
+                                qtyInCart > 0 ? (
+                                  <div className="inline-flex items-center rounded-[14px] bg-[#E05324] dark:bg-[#FF8256] text-white dark:text-[#0C1210] shrink-0">
+                                    <button
+                                      type="button"
+                                      aria-label="Decrease"
+                                      onClick={() => decrementItemFromMenu(item.id)}
+                                      className="w-11 h-11 rounded-l-[14px] flex items-center justify-center active:bg-black/15 cursor-pointer"
+                                    >
+                                      <Minus className="w-4 h-4" />
+                                    </button>
+                                    <span className="min-w-[28px] text-center font-mono text-sm font-bold tabular-nums">
+                                      {qtyInCart}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      aria-label="Increase"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-11 h-11 rounded-r-[14px] flex items-center justify-center active:bg-black/15 cursor-pointer"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => addToCart(item, 1, '')}
+                                    className="min-h-[44px] px-5 rounded-[14px] bg-[#E05324] hover:bg-[#C6451A] dark:bg-[#FF8256] dark:hover:bg-[#FF9670] text-white dark:text-[#0C1210] text-xs font-bold inline-flex items-center gap-1.5 active:scale-[0.97] transition-transform cursor-pointer shrink-0 whitespace-nowrap"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                    <span>Add</span>
+                                  </button>
+                                )
+                              ) : (
+                                <span className="min-h-[44px] px-3 inline-flex items-center text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                  {t.soldOutTag}
+                                </span>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'fold' ? (
+              /* Mobile-First Tab Sheet: Folder-Tab Sections, Full-Width Featured Lead Card & Bottom Tap Bars */
+              <div className="!mt-4 space-y-10 py-2 bg-[#F3F5FA] dark:bg-[#0E1119]">
+                {groupedSections.map((section, sectionIdx) => {
+                  const [leadItem, ...restItems] = section.items;
+                  return (
+                    <section key={section.category} className="space-y-4">
+                      {/* Folder-Tab Header anchored to 2px rule */}
+                      <div>
+                        <div className="inline-flex items-center gap-2 rounded-t-[14px] bg-[#1B3FCC] dark:bg-[#80A6FF] text-white dark:text-[#0E1119] px-3.5 py-1.5">
+                          <span className="font-mono text-[11px] font-bold tabular-nums">
+                            {String(sectionIdx + 1).padStart(2, '0')}
+                          </span>
+                          <span aria-hidden="true" className="opacity-45">·</span>
+                          <span className="font-mono text-[11px] font-semibold tabular-nums">
+                            {section.items.length} {section.items.length === 1 ? 'dish' : 'dishes'}
+                          </span>
+                        </div>
+                        <div className="border-t-2 border-[#1B3FCC] dark:border-[#80A6FF] pt-2.5 px-0.5">
+                          <h2 className="font-display text-xl sm:text-[25px] font-extrabold text-[#171E30] dark:text-[#F2F5FC] leading-[1.82] break-words">
+                            {section.category}
+                          </h2>
+                        </div>
+                      </div>
+
+                      {/* Featured First Dish: Full-Width Photo + Butter-Cream Apron + 48px Bottom Thumb CTA */}
+                      {leadItem && (() => {
+                        const qtyInCart = getItemCountInCart(leadItem.id);
+                        const hasPromo = hasValidPromoPrice(leadItem.price, leadItem.promoPrice);
+                        return (
+                          <article
+                            className={`rounded-[24px] overflow-hidden bg-[#FFF1C4] dark:bg-[#221F16] border border-[#E7D8A8] dark:border-[#413A26] flex flex-col ${
+                              leadItem.isAvailable ? '' : 'opacity-55'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(leadItem)}
+                              className="relative w-full aspect-[16/9] sm:aspect-[21/9] overflow-hidden bg-[#D9E0F2] dark:bg-[#20273B] block cursor-pointer group"
+                            >
+                              <FoodImage
+                                src={leadItem.imageUrl}
+                                alt={leadItem.name}
+                                fallbackTitle={leadItem.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-[10px] bg-[#1B3FCC] text-white font-mono text-xs font-bold leading-none tabular-nums">
+                                  -{getItemDiscountPercent(leadItem.price, leadItem.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className="p-4 sm:p-5 space-y-3.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(leadItem)}
+                                className="w-full text-left space-y-1.5 cursor-pointer block"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold text-[#1B3FCC] dark:text-[#80A6FF]">
+                                    {leadItem.isPopular ? t.popularTag : 'Featured'}
+                                  </span>
+                                  <div className="flex items-baseline gap-2">
+                                    {hasPromo && (
+                                      <span className="font-mono text-xs line-through text-[#6D695D] tabular-nums whitespace-nowrap">
+                                        {formatCurrency(leadItem.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                    <span className="font-mono text-base sm:text-lg font-extrabold text-[#171E30] dark:text-[#F5F7FC] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(
+                                        hasPromo ? leadItem.promoPrice! : leadItem.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                                <h3 className="font-display text-lg sm:text-[22px] font-extrabold text-[#171E30] dark:text-[#F5F7FC] leading-[1.72] break-words">
+                                  {leadItem.name}
+                                </h3>
+                                {leadItem.description && (
+                                  <p className="text-[13px] sm:text-sm text-[#434B61] dark:text-[#C5C9D6] leading-[1.92] break-words pb-0.5">
+                                    {leadItem.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              {/* Giant 48px Full-Width Bottom Tap Button / Stepper */}
+                              {leadItem.isAvailable ? (
+                                qtyInCart > 0 ? (
+                                  <div className="w-full min-h-[48px] rounded-[16px] bg-[#1B3FCC] dark:bg-[#80A6FF] text-white dark:text-[#0E1119] flex items-center justify-between px-1.5">
+                                    <button
+                                      type="button"
+                                      aria-label="Decrease"
+                                      onClick={() => decrementItemFromMenu(leadItem.id)}
+                                      className="w-12 h-11 rounded-[12px] flex items-center justify-center active:bg-black/15 cursor-pointer"
+                                    >
+                                      <Minus className="w-4 h-4" />
+                                    </button>
+                                    <span className="font-mono text-sm font-bold tabular-nums">
+                                      {qtyInCart} in cart
+                                    </span>
+                                    <button
+                                      type="button"
+                                      aria-label="Increase"
+                                      onClick={() => addToCart(leadItem, 1, '')}
+                                      className="w-12 h-11 rounded-[12px] flex items-center justify-center active:bg-black/15 cursor-pointer"
+                                    >
+                                      <Plus className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => addToCart(leadItem, 1, '')}
+                                    className="w-full min-h-[48px] rounded-[16px] bg-[#1B3FCC] hover:bg-[#1431A3] dark:bg-[#80A6FF] dark:hover:bg-[#99B8FF] text-white dark:text-[#0E1119] text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.985] transition-transform cursor-pointer"
+                                  >
+                                    <Plus className="w-4 h-4" />
+                                    <span>Add to Order</span>
+                                  </button>
+                                )
+                              ) : (
+                                <div className="w-full min-h-[44px] rounded-[14px] bg-black/5 dark:bg-white/5 flex items-center justify-center text-xs font-bold text-rose-600 dark:text-rose-400">
+                                  {t.soldOutTag}
+                                </div>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })()}
+
+                      {/* Remaining Dishes: Clean Left-Photo Rows + Full-Width Bottom Tap Bar */}
+                      {restItems.length > 0 && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
+                          {restItems.map((item) => {
+                            const qtyInCart = getItemCountInCart(item.id);
+                            const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                            return (
+                              <article
+                                key={item.id}
+                                className={`rounded-[22px] bg-white dark:bg-[#151A26] border border-[#DCE2F0] dark:border-white/[0.08] p-3.5 flex flex-col gap-3 ${
+                                  item.isAvailable ? '' : 'opacity-55'
+                                }`}
+                              >
+                                <div className="flex items-start gap-3.5 flex-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDishSheet(item)}
+                                    className="relative w-[96px] h-[96px] rounded-[18px] overflow-hidden bg-[#E5EAF5] dark:bg-[#20273B] shrink-0 cursor-pointer block group"
+                                  >
+                                    <FoodImage
+                                      src={item.imageUrl}
+                                      alt={item.name}
+                                      fallbackTitle={item.name}
+                                      className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.05]"
+                                    />
+                                    {hasPromo && (
+                                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-[#1B3FCC] text-white font-mono text-[10px] font-bold leading-none tabular-nums">
+                                        -{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                      </span>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => openDishSheet(item)}
+                                    className="flex-1 min-w-0 text-left space-y-1 cursor-pointer"
+                                  >
+                                    {item.isPopular && (
+                                      <span className="block text-[11px] font-bold text-[#1B3FCC] dark:text-[#80A6FF]">
+                                        {t.popularTag}
+                                      </span>
+                                    )}
+                                    <h3 className="font-display text-[15.5px] sm:text-[17px] font-extrabold text-[#171E30] dark:text-[#F5F7FC] leading-[1.74] break-words">
+                                      {item.name}
+                                    </h3>
+                                    {item.description && (
+                                      <p className="text-[12.5px] text-[#55607A] dark:text-[#9AA5BF] leading-[1.9] break-words pb-0.5">
+                                        {item.description}
+                                      </p>
+                                    )}
+                                  </button>
+                                </div>
+
+                                {/* Split Full-Width Bottom Tap Bar */}
+                                <div className="mt-auto pt-2.5 border-t border-[#E6EAF4] dark:border-white/[0.08] flex items-center justify-between gap-3">
+                                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2 min-w-0">
+                                    <span className="font-mono text-[15px] font-bold text-[#1B3FCC] dark:text-[#80A6FF] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(
+                                        hasPromo ? item.promoPrice! : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasPromo && (
+                                      <span className="font-mono text-[11px] line-through text-[#8792AB] tabular-nums whitespace-nowrap">
+                                        {formatCurrency(item.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {item.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center rounded-[12px] bg-[#1B3FCC] dark:bg-[#80A6FF] text-white dark:text-[#0E1119] shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(item.id)}
+                                          className="w-11 h-11 rounded-l-[12px] flex items-center justify-center active:bg-black/15 cursor-pointer"
+                                        >
+                                          <Minus className="w-4 h-4" />
+                                        </button>
+                                        <span className="min-w-[26px] text-center font-mono text-sm font-bold tabular-nums">
+                                          {qtyInCart}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-11 h-11 rounded-r-[12px] flex items-center justify-center active:bg-black/15 cursor-pointer"
+                                        >
+                                          <Plus className="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="min-h-[44px] px-5 rounded-[12px] bg-[#1B3FCC] hover:bg-[#1431A3] dark:bg-[#80A6FF] dark:hover:bg-[#99B8FF] text-white dark:text-[#0E1119] text-xs font-bold inline-flex items-center gap-1.5 active:scale-[0.97] transition-transform cursor-pointer shrink-0 whitespace-nowrap"
+                                      >
+                                        <Plus className="w-4 h-4" />
+                                        <span>Add</span>
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="min-h-[44px] px-2 inline-flex items-center text-xs font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : activeMenuDesign === 'arch' ? (
+              /* Gallery-Grade Archway: Cardless Sculpted Roman Arches & Delicate Hairline + Rings */
+              <div className="!mt-4 space-y-14 py-4 bg-[#F7F4F0] dark:bg-[#0E1411]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-9">
+                    {/* Whisper-Thin Centered Monograph Chapter Heading */}
+                    <div className="text-center space-y-1.5 px-2">
+                      <div className="flex items-center justify-center gap-3">
+                        <span className="h-px w-8 bg-[#D4CCC0] dark:bg-white/[0.16]" />
+                        <span className="font-mono text-[10.5px] tracking-[0.18em] text-[#A5594B] dark:text-[#E0A294] tabular-nums">
+                          {String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="h-px w-8 bg-[#D4CCC0] dark:bg-white/[0.16]" />
+                      </div>
+                      <h2 className="font-display text-xl sm:text-[26px] font-bold text-[#26332B] dark:text-[#F2EEE7] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                    </div>
+
+                    {/* Alternating Open-Canvas Arches on Mobile → Serene 2/3-Col Gallery on Desktop */}
+                    <div className="flex flex-col gap-11 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-x-8 md:gap-y-12 items-stretch">
+                      {section.items.map((item, idx) => {
+                        const isOffsetRight = idx % 2 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex flex-col w-[88%] md:w-full ${
+                              isOffsetRight ? 'ml-auto md:ml-0' : 'mr-auto md:mr-0'
+                            } ${item.isAvailable ? '' : 'opacity-50'}`}
+                          >
+                            {/* Sculpted Roman Arch Photo Frame */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="relative w-full aspect-[4/5] rounded-t-full rounded-b-[14px] overflow-hidden bg-[#E6E0D7] dark:bg-[#19231E] cursor-pointer block group"
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute bottom-3 left-3 px-2 py-0.5 bg-[#F7F4F0]/92 dark:bg-[#0E1411]/90 text-[#A5594B] dark:text-[#E0A294] font-mono text-[10px] font-semibold tracking-wider tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Cardless Poetic Typography Directly on Canvas */}
+                            <div className="pt-4 px-1 flex-1 flex flex-col">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] tracking-[0.14em] text-[#A5594B] dark:text-[#E0A294]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[17px] sm:text-[18.5px] font-bold text-[#26332B] dark:text-[#F2EEE7] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#5D685F] dark:text-[#AEB7AF] leading-[1.94] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              {/* Delicate Hairline Rule + Refined Circular + Trigger */}
+                              <div className="mt-auto pt-3 border-t border-[#DFD9D0] dark:border-white/[0.1] flex items-center justify-between gap-3">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-semibold text-[#26332B] dark:text-[#F2EEE7] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[11px] line-through text-[#8E8980] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center rounded-full border border-[#26332B] dark:border-[#E0A294] text-[#26332B] dark:text-[#E0A294] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#26332B]/10 dark:hover:bg-[#E0A294]/15 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[20px] text-center font-mono text-[11.5px] font-semibold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#26332B]/10 dark:hover:bg-[#E0A294]/15 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-8 h-8 rounded-full border border-[#26332B]/45 dark:border-[#F2EEE7]/45 text-[#26332B] dark:text-[#F2EEE7] hover:bg-[#26332B] hover:border-[#26332B] hover:text-[#F7F4F0] dark:hover:bg-[#E0A294] dark:hover:border-[#E0A294] dark:hover:text-[#0E1411] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'film' ? (
+              /* Gallery Contact Sheet: Sharp 35mm Exhibition Plates & Minimal Underlined Add Links */
+              <div className="!mt-4 space-y-12 py-3 bg-[#FBFBF9] dark:bg-[#070707]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-6">
+                    {/* Stark Fine-Rule Exhibition Index Header */}
+                    <div className="border-t border-[#111110] dark:border-white/[0.75] pt-2.5 px-0.5 flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-lg sm:text-[24px] font-extrabold tracking-tight text-[#111110] dark:text-[#F3F3EF] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-[10.5px] tracking-[0.1em] text-[#6C6C66] dark:text-[#8E8E87] tabular-nums shrink-0 whitespace-nowrap">
+                        ROLL {String(sectionIdx + 1).padStart(2, '0')} · {section.items.length}
+                      </span>
+                    </div>
+
+                    {/* Rhythmic Asymmetric Contact Sheet: Wide Hero Plate + Portrait Diptych Rows */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-9">
+                      {section.items.map((item, idx) => {
+                        const isWidePlate = idx % 3 === 0;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        const frameCode = `${String(sectionIdx + 1).padStart(2, '0')}-${String(idx + 1).padStart(2, '0')}`;
+
+                        if (isWidePlate) {
+                          return (
+                            <article
+                              key={item.id}
+                              className={`md:col-span-2 space-y-2.5 pb-6 border-b border-[#111110]/12 dark:border-white/[0.1] ${
+                                item.isAvailable ? '' : 'opacity-50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between px-0.5 font-mono text-[10px] tracking-[0.12em] text-[#6C6C66] dark:text-[#8E8E87]">
+                                <span className="tabular-nums">{frameCode}</span>
+                                <span className={item.isPopular ? 'text-[#C83226] dark:text-[#EF5A4D] font-semibold' : ''}>
+                                  {item.isPopular ? t.popularTag : hasPromo ? `−${getItemDiscountPercent(item.price, item.promoPrice)}%` : 'PLATE'}
+                                </span>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="relative w-full aspect-[16/10] sm:aspect-[21/9] bg-[#EAEAE4] dark:bg-[#171716] overflow-hidden cursor-pointer block group"
+                              >
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                                />
+                              </button>
+
+                              <div className="px-0.5 pt-1 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="flex-1 min-w-0 text-left space-y-1 cursor-pointer"
+                                >
+                                  <h3 className="font-display text-[17.5px] sm:text-[21px] font-bold text-[#111110] dark:text-[#F3F3EF] leading-[1.74] break-words">
+                                    {item.name}
+                                  </h3>
+                                  {item.description && (
+                                    <p className="text-[12.5px] sm:text-[13px] text-[#575752] dark:text-[#A4A49D] leading-[1.92] break-words max-w-2xl pb-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </button>
+
+                                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-0.5">
+                                  <div className="flex items-baseline gap-2">
+                                    <span className="font-mono text-[13.5px] font-semibold text-[#111110] dark:text-[#F3F3EF] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(
+                                        hasPromo ? item.promoPrice! : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasPromo && (
+                                      <span className="font-mono text-[11px] line-through text-[#8E8E87] tabular-nums whitespace-nowrap">
+                                        {formatCurrency(item.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {item.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center gap-2 font-mono text-xs text-[#C83226] dark:text-[#EF5A4D]">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(item.id)}
+                                          className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                        >
+                                          <Minus className="w-3 h-3" />
+                                        </button>
+                                        <span className="font-bold tabular-nums">{qtyInCart}</span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="text-xs font-semibold text-[#111110] dark:text-[#F3F3EF] hover:text-[#C83226] dark:hover:text-[#EF5A4D] underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                                      >
+                                        + Add
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="text-[11px] text-[#C83226] dark:text-[#EF5A4D]">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        }
+
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex items-start gap-4 pb-6 border-b border-[#111110]/12 dark:border-white/[0.1] ${
+                              item.isAvailable ? '' : 'opacity-50'
+                            }`}
+                          >
+                            {/* Sharp 3:4 Portrait Darkroom Print */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="relative w-[108px] sm:w-[128px] aspect-[3/4] bg-[#EAEAE4] dark:bg-[#171716] overflow-hidden shrink-0 cursor-pointer block group"
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute top-1.5 left-1.5 bg-[#C83226] text-white font-mono text-[9.5px] font-bold px-1.5 py-0.5 leading-none tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between gap-3 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.12em] text-[#6C6C66] dark:text-[#8E8E87]">
+                                  <span className="tabular-nums">{frameCode}</span>
+                                  {item.isPopular && (
+                                    <span className="text-[#C83226] dark:text-[#EF5A4D] font-semibold">
+                                      · {t.popularTag}
+                                    </span>
+                                  )}
+                                </div>
+                                <h3 className="font-display text-[16px] sm:text-[17.5px] font-bold text-[#111110] dark:text-[#F3F3EF] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#575752] dark:text-[#A4A49D] leading-[1.9] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#111110]/10 dark:border-white/[0.08]">
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-mono text-[13px] font-semibold text-[#111110] dark:text-[#F3F3EF] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10px] line-through text-[#8E8E87] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#C83226] dark:text-[#EF5A4D] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="font-bold tabular-nums">{qtyInCart}</span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="text-xs font-semibold text-[#111110] dark:text-[#F3F3EF] hover:text-[#C83226] dark:hover:text-[#EF5A4D] underline underline-offset-4 cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      + Add
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] text-[#C83226] dark:text-[#EF5A4D] shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'linen' ? (
+              /* Booklet Spread: Open Cookbook Two-Page Rows with Vertical Spine Crease & Matted Plates */
+              <div className="!mt-4 space-y-12 py-3 bg-[#F6F2E9] dark:bg-[#14110E] px-1 sm:px-2">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-6">
+                    {/* Chapter Heading in Double-Line Book Rule */}
+                    <div className="border-y border-[#CFC5B3] dark:border-white/[0.14] py-2.5 flex items-baseline justify-between gap-3">
+                      <div className="flex items-baseline gap-2.5 min-w-0">
+                        <span className="font-mono text-[11px] tracking-[0.14em] text-[#5E7261] dark:text-[#9EB5A1] tabular-nums shrink-0">
+                          CH.{String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <h2 className="font-display text-lg sm:text-[23px] font-bold text-[#2E2119] dark:text-[#F4EEE3] leading-[1.82] break-words">
+                          {section.category}
+                        </h2>
+                      </div>
+                      <span className="font-mono text-[10.5px] text-[#7D6E5F] dark:text-[#9B8F80] tabular-nums shrink-0">
+                        {section.items.length}
+                      </span>
+                    </div>
+
+                    {/* Alternating Open-Page Cookbook Spreads */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7">
+                      {section.items.map((item, idx) => {
+                        const isPlateLeft = idx % 2 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`border border-[#DDD4C4] dark:border-white/[0.1] bg-[#FAF7F1] dark:bg-[#191511] p-3.5 sm:p-4 grid items-stretch gap-3.5 ${
+                              isPlateLeft
+                                ? 'grid-cols-[106px_1px_1fr] sm:grid-cols-[124px_1px_1fr]'
+                                : 'grid-cols-[1fr_1px_106px] sm:grid-cols-[1fr_1px_124px]'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            {/* Copy Page */}
+                            <div
+                              className={`flex flex-col justify-between gap-3 min-w-0 ${
+                                isPlateLeft ? 'order-3' : 'order-1'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.12em] text-[#5E7261] dark:text-[#9EB5A1]">
+                                  <span className="tabular-nums">p. {String(idx + 1).padStart(2, '0')}</span>
+                                  {item.isPopular && (
+                                    <span className="font-semibold text-[#8A5A2B] dark:text-[#DFB384]">
+                                      · {t.popularTag}
+                                    </span>
+                                  )}
+                                </div>
+                                <h3 className="font-display text-[15.5px] sm:text-[17px] font-bold text-[#2E2119] dark:text-[#F4EEE3] leading-[1.75] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12px] sm:text-[12.5px] text-[#665649] dark:text-[#B9AD9E] leading-[1.92] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="pt-2 border-t border-dotted border-[#CFC5B3] dark:border-white/[0.14] flex items-center justify-between gap-2">
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-mono text-[13px] font-bold text-[#2E2119] dark:text-[#EFE8DC] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10px] line-through text-[#948675] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center gap-1.5 border border-[#5E7261] dark:border-[#9EB5A1] px-1.5 py-0.5 font-mono text-[11px] text-[#2E2119] dark:text-[#EFE8DC] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-5 h-5 flex items-center justify-center hover:opacity-60 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="font-bold tabular-nums">{qtyInCart}</span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-5 h-5 flex items-center justify-center hover:opacity-60 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="font-mono text-[11px] font-semibold text-[#5E7261] dark:text-[#9EB5A1] hover:text-[#2E2119] dark:hover:text-[#F4EEE3] underline underline-offset-4 cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      + Add
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Vertical Hairline Book Spine Crease */}
+                            <div
+                              aria-hidden="true"
+                              className="order-2 w-px bg-[#DFD6C6] dark:bg-white/[0.1]"
+                            />
+
+                            {/* Matted Book-Plate Photo Page */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative self-center bg-white dark:bg-[#221D18] p-1.5 border border-[#DFD6C6] dark:border-white/[0.08] cursor-pointer block group ${
+                                isPlateLeft ? 'order-1' : 'order-3'
+                              }`}
+                            >
+                              <div className="aspect-[4/5] w-full overflow-hidden bg-[#E5DDD0] dark:bg-[#2D261F]">
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                                />
+                              </div>
+                              {hasPromo && (
+                                <span className="absolute bottom-2.5 left-2.5 bg-[#2E2119]/90 dark:bg-[#EFE8DC] text-[#F6F2E9] dark:text-[#14110E] font-mono text-[9.5px] font-bold px-1.5 py-0.5 leading-none tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'prism' ? (
+              /* Ribbon Zine: Borderless Soft-Tinted Color Bands & Gently Tilted Framed Photos */
+              <div className="!mt-4 space-y-10 py-2 bg-[#FAF9F5] dark:bg-[#0F0D1A]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-4">
+                    <div className="px-1.5 flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-xl sm:text-[26px] font-extrabold text-[#1E1938] dark:text-[#F5F3FA] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-xs font-semibold text-[#DF4A4A] dark:text-[#FF7878] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 items-stretch">
+                      {section.items.map((item, idx) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        const bandTone =
+                          idx % 3 === 0
+                            ? 'bg-[#DDF2EE] dark:bg-[#162928]'
+                            : idx % 3 === 1
+                              ? 'bg-[#EFEBF7] dark:bg-[#1B1730]'
+                              : 'bg-[#FBEAE7] dark:bg-[#29191D]';
+                        const tiltClass =
+                          idx % 2 === 0
+                            ? 'rotate-[-1.5deg] group-hover:rotate-0'
+                            : 'rotate-[1.5deg] group-hover:rotate-0';
+                        return (
+                          <article
+                            key={item.id}
+                            className={`rounded-[24px] ${bandTone} p-4 sm:p-5 flex items-start gap-4 ${
+                              idx % 2 === 1 ? 'flex-row-reverse' : 'flex-row'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            {/* Gently Tilted White-Bordered Instant Photo */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative w-[104px] sm:w-[122px] aspect-square bg-white dark:bg-[#0F0D1A]/80 p-1.5 rounded-[18px] shadow-[0_8px_18px_rgba(30,25,56,0.1)] dark:shadow-[0_10px_22px_rgba(0,0,0,0.35)] shrink-0 cursor-pointer block group transition-transform duration-300 ${tiltClass}`}
+                            >
+                              <div className="w-full h-full rounded-[13px] overflow-hidden bg-black/10">
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center"
+                                />
+                              </div>
+                              {hasPromo && (
+                                <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-[#DF4A4A] text-white font-mono text-[9.5px] font-bold leading-none tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] font-bold tracking-[0.12em] text-[#DF4A4A] dark:text-[#FF7878]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[16px] sm:text-[17.5px] font-extrabold text-[#1E1938] dark:text-[#F5F3FA] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#4B4661] dark:text-[#BDB8CF] leading-[1.9] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="flex items-center justify-between gap-2 pt-1">
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-mono text-[14px] font-bold text-[#1E1938] dark:text-[#F5F3FA] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#7B7591] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center rounded-full bg-[#1E1938] dark:bg-[#FF7878] text-white dark:text-[#0F0D1A] px-0.5 shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[18px] text-center font-mono text-[11.5px] font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-8 h-8 rounded-full bg-[#1E1938] hover:bg-[#DF4A4A] dark:bg-[#FF7878] dark:hover:bg-[#FF9292] text-white dark:text-[#0F0D1A] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] font-bold text-[#DF4A4A] dark:text-[#FF7878] shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'pane' ? (
+              /* Window Pane: Architectural Crosshair Rules & Opposite-Curve Leaf-Drop Photos */
+              <div className="!mt-4 space-y-12 py-3 bg-[#F4F2EE] dark:bg-[#0D1413]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-2">
+                    <div className="border-b-2 border-[#1F5652] dark:border-[#7EC2BA] pb-2 px-1 flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-xl sm:text-[25px] font-bold text-[#3C2E24] dark:text-[#F1EDE6] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-[11px] font-semibold text-[#1F5652] dark:text-[#7EC2BA] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')} · {section.items.length}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 border-b border-[#D8D1C6] dark:border-white/[0.1] divide-[#D8D1C6] dark:divide-white/[0.1]">
+                      {section.items.map((item, idx) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        const isRightCurve = idx % 2 === 1;
+                        return (
+                          <article
+                            key={item.id}
+                            className={`py-5 px-1 sm:px-4 md:border-b md:border-[#D8D1C6] md:dark:border-white/[0.1] ${
+                              idx % 2 === 0 ? 'md:border-r md:border-[#D8D1C6] md:dark:border-white/[0.1]' : ''
+                            } flex items-start gap-4 ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block text-[10.5px] font-semibold tracking-[0.12em] text-[#1F5652] dark:text-[#7EC2BA]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[16px] sm:text-[17.5px] font-bold text-[#3C2E24] dark:text-[#F1EDE6] leading-[1.75] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#66584D] dark:text-[#AEB7B5] leading-[1.92] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="flex items-center justify-between gap-2 pt-1">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-bold text-[#3C2E24] dark:text-[#F1EDE6] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#928578] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center rounded-full border border-[#1F5652] dark:border-[#7EC2BA] text-[#1F5652] dark:text-[#7EC2BA] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#1F5652]/10 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[18px] text-center font-mono text-[11.5px] font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#1F5652]/10 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-8 h-8 rounded-full border border-[#1F5652]/55 dark:border-[#7EC2BA]/55 text-[#1F5652] dark:text-[#7EC2BA] hover:bg-[#1F5652] hover:text-white dark:hover:bg-[#7EC2BA] dark:hover:text-[#0D1413] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" strokeWidth={1.85} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Sculpted Leaf-Curve Photo Pane */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative w-[104px] h-[112px] sm:w-[116px] sm:h-[124px] overflow-hidden bg-[#DFD8CE] dark:bg-[#1A2927] shrink-0 cursor-pointer block group ${
+                                isRightCurve
+                                  ? 'rounded-tr-[36px] rounded-bl-[36px] rounded-tl-[6px] rounded-br-[6px]'
+                                  : 'rounded-tl-[36px] rounded-br-[36px] rounded-tr-[6px] rounded-bl-[6px]'
+                              }`}
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute top-2 left-2 bg-[#1F5652] text-white font-mono text-[9.5px] font-bold px-1.5 py-0.5 leading-none tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'stamp' ? (
+              /* Postcard Correspondence: Open Airmail Stationery Rows & Perforated Postage-Stamp Photos */
+              <div className="!mt-4 space-y-11 py-3 bg-[#F8F5EE] dark:bg-[#0E1420] px-1 sm:px-2">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-2">
+                    <div className="border-b border-dashed border-[#BFC8D8] dark:border-white/[0.18] pb-2.5 flex items-baseline justify-between gap-3">
+                      <div className="flex items-baseline gap-2.5 min-w-0">
+                        <span className="font-mono text-[10.5px] tracking-[0.14em] text-[#B83B3B] dark:text-[#EE8282] tabular-nums shrink-0">
+                          §{String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <h2 className="font-display text-lg sm:text-[24px] font-bold text-[#1E325C] dark:text-[#F2ECE0] leading-[1.82] break-words">
+                          {section.category}
+                        </h2>
+                      </div>
+                      <span className="font-mono text-[10.5px] text-[#6E7A94] dark:text-[#96A2BC] tabular-nums shrink-0">
+                        {section.items.length}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-8 divide-y md:divide-y-0 divide-dashed divide-[#C7D0DF] dark:divide-white/[0.12]">
+                      {section.items.map((item, idx) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        const isStampRight = idx % 2 === 1;
+                        return (
+                          <article
+                            key={item.id}
+                            className={`py-5 md:border-b md:border-dashed md:border-[#C7D0DF] md:dark:border-white/[0.12] flex items-start gap-4 ${
+                              isStampRight ? 'flex-row-reverse' : 'flex-row'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            {/* Perforated Vintage Stamp-Framed Photo */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative w-[96px] sm:w-[108px] p-1 bg-white dark:bg-[#161F31] border border-dashed border-[#B6C0D2] dark:border-[#9EB4DC]/35 shrink-0 cursor-pointer block group transition-transform duration-300 hover:rotate-0 ${
+                                isStampRight ? 'rotate-[1.5deg]' : 'rotate-[-1.5deg]'
+                              }`}
+                            >
+                              <div className="aspect-square w-full overflow-hidden bg-[#DFE4ED] dark:bg-[#233049]">
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center"
+                                />
+                              </div>
+                              {hasPromo && (
+                                <span className="absolute -bottom-1.5 -right-1.5 bg-[#B83B3B] text-white font-mono text-[9px] font-bold px-1.5 py-0.5 leading-none tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] tracking-[0.14em] text-[#B83B3B] dark:text-[#EE8282]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[16px] sm:text-[17.5px] font-bold text-[#1E325C] dark:text-[#F2ECE0] leading-[1.75] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#4C5873] dark:text-[#B9C2D4] leading-[1.92] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-dotted border-[#D2D8E3] dark:border-white/[0.1]">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-bold text-[#1E325C] dark:text-[#F2ECE0] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#8591A8] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center gap-1.5 font-mono text-xs text-[#B83B3B] dark:text-[#EE8282] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="font-bold tabular-nums">{qtyInCart}</span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="font-mono text-[11px] font-semibold text-[#1E325C] dark:text-[#F2ECE0] hover:text-[#B83B3B] dark:hover:text-[#EE8282] underline underline-offset-4 cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      + Add
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] text-[#B83B3B] dark:text-[#EE8282] shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'steps' ? (
+              /* Staircase: Architectural Stepped Offset Cards with Flat Color Shadows & Big Step Numerals */
+              <div className="!mt-4 space-y-12 py-3 bg-[#FAF9F7] dark:bg-[#0F1117] px-1">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-6">
+                    <div className="flex items-end justify-between gap-3 border-b-2 border-[#182138] dark:border-[#F4F2EC]/75 pb-2">
+                      <h2 className="font-display text-xl sm:text-[26px] font-extrabold text-[#182138] dark:text-[#F4F2EC] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-xs font-bold text-[#D96B38] dark:text-[#F29A6E] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-8">
+                      {section.items.map((item, idx) => {
+                        const stepMod = idx % 3;
+                        const indentClass =
+                          stepMod === 0
+                            ? 'mr-auto'
+                            : stepMod === 1
+                              ? 'mx-auto'
+                              : 'ml-auto';
+                        const shadowClass =
+                          idx % 2 === 0
+                            ? 'shadow-[5px_5px_0_#D96B38] dark:shadow-[5px_5px_0_#F29A6E]'
+                            : 'shadow-[5px_5px_0_#182138] dark:shadow-[5px_5px_0_#F4F2EC]/80';
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`w-[93%] md:w-full ${indentClass} ${
+                              idx % 2 === 1 ? 'md:mt-6' : ''
+                            } bg-white dark:bg-[#181B24] border border-[#182138] dark:border-[#F4F2EC]/65 ${shadowClass} p-3.5 sm:p-4 flex items-start gap-3.5 ${
+                              item.isAvailable ? '' : 'opacity-55'
+                            }`}
+                          >
+                            {/* Quiet Stepped Number + Thumbnail */}
+                            <div className="flex flex-col items-start gap-2 shrink-0">
+                              <span className="font-mono text-[11px] font-bold text-[#D96B38] dark:text-[#F29A6E] tabular-nums leading-none">
+                                {String(idx + 1).padStart(2, '0')}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="relative w-[92px] h-[92px] sm:w-[104px] sm:h-[104px] border border-[#182138]/20 dark:border-white/[0.12] overflow-hidden bg-[#ECE8E1] dark:bg-[#232734] cursor-pointer block group"
+                              >
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.05]"
+                                />
+                                {hasPromo && (
+                                  <span className="absolute top-1 left-1 bg-[#D96B38] text-white font-mono text-[9.5px] font-bold px-1.5 py-0.5 leading-none tabular-nums">
+                                    −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                  </span>
+                                )}
+                              </button>
+                            </div>
+
+                            <div className="flex-1 min-w-0 self-stretch flex flex-col justify-between gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="text-left space-y-1 cursor-pointer block w-full"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] font-bold tracking-[0.12em] text-[#D96B38] dark:text-[#F29A6E]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[15.5px] sm:text-[17px] font-extrabold text-[#182138] dark:text-[#F4F2EC] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#50566A] dark:text-[#B4BAC9] leading-[1.9] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="pt-2 border-t border-[#182138]/12 dark:border-white/[0.1] flex items-center justify-between gap-2">
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-mono text-[13.5px] font-bold text-[#182138] dark:text-[#F4F2EC] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#858B9C] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center border border-[#182138] dark:border-[#F29A6E] text-[#182138] dark:text-[#F29A6E] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 flex items-center justify-center hover:bg-[#182138]/10 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[18px] text-center font-mono text-[11.5px] font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 flex items-center justify-center hover:bg-[#182138]/10 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-8 h-8 border border-[#182138] dark:border-[#F4F2EC]/75 text-[#182138] dark:text-[#F4F2EC] hover:bg-[#182138] hover:text-white dark:hover:bg-[#F29A6E] dark:hover:border-[#F29A6E] dark:hover:text-[#0F1117] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'halo' ? (
+              /* Halo Salon: Cardless Floating Oval Medallions inside Whisper-Thin Hairline Rings */
+              <div className="!mt-4 space-y-13 py-4 bg-[#F9F6F7] dark:bg-[#110D14]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-8">
+                    <div className="text-center space-y-1.5 px-2">
+                      <span className="inline-block font-mono text-[10px] tracking-[0.2em] text-[#8A6D9C] dark:text-[#C9AEDB] tabular-nums">
+                        {String(sectionIdx + 1).padStart(2, '0')}
+                      </span>
+                      <h2 className="font-display text-xl sm:text-[26px] font-bold text-[#2E1E2B] dark:text-[#F6F1F5] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <div className="mx-auto w-12 h-px bg-[#D9CCE0] dark:bg-[#C9AEDB]/30" />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-9 px-1">
+                      {section.items.map((item, idx) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        const isOvalRight = idx % 2 === 1;
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex items-center gap-5 pb-7 border-b border-[#ECE3EB] dark:border-white/[0.08] ${
+                              isOvalRight ? 'flex-row-reverse' : 'flex-row'
+                            } ${item.isAvailable ? '' : 'opacity-50'}`}
+                          >
+                            {/* Floating Tall Oval Medallion Inside Offset Halo Ring */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className="relative p-1.5 rounded-full border border-dashed border-[#8A6D9C]/40 dark:border-[#C9AEDB]/35 shrink-0 cursor-pointer block group"
+                            >
+                              <div className="relative w-[88px] h-[116px] sm:w-[98px] sm:h-[128px] rounded-full overflow-hidden bg-[#EAE0EC] dark:bg-[#231A29]">
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                                />
+                              </div>
+                              {hasPromo && (
+                                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[#8A6D9C] dark:bg-[#C9AEDB] text-white dark:text-[#110D14] font-mono text-[9.5px] font-bold leading-none whitespace-nowrap tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className={`flex-1 min-w-0 space-y-2.5 ${isOvalRight ? 'text-right' : 'text-left'}`}>
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className={`space-y-1 cursor-pointer block w-full ${isOvalRight ? 'text-right' : 'text-left'}`}
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] tracking-[0.14em] text-[#8A6D9C] dark:text-[#C9AEDB]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[16.5px] sm:text-[18px] font-bold text-[#2E1E2B] dark:text-[#F6F1F5] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#6A5867] dark:text-[#BFB0BE] leading-[1.94] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className={`flex items-center gap-3 pt-1 ${isOvalRight ? 'justify-end' : 'justify-start'}`}>
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-semibold text-[#2E1E2B] dark:text-[#F6F1F5] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#998997] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center rounded-full border border-[#8A6D9C] dark:border-[#C9AEDB] text-[#2E1E2B] dark:text-[#F6F1F5] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#8A6D9C]/10 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[18px] text-center font-mono text-[11.5px] font-semibold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#8A6D9C]/10 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-7 h-7 rounded-full border border-[#8A6D9C]/55 dark:border-[#C9AEDB]/55 text-[#8A6D9C] dark:text-[#C9AEDB] hover:bg-[#8A6D9C] hover:text-white dark:hover:bg-[#C9AEDB] dark:hover:text-[#110D14] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'pleat' ? (
+              /* Folded Fan: Alternating Washi Folding-Screen Pleats with Vertical Crease Dividers */
+              <div className="!mt-4 space-y-12 py-3 bg-[#F4F3EC] dark:bg-[#0D130F]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-4">
+                    <div className="px-2 pb-2 border-b border-[#2E4734]/35 dark:border-[#F1F0E7]/25 flex items-baseline justify-between gap-3">
+                      <div className="flex items-baseline gap-2.5 min-w-0">
+                        <span className="font-mono text-[11px] font-bold text-[#C8552E] dark:text-[#EE8A64] tabular-nums shrink-0">
+                          {String(sectionIdx + 1).padStart(2, '0')}
+                        </span>
+                        <h2 className="font-display text-xl sm:text-[25px] font-bold text-[#2E4734] dark:text-[#F1F0E7] leading-[1.82] break-words">
+                          {section.category}
+                        </h2>
+                      </div>
+                      <span className="font-mono text-[11px] text-[#556458] dark:text-[#9AA89D] tabular-nums shrink-0">
+                        {section.items.length}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 border-t border-[#DAD7CB] dark:border-white/[0.08]">
+                      {section.items.map((item, idx) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        const isEvenPleat = idx % 2 === 0;
+                        return (
+                          <article
+                            key={item.id}
+                            className={`border-b border-[#DAD7CB] dark:border-white/[0.08] md:odd:border-r ${
+                              isEvenPleat
+                                ? 'bg-[#F4F3EC] dark:bg-[#0D130F]'
+                                : 'bg-[#ECEADF] dark:bg-[#121A14]'
+                            } p-4 sm:p-5 flex flex-col justify-between gap-4 ${
+                              item.isAvailable ? '' : 'opacity-55'
+                            }`}
+                          >
+                            <div className="flex items-start gap-4">
+                              {/* Vertical Fold-Crease Photo Strip */}
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className={`relative w-[100px] sm:w-[116px] aspect-[4/5] overflow-hidden bg-[#D5DACD] dark:bg-[#223026] shrink-0 cursor-pointer block group ${
+                                  idx % 2 === 1 ? 'order-2' : 'order-1'
+                                }`}
+                              >
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                                />
+                                {hasPromo && (
+                                  <span className="absolute top-1.5 left-1.5 bg-[#C8552E] text-white font-mono text-[9.5px] font-bold px-1.5 py-0.5 leading-none tabular-nums">
+                                    −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                  </span>
+                                )}
+                              </button>
+
+                              <div
+                                className={`flex-1 min-w-0 self-stretch flex flex-col justify-between gap-3 ${
+                                  idx % 2 === 1 ? 'order-1' : 'order-2'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="text-left space-y-1 cursor-pointer block w-full"
+                                >
+                                  {item.isPopular && (
+                                    <span className="block font-mono text-[10px] tracking-[0.14em] text-[#C8552E] dark:text-[#EE8A64]">
+                                      {t.popularTag}
+                                    </span>
+                                  )}
+                                  <h3 className="font-display text-[16px] sm:text-[17.5px] font-bold text-[#2E4734] dark:text-[#F1F0E7] leading-[1.75] break-words">
+                                    {item.name}
+                                  </h3>
+                                  {item.description && (
+                                    <p className="text-[12.5px] text-[#556458] dark:text-[#B2BDB5] leading-[1.92] break-words pb-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
+                                </button>
+
+                                <div className="pt-2 border-t border-[#2E4734]/15 dark:border-white/[0.1] flex items-center justify-between gap-2">
+                                  <div className="flex flex-col min-w-0">
+                                    <span className="font-mono text-[13.5px] font-bold text-[#2E4734] dark:text-[#F1F0E7] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(
+                                        hasPromo ? item.promoPrice! : item.price,
+                                        restaurant.currency
+                                      )}
+                                    </span>
+                                    {hasPromo && (
+                                      <span className="font-mono text-[10px] line-through text-[#7E8C80] tabular-nums whitespace-nowrap">
+                                        {formatCurrency(item.price, restaurant.currency)}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {item.isAvailable ? (
+                                    qtyInCart > 0 ? (
+                                      <div className="inline-flex items-center rounded-full border border-[#2E4734] dark:border-[#EE8A64] text-[#2E4734] dark:text-[#EE8A64] shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label="Decrease"
+                                          onClick={() => decrementItemFromMenu(item.id)}
+                                          className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#2E4734]/10 cursor-pointer"
+                                        >
+                                          <Minus className="w-3 h-3" />
+                                        </button>
+                                        <span className="min-w-[18px] text-center font-mono text-[11.5px] font-bold tabular-nums">
+                                          {qtyInCart}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          aria-label="Increase"
+                                          onClick={() => addToCart(item, 1, '')}
+                                          className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[#2E4734]/10 cursor-pointer"
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        aria-label={`Add ${item.name}`}
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-8 h-8 rounded-full border border-[#2E4734]/50 dark:border-[#F1F0E7]/45 text-[#2E4734] dark:text-[#F1F0E7] hover:bg-[#C8552E] hover:border-[#C8552E] hover:text-white dark:hover:bg-[#EE8A64] dark:hover:border-[#EE8A64] dark:hover:text-[#0D130F] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" strokeWidth={1.85} />
+                                      </button>
+                                    )
+                                  ) : (
+                                    <span className="text-[11px] text-rose-600 dark:text-rose-400 shrink-0">
+                                      {t.soldOutTag}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'eclipse' ? (
+              /* Eclipse: Sculptural Alternating Half-Moon Semicircle Photos Hugging Left & Right Edges */
+              <div className="!mt-4 space-y-12 py-4 bg-[#F3F0EA] dark:bg-[#09090B]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-8">
+                    <div className="px-2 flex items-center gap-3">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#9A7532] dark:bg-[#D9B466] shrink-0" />
+                      <h2 className="font-display text-xl sm:text-[26px] font-bold text-[#121214] dark:text-[#F4EFE6] leading-[1.82] break-words flex-1 min-w-0">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-[11px] text-[#9A7532] dark:text-[#D9B466] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')}
+                      </span>
+                    </div>
+
+                    <div className="space-y-7 md:grid md:grid-cols-2 md:space-y-0 md:gap-x-8 md:gap-y-10">
+                      {section.items.map((item, idx) => {
+                        const isRightMoon = idx % 2 === 1;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex items-center gap-4 sm:gap-5 pb-6 border-b border-[#DDD7CC] dark:border-[#D9B466]/15 ${
+                              isRightMoon ? 'flex-row-reverse pl-2 md:pl-0' : 'flex-row pr-2 md:pr-0'
+                            } ${item.isAvailable ? '' : 'opacity-50'}`}
+                          >
+                            {/* Half-Moon Semicircle Photo Hugging Outer Edge */}
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative w-[108px] h-[128px] sm:w-[126px] sm:h-[146px] overflow-hidden bg-[#DDD6C9] dark:bg-[#1C1C21] shrink-0 cursor-pointer block group ring-1 ring-[#9A7532]/25 dark:ring-[#D9B466]/25 ${
+                                isRightMoon ? 'rounded-l-full' : 'rounded-r-full'
+                              }`}
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                              />
+                              {hasPromo && (
+                                <span
+                                  className={`absolute top-3 ${
+                                    isRightMoon ? 'right-2.5' : 'left-2.5'
+                                  } bg-[#121214] dark:bg-[#D9B466] text-[#D9B466] dark:text-[#09090B] font-mono text-[9.5px] font-bold px-1.5 py-0.5 leading-none tabular-nums`}
+                                >
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div
+                              className={`flex-1 min-w-0 space-y-2.5 ${
+                                isRightMoon ? 'text-right' : 'text-left'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className={`space-y-1 cursor-pointer block w-full ${
+                                  isRightMoon ? 'text-right' : 'text-left'
+                                }`}
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] tracking-[0.16em] text-[#9A7532] dark:text-[#D9B466]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3 className="font-display text-[16.5px] sm:text-[18px] font-bold text-[#121214] dark:text-[#F4EFE6] leading-[1.74] break-words">
+                                  {item.name}
+                                </h3>
+                                {item.description && (
+                                  <p className="text-[12.5px] text-[#5C5852] dark:text-[#ABA59B] leading-[1.94] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div
+                                className={`flex items-center gap-3 pt-1 ${
+                                  isRightMoon ? 'justify-end' : 'justify-start'
+                                }`}
+                              >
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="font-mono text-[13.5px] font-bold text-[#121214] dark:text-[#D9B466] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10.5px] line-through text-[#8D877E] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[#9A7532] dark:border-[#D9B466] px-1 text-[#121214] dark:text-[#D9B466] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="font-mono text-[11.5px] font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-6 h-6 flex items-center justify-center hover:opacity-65 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="font-mono text-[11px] font-semibold text-[#9A7532] dark:text-[#D9B466] hover:text-[#121214] dark:hover:text-white underline underline-offset-4 cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      + Add
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[11px] text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'reeldeck' ? (
+              /* Reel Deck: Horizontal Swipe-Snap Tall 3:4 Full-Bleed Photo Cards per Category */
+              <div className="!mt-4 space-y-12 py-3">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-4">
+                    <div className="px-1 flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-xl sm:text-[26px] font-extrabold text-[#111111] dark:text-[#F7F7F5] leading-[1.78] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-[11px] text-[#7A7A75] dark:text-[#8E8E94] tabular-nums shrink-0 whitespace-nowrap">
+                        {String(sectionIdx + 1).padStart(2, '0')} · {section.items.length} {section.items.length === 1 ? 'card' : 'swipe →'}
+                      </span>
+                    </div>
+
+                    {/* Horizontal Swipeable Deck (Peek Next Card on Right!) */}
+                    <div className="-mx-3 sm:-mx-4 px-3 sm:px-4 flex gap-3.5 sm:gap-5 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {section.items.map((item) => {
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`w-[78vw] max-w-[292px] sm:w-[272px] shrink-0 snap-start flex flex-col gap-2.5 ${
+                              item.isAvailable ? '' : 'opacity-55'
+                            }`}
+                          >
+                            {/* Tall Full-Bleed 3:4 Photo Tile with Overlaid Title & Price */}
+                            <div className="relative aspect-[3/4] w-full rounded-[24px] overflow-hidden bg-[#1F1F24] group">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="absolute inset-0 w-full h-full cursor-pointer block"
+                              >
+                                <FoodImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  fallbackTitle={item.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/10" />
+                              </button>
+
+                              {/* Subtle Top Metadata + Translucent Glass + Control */}
+                              <div className="relative z-10 p-3.5 flex items-start justify-between gap-2 pointer-events-none">
+                                <div className="flex flex-col gap-0.5 text-[10.5px] font-mono font-semibold text-white/95">
+                                  {item.isPopular && <span>{t.popularTag}</span>}
+                                  {hasPromo && (
+                                    <span className="text-amber-300 tabular-nums">
+                                      −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="pointer-events-auto inline-flex items-center rounded-full bg-white text-[#111111] px-0.5 shadow-md">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[18px] text-center font-mono text-[11.5px] font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="pointer-events-auto w-9 h-9 rounded-full bg-white/20 hover:bg-white text-white hover:text-[#111111] backdrop-blur-md border border-white/35 flex items-center justify-center transition-colors cursor-pointer"
+                                    >
+                                      <Plus className="w-4 h-4" strokeWidth={2} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="pointer-events-auto px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-[10.5px] font-semibold text-rose-200">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Bottom Overlaid Myanmar Title & Price */}
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="absolute inset-x-0 bottom-0 p-4 text-left text-white space-y-1.5 cursor-pointer"
+                              >
+                                <h3 className="font-display text-[18px] font-extrabold leading-[1.68] break-words">
+                                  {item.name}
+                                </h3>
+                                <div className="flex items-baseline gap-2">
+                                  <span className="font-mono text-[14.5px] font-bold text-white tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[11px] line-through text-white/60 tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                            </div>
+
+                            {/* Quiet Floating Description Directly on Open Canvas */}
+                            {item.description && (
+                              <p className="px-1 text-[12.5px] text-[#5C5C57] dark:text-[#A3A3AA] leading-[1.9] break-words">
+                                {item.description}
+                              </p>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'broadsheet' ? (
+              /* Type Index: Zero-Thumbnail Pure-Typography Michelin List with 3-Photo Category Triptych */
+              <div className="!mt-4 space-y-14 py-3 bg-[#F0EEE6] dark:bg-[#111214] px-1 sm:px-3">
+                {groupedSections.map((section, sectionIdx) => {
+                  const previewPhotos = section.items.slice(0, 3);
+                  return (
+                    <section key={section.category} className="space-y-6">
+                      {/* Giant Broadsheet Category Headline */}
+                      <div className="space-y-3">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <h2 className="font-display text-[26px] sm:text-[38px] font-black tracking-tight text-[#111111] dark:text-[#F5F3EC] leading-[1.66] break-words">
+                            {section.category}
+                          </h2>
+                          <span className="font-mono text-xs font-bold text-[#D4381E] dark:text-[#FF6B4A] tabular-nums shrink-0">
+                            {String(sectionIdx + 1).padStart(2, '0')}
+                          </span>
+                        </div>
+
+                        {/* Single Zero-Gap Horizontal Triptych Collage Strip per Section */}
+                        {previewPhotos.length > 0 && (
+                          <div
+                            className={`grid gap-0.5 overflow-hidden bg-[#111111] dark:bg-white/[0.15] ${
+                              previewPhotos.length === 1
+                                ? 'grid-cols-1 h-40 sm:h-52'
+                                : previewPhotos.length === 2
+                                  ? 'grid-cols-2 h-32 sm:h-44'
+                                  : 'grid-cols-3 h-28 sm:h-40'
+                            }`}
+                          >
+                            {previewPhotos.map((pItem) => (
+                              <button
+                                key={pItem.id}
+                                type="button"
+                                onClick={() => openDishSheet(pItem)}
+                                className="relative w-full h-full overflow-hidden cursor-pointer block group"
+                                title={pItem.name}
+                              >
+                                <FoodImage
+                                  src={pItem.imageUrl}
+                                  alt={pItem.name}
+                                  fallbackTitle={pItem.name}
+                                  className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Pure Typography Full-Width Dish Index (ZERO Side Thumbnails!) */}
+                      <div className="border-t-2 border-[#111111] dark:border-[#F5F3EC] divide-y divide-[#111111]/18 dark:divide-white/[0.15]">
+                        {section.items.map((item, idx) => {
+                          const qtyInCart = getItemCountInCart(item.id);
+                          const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                          return (
+                            <article
+                              key={item.id}
+                              className={`py-4 sm:py-5 space-y-2 ${
+                                item.isAvailable ? '' : 'opacity-50'
+                              }`}
+                            >
+                              {/* Top Line: Number + Full-Width Myanmar Title + Right Price */}
+                              <div className="flex items-start justify-between gap-4">
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="flex items-baseline gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
+                                >
+                                  <span className="font-mono text-[11px] font-bold text-[#D4381E] dark:text-[#FF6B4A] tabular-nums shrink-0">
+                                    {String(idx + 1).padStart(2, '0')}
+                                  </span>
+                                  <h3 className="font-display text-[18px] sm:text-[22px] font-extrabold text-[#111111] dark:text-[#F5F3EC] leading-[1.68] break-words">
+                                    {item.name}
+                                  </h3>
+                                </button>
+
+                                <div className="flex flex-col items-end shrink-0 pt-1">
+                                  <span className="font-mono text-[14.5px] sm:text-base font-bold text-[#111111] dark:text-[#F5F3EC] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[11px] line-through text-[#7B7870] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Full-Measure Myanmar Description */}
+                              {item.description && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDishSheet(item)}
+                                  className="pl-6 block text-left w-full text-[13px] sm:text-[13.5px] text-[#43413B] dark:text-[#B9B6AC] leading-[1.94] break-words cursor-pointer"
+                                >
+                                  {item.description}
+                                </button>
+                              )}
+
+                              {/* Quiet Inline Footer: Unboxed Tags Left + Minimalist Bracketed Text Trigger Right */}
+                              <div className="pl-6 pt-1 flex items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center gap-x-2.5 text-[11px] font-mono">
+                                  {item.isPopular && (
+                                    <span className="font-bold text-[#D4381E] dark:text-[#FF6B4A]">
+                                      {t.popularTag}
+                                    </span>
+                                  )}
+                                  {item.isPopular && hasPromo && (
+                                    <span aria-hidden="true" className="opacity-40">·</span>
+                                  )}
+                                  {hasPromo && (
+                                    <span className="text-[#111111] dark:text-[#F5F3EC] tabular-nums">
+                                      −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                    </span>
+                                  )}
+                                  {!item.isPopular && !hasPromo && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openDishSheet(item)}
+                                      className="text-[#6F6D66] dark:text-[#908E86] hover:text-[#111111] dark:hover:text-white underline underline-offset-4 cursor-pointer"
+                                    >
+                                      View photo
+                                    </button>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center gap-2 font-mono text-xs font-bold text-[#D4381E] dark:text-[#FF6B4A] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="px-1.5 py-0.5 hover:opacity-65 cursor-pointer"
+                                      >
+                                        −
+                                      </button>
+                                      <span className="tabular-nums">{qtyInCart}</span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="px-1.5 py-0.5 hover:opacity-65 cursor-pointer"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="font-mono text-xs font-bold text-[#111111] dark:text-[#F5F3EC] hover:text-[#D4381E] dark:hover:text-[#FF6B4A] cursor-pointer shrink-0 whitespace-nowrap"
+                                    >
+                                      [ + Add ]
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="font-mono text-[11px] font-bold text-[#D4381E] dark:text-[#FF6B4A] shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            ) : activeMenuDesign === 'collage' ? (
+              /* Editorial Spread: Repeating 1-Wide Lead + 2-Square Side-by-Side Magazine Collage Grid */
+              <div className="!mt-4 space-y-12 py-3 bg-[#FAF8F4] dark:bg-[#0E0D0C]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-5">
+                    <div className="px-1 border-b border-[#4E1624]/25 dark:border-[#F0B6C1]/25 pb-2 flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-xl sm:text-[26px] font-extrabold text-[#4E1624] dark:text-[#F8E7EB] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-[11px] font-semibold text-[#875863] dark:text-[#CFA3AD] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')} · {section.items.length}
+                      </span>
+                    </div>
+
+                    {/* True 2-Col Magazine Grid: Every 3rd Item Spans Full 2 Columns! */}
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 sm:gap-x-4 gap-y-7 sm:gap-y-8 items-start">
+                      {section.items.map((item, idx) => {
+                        const isWideLead = idx % 3 === 0;
+                        const qtyInCart = getItemCountInCart(item.id);
+                        const hasPromo = hasValidPromoPrice(item.price, item.promoPrice);
+                        return (
+                          <article
+                            key={item.id}
+                            className={`flex flex-col gap-2.5 ${
+                              isWideLead ? 'col-span-2 md:col-span-2' : 'col-span-1 md:col-span-1'
+                            } ${item.isAvailable ? '' : 'opacity-55'}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openDishSheet(item)}
+                              className={`relative w-full rounded-xl overflow-hidden bg-[#E7DCD8] dark:bg-[#23181C] cursor-pointer block group ${
+                                isWideLead ? 'aspect-[16/10]' : 'aspect-square'
+                              }`}
+                            >
+                              <FoodImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                fallbackTitle={item.name}
+                                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                              />
+                              {hasPromo && (
+                                <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#4E1624] text-[#FAF8F4] font-mono text-[10px] font-bold leading-none tabular-nums">
+                                  −{getItemDiscountPercent(item.price, item.promoPrice)}%
+                                </span>
+                              )}
+                            </button>
+
+                            <div className="space-y-1.5 px-0.5">
+                              <button
+                                type="button"
+                                onClick={() => openDishSheet(item)}
+                                className="w-full text-left space-y-1 cursor-pointer block"
+                              >
+                                {item.isPopular && (
+                                  <span className="block font-mono text-[10px] font-semibold tracking-[0.12em] text-[#9E354E] dark:text-[#F0B6C1]">
+                                    {t.popularTag}
+                                  </span>
+                                )}
+                                <h3
+                                  className={`font-display font-bold text-[#2D141B] dark:text-[#F8E7EB] leading-[1.72] break-words ${
+                                    isWideLead ? 'text-[17.5px] sm:text-[19px]' : 'text-[14px] sm:text-[15px]'
+                                  }`}
+                                >
+                                  {item.name}
+                                </h3>
+                                {isWideLead && item.description && (
+                                  <p className="text-[12.5px] text-[#6E565C] dark:text-[#C5B0B5] leading-[1.92] break-words pb-0.5">
+                                    {item.description}
+                                  </p>
+                                )}
+                              </button>
+
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-mono text-[13px] font-bold text-[#4E1624] dark:text-[#F0B6C1] tabular-nums whitespace-nowrap">
+                                    {formatCurrency(
+                                      hasPromo ? item.promoPrice! : item.price,
+                                      restaurant.currency
+                                    )}
+                                  </span>
+                                  {hasPromo && (
+                                    <span className="font-mono text-[10px] line-through text-[#998288] tabular-nums whitespace-nowrap">
+                                      {formatCurrency(item.price, restaurant.currency)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {item.isAvailable ? (
+                                  qtyInCart > 0 ? (
+                                    <div className="inline-flex items-center rounded-full bg-[#4E1624] dark:bg-[#F0B6C1] text-white dark:text-[#1D0C11] shrink-0">
+                                      <button
+                                        type="button"
+                                        aria-label="Decrease"
+                                        onClick={() => decrementItemFromMenu(item.id)}
+                                        className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Minus className="w-3 h-3" />
+                                      </button>
+                                      <span className="min-w-[16px] text-center font-mono text-[11px] font-bold tabular-nums">
+                                        {qtyInCart}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Increase"
+                                        onClick={() => addToCart(item, 1, '')}
+                                        className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Add ${item.name}`}
+                                      onClick={() => addToCart(item, 1, '')}
+                                      className="w-7 h-7 rounded-full border border-[#4E1624]/45 dark:border-[#F0B6C1]/45 text-[#4E1624] dark:text-[#F0B6C1] hover:bg-[#4E1624] hover:text-white dark:hover:bg-[#F0B6C1] dark:hover:text-[#1D0C11] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" strokeWidth={1.9} />
+                                    </button>
+                                  )
+                                ) : (
+                                  <span className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400 shrink-0">
+                                    {t.soldOutTag}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : activeMenuDesign === 'flipindex' ? (
+              /* Flip Index: Interactive Compact Accordion Ledger — Tap Any Row to Reveal Panoramic Photo Inline */
+              <div className="!mt-4 space-y-10 py-3 bg-[#F5F7F8] dark:bg-[#0B0E11]">
+                {groupedSections.map((section, sectionIdx) => (
+                  <section key={section.category} className="space-y-1">
+                    <div className="px-1.5 sm:px-2.5 pb-2 border-b-2 border-[#132026] dark:border-[#EEF2F4] flex items-baseline justify-between gap-3">
+                      <h2 className="font-display text-xl sm:text-[25px] font-extrabold text-[#132026] dark:text-[#EEF2F4] leading-[1.82] break-words">
+                        {section.category}
+                      </h2>
+                      <span className="font-mono text-[11px] font-semibold text-[#0C6B51] dark:text-[#5CD6B2] tabular-nums shrink-0">
+                        {String(sectionIdx + 1).padStart(2, '0')} · {section.items.length}
+                      </span>
+                    </div>
+
+                    <div>
+                      {section.items.map((item, idx) => (
+                        <FlipIndexDishRow
+                          key={item.id}
+                          item={item}
+                          index={idx}
+                          defaultOpen={idx === 0}
+                          qtyInCart={getItemCountInCart(item.id)}
+                          currency={restaurant.currency}
+                          popularTag={t.popularTag}
+                          soldOutTag={t.soldOutTag}
+                          onAdd={() => addToCart(item, 1, '')}
+                          onDecrement={() => decrementItemFromMenu(item.id)}
+                          onOpenSheet={() => openDishSheet(item)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </div>
             ) : (
               <div className="!mt-1 sm:!mt-2 space-y-4 sm:space-y-5">

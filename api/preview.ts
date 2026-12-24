@@ -1,0 +1,277 @@
+interface PreviewRequest {
+  method?: string;
+  query?: Record<string, string | string[] | undefined>;
+  headers?: Record<string, string | string[] | undefined>;
+  url?: string;
+}
+
+interface PreviewResponse {
+  statusCode: number;
+  setHeader: (name: string, value: string) => void;
+  end: (body?: string) => void;
+}
+
+interface FirestoreStringValue {
+  stringValue?: string;
+  booleanValue?: boolean;
+}
+
+interface FirestoreDocumentResponse {
+  fields?: Record<string, FirestoreStringValue | undefined>;
+}
+
+const DEFAULT_HOST = 'tablettappos.vercel.app';
+const DEFAULT_PROJECT_ID = 'gen-lang-client-0615205997';
+const DEFAULT_DATABASE_ID = 'ai-studio-95652cfb-f90d-4a82-b0ad-45cb1fb74f4f';
+const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+const FETCH_TIMEOUT_MS = 3500;
+
+function readEnv(key: string): string | undefined {
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  return proc?.env?.[key];
+}
+
+function getHeader(headers: PreviewRequest['headers'], name: string): string {
+  const value = headers?.[name] ?? headers?.[name.toLowerCase()];
+  if (Array.isArray(value)) return value[0] ?? '';
+  return typeof value === 'string' ? value : '';
+}
+
+function getQueryParam(query: PreviewRequest['query'], rawUrl: string | undefined, key: string): string {
+  const fromObj = query?.[key];
+  if (Array.isArray(fromObj)) return fromObj[0] ?? '';
+  if (typeof fromObj === 'string') return fromObj;
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl, `https://${DEFAULT_HOST}`);
+      return parsed.searchParams.get(key) ?? '';
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function clampText(raw: string, maxLen: number): string {
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function isBlockedHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'localhost' ||
+    lower === '127.0.0.1' ||
+    lower === '0.0.0.0' ||
+    lower === '::1' ||
+    lower === '169.254.169.254' ||
+    lower.endsWith('.local') ||
+    lower.startsWith('10.') ||
+    lower.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(lower)
+  );
+}
+
+function resolvePreviewImage(rawCover: string, origin: string): { url: string; width: string; height: string } {
+  const fallback = {
+    url: `${origin}/og-banner.jpg`,
+    width: '1376',
+    height: '768',
+  };
+  const trimmed = rawCover.trim();
+  if (!trimmed) return fallback;
+
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return { url: `${origin}${trimmed}`, width: '1200', height: '630' };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      !isBlockedHostname(parsed.hostname)
+    ) {
+      return { url: parsed.toString(), width: '1200', height: '630' };
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
+function resolveOrigin(req: PreviewRequest): string {
+  const rawHost = getHeader(req.headers, 'x-forwarded-host').split(',')[0]?.trim() ||
+    getHeader(req.headers, 'host').trim();
+  const safeHost = rawHost && SAFE_HOST_REGEX.test(rawHost) ? rawHost : DEFAULT_HOST;
+  const rawProto = getHeader(req.headers, 'x-forwarded-proto').split(',')[0]?.trim();
+  const isLocal = safeHost.startsWith('localhost') || safeHost.startsWith('127.0.0.1');
+  const proto = isLocal && rawProto === 'http' ? 'http' : 'https';
+  return `${proto}://${safeHost}`;
+}
+
+async function fetchPublicShop(shopId: string): Promise<{
+  name: string;
+  tagline: string;
+  cuisine: string;
+  city: string;
+  coverImage: string;
+  isActive: boolean;
+} | null> {
+  const projectId = readEnv('FIREBASE_PROJECT_ID') || DEFAULT_PROJECT_ID;
+  const databaseId = readEnv('FIREBASE_DATABASE_ID') || DEFAULT_DATABASE_ID;
+
+  if (!VALID_ID_REGEX.test(projectId) || !VALID_ID_REGEX.test(databaseId)) {
+    return null;
+  }
+
+  const endpoint =
+    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}` +
+    `/databases/${encodeURIComponent(databaseId)}/documents/restaurants/${encodeURIComponent(shopId)}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+
+    const doc = (await response.json()) as FirestoreDocumentResponse;
+    const fields = doc?.fields;
+    if (!fields) return null;
+
+    const name = fields.name?.stringValue?.trim() ?? '';
+    if (!name) return null;
+
+    return {
+      name,
+      tagline: fields.tagline?.stringValue?.trim() ?? '',
+      cuisine: fields.cuisine?.stringValue?.trim() ?? '',
+      city: fields.city?.stringValue?.trim() ?? '',
+      coverImage: fields.coverImage?.stringValue?.trim() ?? '',
+      isActive: fields.isActive?.booleanValue !== false,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export default async function handler(req: PreviewRequest, res: PreviewResponse): Promise<void> {
+  const origin = resolveOrigin(req);
+  const rawShop = getQueryParam(req.query, req.url, 'shop').trim();
+  const rawOnline = getQueryParam(req.query, req.url, 'online').trim();
+  const rawTable = getQueryParam(req.query, req.url, 'table').trim();
+
+  const validShopId =
+    VALID_ID_REGEX.test(rawShop) && !rawShop.startsWith('sys-') ? rawShop : '';
+  const validOnlineId = VALID_ID_REGEX.test(rawOnline) ? rawOnline : '';
+  const safeTable = clampText(rawTable, 32);
+
+  const shareParams = new URLSearchParams();
+  if (validShopId) shareParams.set('shop', validShopId);
+  if (validOnlineId) shareParams.set('online', validOnlineId);
+  if (safeTable && !validOnlineId) shareParams.set('table', safeTable);
+  const queryString = shareParams.toString();
+  const canonicalUrl = queryString ? `${origin}/?${queryString}` : `${origin}/`;
+
+  let siteName = 'Table Tap';
+  let title = 'Table Tap — Digital Menu & Online Ordering';
+  let description =
+    'Browse the menu, customize your order, and order straight from your phone — no app download required.';
+  let image = {
+    url: `${origin}/og-banner.jpg`,
+    width: '1376',
+    height: '768',
+  };
+  let imageAlt = 'Table Tap Digital Menu and Online Ordering';
+
+  if (validShopId) {
+    const shop = await fetchPublicShop(validShopId);
+    if (shop && shop.isActive) {
+      siteName = 'Table Tap';
+      const suffix = validOnlineId
+        ? 'Online Order'
+        : safeTable
+          ? `Table ${safeTable} Menu`
+          : 'Digital Menu';
+      title = clampText(`${shop.name} — ${suffix}`, 95);
+
+      const metaParts = [shop.cuisine, shop.city].filter(Boolean).join(' · ');
+      const actionLine = validOnlineId
+        ? 'Browse the menu and place your online order now — no app download required.'
+        : 'Scan, browse the menu, and order straight from your phone.';
+
+      const rawDesc = shop.tagline
+        ? metaParts
+          ? `${shop.tagline} (${metaParts}) — ${actionLine}`
+          : `${shop.tagline} — ${actionLine}`
+        : metaParts
+          ? `${metaParts} — ${actionLine}`
+          : actionLine;
+
+      description = clampText(rawDesc, 200);
+      image = resolvePreviewImage(shop.coverImage, origin);
+      imageAlt = clampText(`${shop.name} — ${suffix}`, 120);
+    }
+  }
+
+  const safeTitle = escapeHtml(title);
+  const safeDesc = escapeHtml(description);
+  const safeSiteName = escapeHtml(siteName);
+  const safeUrl = escapeHtml(canonicalUrl);
+  const safeImgUrl = escapeHtml(image.url);
+  const safeImgAlt = escapeHtml(imageAlt);
+
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${safeTitle}</title>
+    <meta name="description" content="${safeDesc}" />
+    <link rel="canonical" href="${safeUrl}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="${safeSiteName}" />
+    <meta property="og:title" content="${safeTitle}" />
+    <meta property="og:description" content="${safeDesc}" />
+    <meta property="og:url" content="${safeUrl}" />
+    <meta property="og:image" content="${safeImgUrl}" />
+    <meta property="og:image:width" content="${escapeHtml(image.width)}" />
+    <meta property="og:image:height" content="${escapeHtml(image.height)}" />
+    <meta property="og:image:alt" content="${safeImgAlt}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${safeTitle}" />
+    <meta name="twitter:description" content="${safeDesc}" />
+    <meta name="twitter:image" content="${safeImgUrl}" />
+  </head>
+  <body>
+    <main>
+      <h1>${safeTitle}</h1>
+      <p>${safeDesc}</p>
+      <p><a href="${safeUrl}">Open menu</a></p>
+    </main>
+  </body>
+</html>`;
+
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  res.end(html);
+}

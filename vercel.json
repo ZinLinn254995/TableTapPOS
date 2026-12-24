@@ -42,7 +42,22 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|src/|sw\\.js|workbox-.*\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|icon\\.svg|pwa-.*\\.png|apple-touch-icon\\.png).*)",
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "shop"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|FacebookExternalHit|Facebot|facebot|meta-externalagent|meta-externalfetcher|TelegramBot|Twitterbot|WhatsApp|Viber|Slackbot|Discordbot|LinkedInBot|Pinterest|SkypeUriPreview|Googlebot|bingbot|Applebot|vkShare|Iframely).*"
+        }
+      ],
+      "destination": "/api/preview"
+    },
+    {
+      "source": "/((?!api/|assets/|src/|sw\\.js|workbox-.*\\.js|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|icon\\.svg|og-banner\\.jpg|pwa-.*\\.png|apple-touch-icon\\.png).*)",
       "destination": "/index.html"
     }
   ]
