@@ -2763,6 +2763,563 @@ export function MenuDesignPreviewThumb({
     );
   }
 
+  if (designId === 'lacquer') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F7F5F0] dark:bg-[#0E0C0B] border border-[#D8CEBA] dark:border-[#D6B26D]/30 flex flex-col">
+        {/* Urushi-Framed Beveled Top Photo Stage */}
+        <div className="p-1.5 bg-[#1A1512] dark:bg-[#080706] shrink-0">
+          <div className="h-8 bg-[#A8241C]/45 dark:bg-[#EC6657]/35 [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_6px,100%_calc(100%-6px),calc(100%-6px)_100%,6px_100%,0_calc(100%-6px),0_6px)]" />
+        </div>
+        {/* Asymmetric Left-Aligned Title + Exhibition Row */}
+        <div className="flex-1 px-2 py-1.5 flex items-center justify-between gap-2">
+          <div className="space-y-1 flex-1 min-w-0">
+            <div className="w-14 h-1.5 rounded-sm bg-[#1A1512] dark:bg-[#F5EFE6]" />
+            <div className="w-9 h-1 rounded-sm bg-[#A8241C]/70 dark:bg-[#EC6657]/75" />
+          </div>
+          <div className="w-6 h-3.5 bg-[#1A1512] dark:bg-[#D6B26D] shrink-0" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'tapestry') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F6F4] dark:bg-[#0D1311] border border-[#D5DDD9] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Cardless Editorial Masthead */}
+        <div className="px-1 pb-1 border-b border-[#D5DDD9] dark:border-white/[0.12] flex items-baseline justify-between gap-1 shrink-0">
+          <span className="w-12 h-1.5 rounded-full bg-[#1E2421]/85 dark:bg-[#F0F4F2]/85" />
+          <span className="w-5 h-1 rounded-full bg-[#1F6B56] dark:bg-[#6EE0B8]" />
+        </div>
+        {/* Diagonal Leaf Panoramic Cover */}
+        <div className="flex-1 rounded-tl-2xl rounded-br-2xl rounded-tr-sm rounded-bl-sm bg-[#1F6B56]/20 dark:bg-[#6EE0B8]/22 border border-[#1F6B56]/15 dark:border-[#6EE0B8]/20 relative">
+          <span className="absolute bottom-1 right-1 w-5 h-3 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs bg-[#1F6B56] dark:bg-[#6EE0B8]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'lotus') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F3F7F5] dark:bg-[#0C1412] border border-[#CFE0D9] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Floating Stadium-Oval Ringed Cover */}
+        <div className="p-0.5 rounded-full border border-[#C6D8D0] dark:border-[#2A3F38] shrink-0">
+          <div className="h-7 rounded-full bg-[#A14B62]/18 dark:bg-[#E898AE]/20" />
+        </div>
+        {/* Serene Oval Medallion River Row */}
+        <div className="flex-1 flex items-center gap-2 px-1">
+          <div className="p-0.5 rounded-full border border-[#C6D8D0] dark:border-[#2A3F38] shrink-0">
+            <div className="w-9 h-7 rounded-full bg-[#172723]/15 dark:bg-[#EEF5F2]/18" />
+          </div>
+          <div className="flex-1 space-y-1 min-w-0">
+            <span className="block w-12 h-1.5 rounded-full bg-[#172723]/80 dark:bg-[#EEF5F2]/85" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="w-6 h-1 rounded-full bg-[#172723]/30 dark:bg-[#EEF5F2]/30" />
+              <span className="w-5 h-2.5 rounded-full bg-[#A14B62] dark:bg-[#E898AE]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'sandstone') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F6F3EC] dark:bg-[#101318] border border-[#DDD5C7] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Sharp Matted Gallery Cover Frame */}
+        <div className="p-1 bg-white dark:bg-[#171B22] border border-[#DDD5C7] dark:border-white/[0.1] shrink-0">
+          <div className="h-7 bg-[#182230]/18 dark:bg-[#DDA06B]/22" />
+        </div>
+        {/* Twin Matted Courtyard Grid */}
+        <div className="flex-1 grid grid-cols-2 gap-1.5 min-h-0">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="p-0.5 bg-white dark:bg-[#171B22] border border-[#DDD5C7] dark:border-white/[0.1] flex flex-col justify-between gap-0.5"
+            >
+              <div className="flex-1 bg-[#8C5327]/16 dark:bg-[#DDA06B]/18" />
+              <div className="flex items-center justify-between px-0.5">
+                <span className="w-5 h-1 bg-[#182230]/80 dark:bg-[#F4EFE6]/80" />
+                <span className="w-2.5 h-2 bg-[#182230] dark:bg-[#DDA06B]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'veranda') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FAF9F6] dark:bg-[#12110F] border border-[#E2DAD0] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Split Asymmetric Hero: Open Left Title + Right Arch Window */}
+        <div className="flex items-center justify-between gap-2 px-1 pt-0.5 shrink-0">
+          <div className="space-y-1 flex-1 min-w-0">
+            <span className="block w-14 h-1.5 rounded-full bg-[#4F3422] dark:bg-[#F0DEC9]" />
+            <span className="block w-9 h-1 rounded-full bg-[#2C5A43]/70 dark:bg-[#7AD1A6]/80" />
+          </div>
+          <div className="w-8 h-9 rounded-t-full rounded-b-sm bg-[#4F3422]/20 dark:bg-[#E0B892]/25 border border-[#4F3422]/20 dark:border-[#E0B892]/25 shrink-0" />
+        </div>
+        {/* Open Arched Portrait Row */}
+        <div className="flex-1 border-t border-[#E6DFD5] dark:border-white/[0.1] pt-1.5 px-1 flex items-center gap-2 min-h-0">
+          <div className="w-6 h-8 rounded-t-full rounded-b-sm bg-[#2C5A43]/18 dark:bg-[#7AD1A6]/22 shrink-0" />
+          <div className="flex-1 space-y-1 min-w-0">
+            <span className="block w-11 h-1.5 rounded-full bg-[#36261B]/80 dark:bg-[#F0DEC9]/80" />
+            <div className="flex items-center justify-between gap-1">
+              <span className="w-6 h-1 rounded-full bg-[#4F3422]/35 dark:bg-[#E0B892]/35" />
+              <span className="w-5 h-2 rounded-md bg-[#2C5A43] dark:bg-[#7AD1A6]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'monsoon') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F3F5F8] dark:bg-[#0C1118] border border-[#D4DCE6] dark:border-white/[0.1] flex flex-col">
+        {/* Deep Storm-Indigo Typographic Masthead */}
+        <div className="bg-[#1A2E47] dark:bg-[#132236] px-2 py-1.5 flex items-end justify-between gap-1 shrink-0">
+          <span className="w-14 h-2 rounded-xs bg-white/90" />
+          <span className="w-5 h-1 rounded-xs bg-[#67D4EA]" />
+        </div>
+        {/* Thin Panoramic Strip */}
+        <div className="h-4 mx-1.5 mt-1 rounded-sm bg-[#25548A]/22 dark:bg-[#78B0EE]/22 shrink-0" />
+        {/* Cool Numbered Index Row */}
+        <div className="flex-1 p-1.5 flex items-center gap-1.5 min-h-0">
+          <div className="flex-1 h-full rounded-md bg-white dark:bg-[#141D29] border border-[#DCE4EE] dark:border-white/[0.08] px-1.5 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-xs bg-[#25548A]/80 dark:bg-[#78B0EE]/85 shrink-0" />
+            <span className="flex-1 h-1 rounded-full bg-[#1A2E47]/75 dark:bg-[#EEF3FA]/75" />
+            <span className="w-4 h-2.5 rounded-sm bg-[#0E7490] dark:bg-[#67D4EA] shrink-0" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'bazaar') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F4F2EE] dark:bg-[#111012] border border-[#D7D2C8] dark:border-white/[0.12] flex flex-col">
+        {/* Full-Bleed Dusk Poster Hero */}
+        <div className="h-10 bg-gradient-to-t from-[#171619] via-[#2C2825] to-[#463F38] px-2 pb-1.5 flex items-end justify-between gap-1 shrink-0">
+          <span className="w-14 h-2 bg-white/90" />
+          <span className="w-4 h-1.5 bg-[#F5B841]" />
+        </div>
+        {/* Hairline Strip + Dotted-Leader Counter Ticket */}
+        <div className="flex-1 p-1.5 flex flex-col gap-1 min-h-0">
+          <div className="flex-1 bg-white dark:bg-[#1A191C] border border-[#DDD7CD] dark:border-white/[0.1] p-1 flex items-center gap-1.5">
+            <span className="w-6 h-full bg-[#B45309]/22 dark:bg-[#F5B841]/25 shrink-0" />
+            <div className="flex-1 space-y-1 min-w-0">
+              <div className="flex items-center gap-1">
+                <span className="w-7 h-1 bg-[#171619]/85 dark:bg-[#F7F4ED]/85" />
+                <span className="flex-1 border-b border-dotted border-[#C7C1B7] dark:border-white/25" />
+                <span className="w-3.5 h-1 bg-[#B45309] dark:bg-[#F5B841]" />
+              </div>
+              <span className="block w-full h-2 bg-[#171619] dark:bg-[#F5B841]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'celadon') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F2F5F1] dark:bg-[#0F1613] border border-[#CFE0D1] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Centered Porcelain Crest */}
+        <div className="flex flex-col items-center gap-0.5 pt-0.5 shrink-0">
+          <div className="flex items-center gap-1 w-full justify-center">
+            <span className="w-4 h-px bg-[#BFD0C3] dark:bg-[#2E463B]" />
+            <span className="w-1.5 h-1.5 rotate-45 bg-[#214D40] dark:bg-[#85D3B3]" />
+            <span className="w-4 h-px bg-[#BFD0C3] dark:bg-[#2E463B]" />
+          </div>
+          <span className="w-14 h-1.5 rounded-full bg-[#1A332B]/85 dark:bg-[#EAF4EE]/85" />
+        </div>
+        {/* Soft Panoramic Photo + Circular Dish Tile */}
+        <div className="h-5 rounded-xl bg-[#214D40]/18 dark:bg-[#85D3B3]/20 border border-white dark:border-white/[0.08] shrink-0" />
+        <div className="flex-1 rounded-xl bg-white dark:bg-[#16201C] border border-[#D4E0D5] dark:border-white/[0.08] px-1.5 flex items-center gap-1.5 min-h-0">
+          <span className="w-5 h-5 rounded-full bg-[#214D40]/20 dark:bg-[#85D3B3]/22 border border-[#BFD0C3] dark:border-[#2E463B] shrink-0" />
+          <span className="flex-1 h-1 rounded-full bg-[#1A332B]/75 dark:bg-[#EAF4EE]/75" />
+          <span className="w-4 h-2.5 rounded-full bg-[#214D40] dark:bg-[#85D3B3] shrink-0" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'bamboo') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F6F7F1] dark:bg-[#10140E] border border-[#C8BE96]/70 dark:border-[#44482E] p-1.5 flex flex-col gap-1.5">
+        {/* Inset Bamboo-Framed Cover */}
+        <div className="h-7 rounded-lg p-0.5 border border-[#C8BE96] dark:border-[#44482E] bg-white dark:bg-[#181E15] shrink-0">
+          <div className="w-full h-full rounded-md bg-[#3F6212]/18 dark:bg-[#A8D86B]/22" />
+        </div>
+        {/* Bamboo-Node Divider + Alternating Horizontal Photo Trays */}
+        <div className="flex items-center gap-1 px-0.5 shrink-0">
+          <span className="flex-1 h-px bg-[#C8BE96] dark:bg-[#44482E]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#3F6212] dark:bg-[#A8D86B]" />
+          <span className="flex-1 h-px bg-[#C8BE96] dark:bg-[#44482E]" />
+        </div>
+        <div className="flex-1 flex flex-col gap-1 min-h-0">
+          <div className="flex-1 rounded-lg bg-white dark:bg-[#181E15] border border-[#DDD9C7] dark:border-white/[0.08] p-1 flex items-center gap-1.5">
+            <span className="w-5 h-full rounded-sm bg-[#3F6212]/22 dark:bg-[#A8D86B]/22 shrink-0" />
+            <span className="flex-1 h-1 rounded-full bg-[#24311E]/75 dark:bg-[#ECF2E6]/75" />
+            <span className="w-3.5 h-2 rounded-sm bg-[#3F6212] dark:bg-[#A8D86B] shrink-0" />
+          </div>
+          <div className="flex-1 rounded-lg bg-white dark:bg-[#181E15] border border-[#DDD9C7] dark:border-white/[0.08] p-1 flex flex-row-reverse items-center gap-1.5">
+            <span className="w-5 h-full rounded-sm bg-[#3F6212]/22 dark:bg-[#A8D86B]/22 shrink-0" />
+            <span className="flex-1 h-1 rounded-full bg-[#24311E]/75 dark:bg-[#ECF2E6]/75" />
+            <span className="w-3.5 h-2 rounded-sm bg-[#3F6212] dark:bg-[#A8D86B] shrink-0" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'origami') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F8F7FA] dark:bg-[#111016] border border-[#DCD7E6] dark:border-[#2F2A3E] p-1.5 flex flex-col gap-1.5">
+        {/* Folded-Corner Hero Poster */}
+        <div className="relative h-9 bg-white dark:bg-[#1A1822] border border-[#DCD7E6] dark:border-[#3A334B] px-2 py-1.5 flex flex-col justify-between shrink-0 [clip-path:polygon(0_0,calc(100%-8px)_0,100%_8px,100%_100%,0_100%)]">
+          <span
+            aria-hidden="true"
+            className="absolute top-0 right-0 w-2 h-2 bg-[#EFEBF5] dark:bg-[#262233] border-b border-l border-[#D5CFE0] dark:border-[#3A334B]"
+          />
+          <span className="w-12 h-1.5 bg-[#1F1A2B]/85 dark:bg-[#F4F1FA]/85" />
+          <span className="w-16 h-1 bg-[#6B2D5C]/65 dark:bg-[#DF95CB]/70" />
+        </div>
+        {/* Twin Folded Paper Dish Plates */}
+        <div className="flex-1 grid grid-cols-2 gap-1.5 min-h-0">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="relative bg-white dark:bg-[#1A1822] border border-[#DCD7E6] dark:border-[#3A334B] p-1 flex flex-col justify-between [clip-path:polygon(0_0,calc(100%-6px)_0,100%_6px,100%_100%,0_100%)]"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute top-0 right-0 w-1.5 h-1.5 bg-[#EFEBF5] dark:bg-[#262233] border-b border-l border-[#D5CFE0] dark:border-[#3A334B]"
+              />
+              <span className="flex-1 bg-[#6B2D5C]/14 dark:bg-[#DF95CB]/16 mb-1" />
+              <div className="flex items-center justify-between gap-1">
+                <span className="w-5 h-1 bg-[#1F1A2B]/75 dark:bg-[#F4F1FA]/75" />
+                <span className="w-2.5 h-2 bg-[#6B2D5C] dark:bg-[#DF95CB]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'marine') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F8FB] dark:bg-[#0A131E] border border-[#C8D8E6] dark:border-[#223A52] p-1.5 flex flex-col gap-1.5">
+        {/* Double-Ruled Gazette Masthead */}
+        <div className="border-t-2 border-b border-[#0F2942] dark:border-[#EDF4FB] py-1 px-0.5 flex items-center justify-between shrink-0">
+          <span className="w-14 h-1.5 bg-[#0F2942] dark:bg-[#EDF4FB]" />
+          <span className="w-4 h-1 bg-[#C23B2B] dark:bg-[#F27B6D]" />
+        </div>
+        {/* Open Salt-White Ledger Row */}
+        <div className="flex-1 flex flex-col justify-between divide-y divide-[#C8D8E6] dark:divide-[#223A52] min-h-0">
+          {[0, 1].map((idx) => (
+            <div key={idx} className="flex items-center justify-between gap-2 py-0.5">
+              <div className="flex-1 space-y-1 min-w-0">
+                <span className="block w-11 h-1 bg-[#0F2942]/85 dark:bg-[#EDF4FB]/85" />
+                <span className="block w-5 h-1.5 bg-[#C23B2B] dark:bg-[#F27B6D]" />
+              </div>
+              <span className="w-6 h-5 bg-[#0F2942]/14 dark:bg-[#7FB0DE]/20 border border-[#C8D8E6] dark:border-[#223A52] shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'orchid') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F9F6FA] dark:bg-[#151018] border border-[#E1D2E6] dark:border-[#3A2842] p-1.5 flex flex-col gap-1.5">
+        {/* Half-Moon Dome Cover */}
+        <div className="h-8 rounded-t-full rounded-b-sm bg-[#832B67]/18 dark:bg-[#E993CF]/20 border border-[#E1D2E6] dark:border-[#3A2842] shrink-0" />
+        {/* Twin Dome-Top Salon Cards */}
+        <div className="flex-1 grid grid-cols-2 gap-1.5 min-h-0">
+          {[0, 1].map((idx) => (
+            <div
+              key={idx}
+              className="rounded-t-2xl rounded-b-lg bg-white dark:bg-[#1F1824] border border-[#E1D2E6] dark:border-[#3A2842] p-0.5 flex flex-col justify-between gap-0.5"
+            >
+              <span className="flex-1 rounded-t-xl bg-[#832B67]/14 dark:bg-[#E993CF]/16" />
+              <div className="px-1 pb-0.5 flex items-center justify-between gap-1">
+                <span className="w-5 h-1 rounded-full bg-[#311B36]/80 dark:bg-[#F5EDF7]/80" />
+                <span className="w-3 h-2 rounded-full bg-[#832B67] dark:bg-[#E993CF]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'graphite') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#ECEEF0] dark:bg-[#111214] border border-[#D0D5DB] dark:border-[#2A2E35] flex flex-col">
+        {/* Fused Hairline Spec Header */}
+        <div className="grid grid-cols-3 border-b border-[#D0D5DB] dark:border-[#2A2E35] bg-[#F8F9FA] dark:bg-[#191B1F] divide-x divide-[#D0D5DB] dark:divide-[#2A2E35] shrink-0">
+          <div className="col-span-2 px-1.5 py-1.5">
+            <span className="block w-12 h-1.5 bg-[#141619] dark:bg-[#F4F6F8]" />
+          </div>
+          <div className="px-1.5 py-1.5 flex items-center justify-center">
+            <span className="w-5 h-1 bg-[#065F46] dark:bg-[#34D399]" />
+          </div>
+        </div>
+        {/* Fused Zero-Gap Grid Cells */}
+        <div className="flex-1 grid grid-cols-2 bg-[#D0D5DB] dark:bg-[#2A2E35] gap-px min-h-0">
+          {[0, 1].map((idx) => (
+            <div key={idx} className="bg-[#F8F9FA] dark:bg-[#191B1F] p-1 flex flex-col gap-1">
+              <span className="flex-1 bg-[#141619]/12 dark:bg-white/10" />
+              <div className="flex items-center justify-between gap-1">
+                <span className="w-5 h-1 bg-[#141619]/80 dark:bg-[#F4F6F8]/80" />
+                <span className="w-2.5 h-2 bg-[#065F46] dark:bg-[#34D399]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'pomelo') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#FCF6F2] dark:bg-[#171211] border border-[#F0D8CA] dark:border-[#3A2B26] p-1.5 flex flex-col gap-1.5">
+        {/* Photo-Left Split Brunch Hero */}
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="w-8 h-8 rounded-xl bg-[#C84B31]/22 dark:bg-[#F4937A]/25 border border-[#F0D8CA] dark:border-[#3A2B26] shrink-0" />
+          <div className="flex-1 space-y-1 min-w-0">
+            <span className="block w-12 h-1.5 rounded-full bg-[#113D3C] dark:bg-[#EAF6F4]" />
+            <span className="block w-8 h-1 rounded-full bg-[#C84B31]/70 dark:bg-[#F4937A]/75" />
+          </div>
+        </div>
+        {/* Terrace Card with Nested Action Dock */}
+        <div className="flex-1 rounded-xl bg-white dark:bg-[#221B19] border border-[#F0D8CA] dark:border-[#3A2B26] p-1 flex flex-col justify-between min-h-0">
+          <span className="flex-1 rounded-lg bg-[#113D3C]/12 dark:bg-[#EAF6F4]/12 mb-1" />
+          <div className="h-2.5 rounded-md bg-[#FCF6F2] dark:bg-[#171211] px-1 flex items-center justify-between">
+            <span className="w-5 h-1 rounded-full bg-[#113D3C]/70 dark:bg-[#EAF6F4]/70" />
+            <span className="w-4 h-1.5 rounded-sm bg-[#C84B31] dark:bg-[#F4937A]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'photowall') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F7F8FA] dark:bg-[#090A0E] border border-[#DCE0E8] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Tight 3x2 Square Visual Photo Matrix */}
+        <div className="flex-1 grid grid-cols-3 gap-1 min-h-0">
+          {[0, 1, 2, 3, 4, 5].map((idx) => (
+            <div
+              key={idx}
+              className={`rounded-[4px] relative overflow-hidden ${
+                idx === 1
+                  ? 'bg-[#0B57D0]/22 dark:bg-[#7CACF8]/25 ring-[1.5px] ring-[#0B57D0] dark:ring-[#7CACF8]'
+                  : 'bg-[#101218]/14 dark:bg-white/14'
+              }`}
+            >
+              {idx === 1 && (
+                <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-[2px] bg-[#0B57D0] dark:bg-[#7CACF8]" />
+              )}
+              <span className="absolute bottom-0.5 left-0.5 w-3.5 h-1 rounded-[1px] bg-black/45 dark:bg-white/50" />
+            </div>
+          ))}
+        </div>
+        {/* Inline Full-Width Reading & Order Drawer */}
+        <div className="h-6 rounded-md bg-white dark:bg-[#13151B] border border-[#DCE0E8] dark:border-white/[0.12] px-1.5 flex items-center justify-between gap-1.5 shrink-0">
+          <div className="space-y-0.5 flex-1 min-w-0">
+            <span className="block w-11 h-1 rounded-full bg-[#101218] dark:bg-[#F2F4F8]" />
+            <span className="block w-6 h-0.5 rounded-full bg-[#101218]/40 dark:bg-white/40" />
+          </div>
+          <span className="w-6 h-3 rounded-[4px] bg-[#0B57D0] dark:bg-[#7CACF8] shrink-0" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'coverflow') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F4F2EE] dark:bg-[#0E0D0C] border border-[#D8D4CC] dark:border-white/[0.1] p-1.5 flex flex-col justify-between gap-1">
+        {/* Minimal Top Heading */}
+        <div className="flex items-center justify-between px-0.5 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-[#171614]/80 dark:bg-[#F5F2EC]/80" />
+          <span className="w-4 h-1 rounded-full bg-[#0F5C5A] dark:bg-[#5ED4CE]" />
+        </div>
+        {/* 3-Panel Perspective Coverflow Photo Stage */}
+        <div className="flex-1 flex items-center justify-center relative min-h-0">
+          <span className="w-8 h-9 rounded-lg bg-[#171614]/18 dark:bg-white/15 -mr-2.5 -rotate-6 scale-90 shrink-0" />
+          <span className="relative z-10 w-12 h-11 rounded-xl bg-[#0F5C5A]/28 dark:bg-[#5ED4CE]/28 ring-1 ring-[#0F5C5A]/50 dark:ring-[#5ED4CE]/50 shadow-sm shrink-0" />
+          <span className="w-8 h-9 rounded-lg bg-[#171614]/18 dark:bg-white/15 -ml-2.5 rotate-6 scale-90 shrink-0" />
+        </div>
+        {/* Centered Caption + Pill Action */}
+        <div className="flex flex-col items-center gap-1 shrink-0 pb-0.5">
+          <span className="w-14 h-1 rounded-full bg-[#171614]/75 dark:bg-[#F5F2EC]/75" />
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#171614]/15 dark:bg-white/15" />
+            <span className="w-9 h-2.5 rounded-full bg-[#0F5C5A] dark:bg-[#5ED4CE]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#171614]/15 dark:bg-white/15" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'storyrings') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F7F6FC] dark:bg-[#0C0B12] border border-[#DDD7EE] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Top Row of Circular Story Rings */}
+        <div className="flex items-center gap-1.5 overflow-hidden px-0.5 shrink-0">
+          {[0, 1, 2, 3].map((idx) => (
+            <span
+              key={idx}
+              className={`w-6 h-6 rounded-full shrink-0 ${
+                idx === 0
+                  ? 'bg-[#5B21B6]/28 dark:bg-[#C4B5FD]/30 ring-[1.5px] ring-[#5B21B6] dark:ring-[#C4B5FD] ring-offset-1 ring-offset-[#F7F6FC] dark:ring-offset-[#0C0B12]'
+                  : 'bg-[#19132B]/14 dark:bg-white/14'
+              }`}
+            />
+          ))}
+        </div>
+        {/* Wide Featured Story Dish Card */}
+        <div className="flex-1 rounded-xl bg-white dark:bg-[#15131E] border border-[#DDD7EE] dark:border-white/[0.1] overflow-hidden flex flex-col min-h-0">
+          <div className="flex-1 bg-[#5B21B6]/16 dark:bg-[#C4B5FD]/18 relative">
+            <span className="absolute top-1 left-1.5 right-1.5 h-0.5 rounded-full bg-[#5B21B6]/35 dark:bg-[#C4B5FD]/35" />
+          </div>
+          <div className="px-1.5 py-1 flex items-center justify-between gap-1 shrink-0">
+            <span className="w-11 h-1 rounded-full bg-[#19132B]/80 dark:bg-[#F3F0FA]/80" />
+            <span className="w-5 h-2.5 rounded-full bg-[#5B21B6] dark:bg-[#C4B5FD]" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'photoslices') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F6F4F6] dark:bg-[#0D0B0E] border border-[#DDD4DF] dark:border-white/[0.1] p-1.5 flex flex-col gap-1">
+        {/* Expanded Featured Photo Slice */}
+        <div className="flex-1 min-h-0 rounded-lg overflow-hidden bg-white dark:bg-[#17121A] border border-[#DDD4DF] dark:border-white/[0.1] flex flex-col">
+          <div className="flex-1 min-h-0 bg-[#701A45]/30 dark:bg-[#F9A8D4]/26" />
+          <div className="px-1.5 py-1 flex items-center justify-between gap-1 shrink-0">
+            <span className="w-10 h-1 rounded-full bg-[#1C141A]/80 dark:bg-[#F5EEF3]/80" />
+            <span className="w-5 h-2 rounded-full bg-[#701A45] dark:bg-[#F9A8D4]" />
+          </div>
+        </div>
+        {/* Collapsed Horizontal Photo Ribbons */}
+        <div className="h-3.5 rounded-md bg-[#701A45]/62 dark:bg-[#4A2538] px-1.5 flex items-center justify-between shrink-0">
+          <span className="w-9 h-1 rounded-full bg-white/90" />
+          <span className="w-2 h-2 rounded-full bg-white/85" />
+        </div>
+        <div className="h-3.5 rounded-md bg-[#2E222B]/72 dark:bg-[#32222C] px-1.5 flex items-center justify-between shrink-0">
+          <span className="w-7 h-1 rounded-full bg-white/85" />
+          <span className="w-2 h-2 rounded-full bg-white/80" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'dishpager') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F4F7FB] dark:bg-[#0A0F14] border border-[#D6DFEA] dark:border-white/[0.1] p-1.5 flex flex-col gap-1">
+        {/* Top Horizontal Underline Dish Tabs */}
+        <div className="flex items-center gap-2 border-b border-[#D6DFEA] dark:border-white/[0.1] pb-1 px-0.5 shrink-0">
+          <span className="w-7 h-1 rounded-full bg-[#1E3A8A] dark:bg-[#93C5FD]" />
+          <span className="w-6 h-1 rounded-full bg-[#64748B]/40 dark:bg-white/25" />
+          <span className="w-5 h-1 rounded-full bg-[#64748B]/30 dark:bg-white/20" />
+        </div>
+        {/* Full-Width Single Dish Showcase Card */}
+        <div className="flex-1 min-h-0 rounded-lg overflow-hidden bg-white dark:bg-[#121A24] border border-[#D6DFEA] dark:border-white/[0.08] flex flex-col">
+          <div className="flex-1 min-h-0 bg-[#1E3A8A]/24 dark:bg-[#93C5FD]/22" />
+          <div className="p-1 flex items-center justify-between gap-1 shrink-0">
+            <span className="w-10 h-1 rounded-full bg-[#0F172A]/80 dark:bg-[#F1F5F9]/80" />
+            <span className="w-5 h-2 rounded-full bg-[#1E3A8A] dark:bg-[#93C5FD]" />
+          </div>
+        </div>
+        <div className="flex items-center justify-between px-0.5 shrink-0">
+          <span className="w-9 h-0.5 rounded-full bg-[#1E3A8A]/60 dark:bg-[#93C5FD]/60" />
+          <span className="w-3 h-0.5 rounded-full bg-[#64748B]/40 dark:bg-white/25" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'swipestrip') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F3F6F3] dark:bg-[#0C0F0D] border border-[#D5DDD5] dark:border-white/[0.1] p-1.5 flex flex-col gap-1">
+        <div className="flex items-center justify-between px-0.5 shrink-0">
+          <span className="w-9 h-1 rounded-full bg-[#142018]/80 dark:bg-[#EEF4EF]/80" />
+          <span className="w-4 h-1 rounded-full bg-[#1F513F] dark:bg-[#86EFAC]" />
+        </div>
+        {/* Horizontal Peek-Edge Landscape Card Strip */}
+        <div className="flex-1 min-h-0 flex gap-1.5 overflow-hidden">
+          <div className="w-[74%] shrink-0 rounded-lg overflow-hidden bg-white dark:bg-[#141C17] border border-[#D5DDD5] dark:border-white/[0.08] flex flex-col">
+            <div className="flex-1 min-h-0 bg-[#1F513F]/26 dark:bg-[#86EFAC]/22" />
+            <div className="p-1 flex items-center justify-between gap-1 shrink-0">
+              <span className="w-9 h-1 rounded-full bg-[#142018]/80 dark:bg-[#EEF4EF]/80" />
+              <span className="w-3 h-2.5 rounded-full bg-[#1F513F] dark:bg-[#86EFAC]" />
+            </div>
+          </div>
+          <div className="flex-1 rounded-lg overflow-hidden bg-white dark:bg-[#141C17] border border-[#D5DDD5] dark:border-white/[0.08] flex flex-col opacity-75">
+            <div className="flex-1 min-h-0 bg-[#1F513F]/18 dark:bg-[#86EFAC]/16" />
+            <div className="p-1 shrink-0">
+              <span className="block w-full h-1 rounded-full bg-[#142018]/50 dark:bg-[#EEF4EF]/50" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'cardfan') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F2EFF0] dark:bg-[#0C0B0F] border border-[#DBD3D6] dark:border-white/[0.1] p-1.5 flex flex-col items-center justify-between gap-1">
+        {/* Curved 5-Card Fanned Photo Hand */}
+        <div className="relative w-full h-13 flex items-end justify-center shrink-0">
+          <span className="absolute w-7 h-9 rounded-md bg-[#B33220]/22 dark:bg-[#FF8A75]/20 -rotate-[22deg] -translate-x-8 translate-y-1 ring-1 ring-white/80 dark:ring-black/40" />
+          <span className="absolute w-8 h-10 rounded-md bg-[#B33220]/34 dark:bg-[#FF8A75]/30 -rotate-[11deg] -translate-x-4 translate-y-0.5 ring-1 ring-white/80 dark:ring-black/40" />
+          <span className="absolute w-7 h-9 rounded-md bg-[#B33220]/22 dark:bg-[#FF8A75]/20 rotate-[22deg] translate-x-8 translate-y-1 ring-1 ring-white/80 dark:ring-black/40" />
+          <span className="absolute w-8 h-10 rounded-md bg-[#B33220]/34 dark:bg-[#FF8A75]/30 rotate-[11deg] translate-x-4 translate-y-0.5 ring-1 ring-white/80 dark:ring-black/40" />
+          <span className="relative z-10 w-10 h-12 rounded-lg bg-[#B33220]/62 dark:bg-[#FF8A75]/58 ring-2 ring-white dark:ring-[#1E1A1E] shadow-sm" />
+        </div>
+        {/* Open-Air Centered Myanmar Type + Action */}
+        <div className="flex flex-col items-center gap-0.5 w-full shrink-0">
+          <span className="w-14 h-1 rounded-full bg-[#1C1618]/80 dark:bg-[#F4EFF0]/80" />
+          <span className="w-10 h-0.5 rounded-full bg-[#5F5357]/45 dark:bg-white/30" />
+          <span className="mt-0.5 w-9 h-2 rounded-full bg-[#B33220] dark:bg-[#FF8A75]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (designId === 'halfplate') {
+    return (
+      <div className="w-full h-24 rounded-xl overflow-hidden bg-[#ECEFED] dark:bg-[#0A0D0E] border border-[#D3DBD7] dark:border-white/[0.1] p-1.5 flex flex-col gap-1.5">
+        {/* Graphic Poster Slab 1 with Half-Bleeding Circle */}
+        <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden bg-white dark:bg-[#141A1D] border border-[#D3DBD7] dark:border-white/[0.08] px-2 flex items-center">
+          <div className="space-y-1 w-[62%]">
+            <span className="block w-11 h-1 rounded-full bg-[#11181C]/85 dark:bg-[#EEF2F0]/85" />
+            <span className="block w-8 h-0.5 rounded-full bg-[#52605C]/45 dark:bg-white/30" />
+            <span className="block w-6 h-2 rounded-full bg-[#C2410C] dark:bg-[#FB923C]" />
+          </div>
+          <span className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-[#C2410C]/32 dark:bg-[#FB923C]/28 ring-4 ring-[#ECEFED] dark:ring-[#0A0D0E]" />
+        </div>
+        {/* Graphic Poster Slab 2 with Half-Bleeding Circle */}
+        <div className="relative flex-1 min-h-0 rounded-lg overflow-hidden bg-white dark:bg-[#141A1D] border border-[#D3DBD7] dark:border-white/[0.08] px-2 flex items-center">
+          <div className="space-y-1 w-[62%]">
+            <span className="block w-9 h-1 rounded-full bg-[#11181C]/80 dark:bg-[#EEF2F0]/80" />
+            <span className="block w-6 h-0.5 rounded-full bg-[#52605C]/40 dark:bg-white/25" />
+            <span className="block w-5 h-2 rounded-full bg-[#11181C] dark:bg-[#EEF2F0]" />
+          </div>
+          <span className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-[#1E3A34]/28 dark:bg-[#6EE7B7]/22 ring-4 ring-[#ECEFED] dark:ring-[#0A0D0E]" />
+        </div>
+      </div>
+    );
+  }
+
   // Classic (Default)
   return (
     <div className="w-full h-24 rounded-xl overflow-hidden bg-[#F5F4F0] dark:bg-[#0F1218] border border-[#E5E3DC]/80 dark:border-white/[0.06] p-1.5 flex flex-col gap-1.5">

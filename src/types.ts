@@ -171,7 +171,29 @@ export type MenuDesignId =
   | 'cloudcafe'
   | 'scrapbook'
   | 'tagbook'
-  | 'picnic';
+  | 'picnic'
+  | 'lacquer'
+  | 'tapestry'
+  | 'lotus'
+  | 'sandstone'
+  | 'veranda'
+  | 'monsoon'
+  | 'bazaar'
+  | 'celadon'
+  | 'bamboo'
+  | 'origami'
+  | 'marine'
+  | 'orchid'
+  | 'graphite'
+  | 'pomelo'
+  | 'photowall'
+  | 'coverflow'
+  | 'storyrings'
+  | 'photoslices'
+  | 'dishpager'
+  | 'swipestrip'
+  | 'cardfan'
+  | 'halfplate';
 
 export type MenuDesignTier = 'default' | 'pro' | 'lifetime';
 
@@ -843,6 +865,138 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     subtitle: 'Woven French-blue gingham table runners & stitched linen napkin dish mats',
     tier: 'lifetime',
   },
+  {
+    id: 'lacquer',
+    name: 'Royal Lacquer',
+    subtitle: 'Bagan lacquerware beveled frames, cinnabar & gold hairlines, Myanmar-friendly plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'tapestry',
+    name: 'Silk Loom',
+    subtitle: 'Woven jade & lotus monograph with diagonal leaf frames & uncramped Myanmar rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'lotus',
+    name: 'Lotus Pond',
+    subtitle: 'Mist-porcelain oval photo medallions & serene alternating Myanmar river rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'sandstone',
+    name: 'Golden Courtyard',
+    subtitle: 'Limestone & slate-indigo matted frames with spotlight lead & twin gallery grid',
+    tier: 'lifetime',
+  },
+  {
+    id: 'veranda',
+    name: 'Teak Veranda',
+    subtitle: 'Sunlit alabaster & Burmese teak split hero with arched portrait rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'monsoon',
+    name: 'Monsoon Ink',
+    subtitle: 'Deep storm-indigo masthead & cool rain-slate numbered index menu',
+    tier: 'lifetime',
+  },
+  {
+    id: 'bazaar',
+    name: 'Night Market',
+    subtitle: 'Dusk poster cover, lantern saffron accents & dotted-leader counter tickets',
+    tier: 'lifetime',
+  },
+  {
+    id: 'celadon',
+    name: 'Celadon Tea',
+    subtitle: 'Porcelain crest header, soft sage margins & circular tea-house plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'bamboo',
+    name: 'Bamboo House',
+    subtitle: 'Reed-linen woven frames, bamboo-node rules & alternating photo trays',
+    tier: 'lifetime',
+  },
+  {
+    id: 'origami',
+    name: 'Origami Paper',
+    subtitle: 'Folded-corner paper sheets, mulberry accents & spacious Myanmar plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'marine',
+    name: 'Coastal Marine',
+    subtitle: 'Harbor broadsheet rules, open salt-white ledger & buoy-coral accents',
+    tier: 'lifetime',
+  },
+  {
+    id: 'orchid',
+    name: 'Orchid Salon',
+    subtitle: 'Half-moon dome cover, pearl-lavender salon & sculpted dome-top plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'graphite',
+    name: 'Graphite Studio',
+    subtitle: 'Fused concrete hairline grid, studio-emerald accents & modular Myanmar plates',
+    tier: 'lifetime',
+  },
+  {
+    id: 'pomelo',
+    name: 'Pomelo Terrace',
+    subtitle: 'Morning-petal brunch cards, left-side hero window & coral bottom action docks',
+    tier: 'lifetime',
+  },
+  {
+    id: 'photowall',
+    name: 'Tile Wall',
+    subtitle: '3-col visual photo wall with live inline Myanmar reading drawer',
+    tier: 'lifetime',
+  },
+  {
+    id: 'coverflow',
+    name: 'Cover Flow',
+    subtitle: '3D-depth tilted photo stage with swipe browsing & centered Myanmar type',
+    tier: 'lifetime',
+  },
+  {
+    id: 'storyrings',
+    name: 'Story Rings',
+    subtitle: 'Circular story-avatar selector strip driving a spacious featured dish card',
+    tier: 'lifetime',
+  },
+  {
+    id: 'photoslices',
+    name: 'Photo Slices',
+    subtitle: 'Full-width photo ribbon slices that expand into spacious dish cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'dishpager',
+    name: 'Dish Pager',
+    subtitle: 'Horizontal Myanmar dish-name tabs driving a swipeable full-width showcase',
+    tier: 'lifetime',
+  },
+  {
+    id: 'swipestrip',
+    name: 'Swipe Strip',
+    subtitle: 'Smooth peek-edge horizontal dish cards with a one-tap list view switch',
+    tier: 'lifetime',
+  },
+  {
+    id: 'cardfan',
+    name: 'Card Fan',
+    subtitle: 'Curved fanned hand of dish cards with open-air centered Myanmar typography',
+    tier: 'lifetime',
+  },
+  {
+    id: 'halfplate',
+    name: 'Half Plate',
+    subtitle: 'Sculptural graphic slabs with giant circular plates bleeding off the right edge',
+    tier: 'lifetime',
+  },
 ];
 
 export function normalizeMenuDesignId(value: unknown): MenuDesignId {
@@ -955,7 +1109,29 @@ export function normalizeMenuDesignId(value: unknown): MenuDesignId {
     value === 'cloudcafe' ||
     value === 'scrapbook' ||
     value === 'tagbook' ||
-    value === 'picnic'
+    value === 'picnic' ||
+    value === 'lacquer' ||
+    value === 'tapestry' ||
+    value === 'lotus' ||
+    value === 'sandstone' ||
+    value === 'veranda' ||
+    value === 'monsoon' ||
+    value === 'bazaar' ||
+    value === 'celadon' ||
+    value === 'bamboo' ||
+    value === 'origami' ||
+    value === 'marine' ||
+    value === 'orchid' ||
+    value === 'graphite' ||
+    value === 'pomelo' ||
+    value === 'photowall' ||
+    value === 'coverflow' ||
+    value === 'storyrings' ||
+    value === 'photoslices' ||
+    value === 'dishpager' ||
+    value === 'swipestrip' ||
+    value === 'cardfan' ||
+    value === 'halfplate'
   ) {
     return value;
   }
