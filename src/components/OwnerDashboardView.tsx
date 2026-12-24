@@ -34,6 +34,7 @@ import {
   type DiningTable,
   type Expense,
   type GalleryImage,
+  type MenuDesignId,
   type MenuItem,
   type Order,
   type OrderLink,
@@ -76,6 +77,7 @@ import {
   subscribeToOwnerOrders,
   subscribeToOwnerSubscription,
   subscribeToPlatformPlans,
+  subscribeToRestaurantMenuDesign,
   subscribeToRestaurantOrderingChannels,
   subscribeToSupportChatMessages,
   subscribeToUserAdminAccess,
@@ -122,13 +124,16 @@ interface OwnerDashboardViewProps {
   onChangeTheme: (mode: ThemeMode) => void;
   initialTab?: DashboardTab;
   tabSyncSeq?: number;
+  openUpgradeReason?: string;
+  upgradeSyncSeq?: number;
   onSignIn: () => void;
   onSignOut: () => void;
   onPreviewCustomerMenu: (
     restaurantId: string,
     tableCode?: string,
     returnTab?: DashboardTab,
-    onlineLinkId?: string
+    onlineLinkId?: string,
+    previewDesign?: MenuDesignId
   ) => void;
 }
 
@@ -141,6 +146,8 @@ export function OwnerDashboardView({
   onChangeTheme,
   initialTab,
   tabSyncSeq,
+  openUpgradeReason,
+  upgradeSyncSeq,
   onSignIn,
   onSignOut,
   onPreviewCustomerMenu,
@@ -218,6 +225,12 @@ export function OwnerDashboardView({
     setPlansModalOpen(true);
   }, []);
 
+  useEffect(() => {
+    if (upgradeSyncSeq && openUpgradeReason) {
+      openUpgradeSheet(openUpgradeReason);
+    }
+  }, [upgradeSyncSeq, openUpgradeReason, openUpgradeSheet]);
+
   const openSupportChat = useCallback(
     (prefillDraft?: string) => {
       if (isAdmin) return;
@@ -278,9 +291,10 @@ export function OwnerDashboardView({
   const [channelFlagsByShop, setChannelFlagsByShop] = useState<
     Record<string, { qrOrderingEnabled: boolean; linkOrderingEnabled: boolean }>
   >({});
+  const [menuDesignByShop, setMenuDesignByShop] = useState<Record<string, MenuDesignId>>({});
   useEffect(() => {
     if (!authReady || !uid || !activeShopId) return;
-    const unsub = subscribeToRestaurantOrderingChannels(
+    const unsubChannels = subscribeToRestaurantOrderingChannels(
       activeShopId,
       (channels) => {
         setChannelFlagsByShop((prev) => ({ ...prev, [activeShopId]: channels }));
@@ -289,14 +303,28 @@ export function OwnerDashboardView({
         // Ignore transient permission errors
       }
     );
-    return unsub;
+    const unsubDesign = subscribeToRestaurantMenuDesign(
+      activeShopId,
+      (designId) => {
+        setMenuDesignByShop((prev) => ({ ...prev, [activeShopId]: designId }));
+      },
+      () => {
+        // Ignore transient permission errors
+      }
+    );
+    return () => {
+      unsubChannels();
+      unsubDesign();
+    };
   }, [authReady, uid, activeShopId]);
   const activeShopChannels = activeShopId ? channelFlagsByShop[activeShopId] : undefined;
+  const activeShopMenuDesign = activeShopId ? menuDesignByShop[activeShopId] : undefined;
   const activeShopWithChannels = useMemo(
     () =>
       activeShop
         ? {
             ...activeShop,
+            menuDesign: activeShopMenuDesign ?? activeShop.menuDesign ?? 'classic',
             qrOrderingEnabled: activeShop.isActive
               ? (activeShopChannels?.qrOrderingEnabled ?? activeShop.qrOrderingEnabled ?? true)
               : false,
@@ -305,7 +333,7 @@ export function OwnerDashboardView({
               : false,
           }
         : null,
-    [activeShop, activeShopChannels]
+    [activeShop, activeShopChannels, activeShopMenuDesign]
   );
   const activeShopNameRef = useRef<string>(activeShop?.name || 'Table Tap');
   activeShopNameRef.current = activeShop?.name || 'Table Tap';
@@ -1948,6 +1976,15 @@ export function OwnerDashboardView({
               onShopDeleted={handleShopDeleted}
               onPreviewMenu={() =>
                 onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings')
+              }
+              onMenuDesignChange={(designId) => {
+                setMenuDesignByShop((prev) => ({
+                  ...prev,
+                  [activeShopWithChannels.id]: designId,
+                }));
+              }}
+              onPreviewMenuDesign={(designId) =>
+                onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings', undefined, designId)
               }
               onSignOut={onSignOut}
               activePlan={activePlan}

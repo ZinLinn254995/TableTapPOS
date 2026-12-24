@@ -7,9 +7,10 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CustomerMenuView } from './components/CustomerMenuView';
 import { OwnerDashboardView, type DashboardTab } from './components/OwnerDashboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { normalizeMenuDesignId, type MenuDesignId } from './types';
 
 type AppRoute =
-  | { view: 'owner'; tab?: DashboardTab; tabSeq?: number }
+  | { view: 'owner'; tab?: DashboardTab; tabSeq?: number; openUpgradeReason?: string; upgradeSeq?: number }
   | {
       view: 'menu';
       shopId: string;
@@ -17,6 +18,7 @@ type AppRoute =
       onlineLinkId?: string;
       fromOwnerApp: boolean;
       returnTab?: DashboardTab;
+      previewDesign?: MenuDesignId;
     };
 
 function parseInitialRoute(historyState?: unknown): AppRoute {
@@ -27,8 +29,14 @@ function parseInitialRoute(historyState?: unknown): AppRoute {
     const onlineLinkId = params.get('online') || undefined;
     const stateObj =
       historyState && typeof historyState === 'object'
-        ? (historyState as { fromOwnerApp?: boolean; returnTab?: DashboardTab })
+        ? (historyState as { fromOwnerApp?: boolean; returnTab?: DashboardTab; previewDesign?: string })
         : null;
+    const designParam = params.get('design');
+    const previewDesign = designParam
+      ? normalizeMenuDesignId(designParam)
+      : stateObj?.previewDesign
+        ? normalizeMenuDesignId(stateObj.previewDesign)
+        : undefined;
     return {
       view: 'menu',
       shopId,
@@ -36,6 +44,7 @@ function parseInitialRoute(historyState?: unknown): AppRoute {
       onlineLinkId,
       fromOwnerApp: Boolean(stateObj?.fromOwnerApp),
       returnTab: stateObj?.returnTab,
+      previewDesign,
     };
   }
   return { view: 'owner' };
@@ -61,8 +70,15 @@ function TableTapApp() {
       } else if (nextRoute.tableCode) {
         url.searchParams.set('table', nextRoute.tableCode);
       }
+      if (nextRoute.previewDesign) {
+        url.searchParams.set('design', nextRoute.previewDesign);
+      }
       window.history.pushState(
-        { fromOwnerApp: nextRoute.fromOwnerApp, returnTab: nextRoute.returnTab },
+        {
+          fromOwnerApp: nextRoute.fromOwnerApp,
+          returnTab: nextRoute.returnTab,
+          previewDesign: nextRoute.previewDesign,
+        },
         '',
         url.toString()
       );
@@ -146,9 +162,11 @@ function TableTapApp() {
             onChangeTheme={setThemeMode}
             initialTab={route.view === 'owner' ? route.tab : undefined}
             tabSyncSeq={route.view === 'owner' ? route.tabSeq : undefined}
+            openUpgradeReason={route.view === 'owner' ? route.openUpgradeReason : undefined}
+            upgradeSyncSeq={route.view === 'owner' ? route.upgradeSeq : undefined}
             onSignIn={handleOwnerSignIn}
             onSignOut={handleOwnerSignOut}
-            onPreviewCustomerMenu={(shopId, tableCode, returnTab, onlineLinkId) =>
+            onPreviewCustomerMenu={(shopId, tableCode, returnTab, onlineLinkId, previewDesign) =>
               navigate({
                 view: 'menu',
                 shopId,
@@ -156,6 +174,7 @@ function TableTapApp() {
                 onlineLinkId,
                 fromOwnerApp: true,
                 returnTab,
+                previewDesign,
               })
             }
           />
@@ -171,6 +190,19 @@ function TableTapApp() {
           onChangeTheme={setThemeMode}
           fromOwnerApp={route.fromOwnerApp}
           currentUserUid={user?.uid ?? null}
+          initialPreviewDesign={route.previewDesign}
+          onOpenUpgrade={
+            route.fromOwnerApp
+              ? (reason) =>
+                  navigate({
+                    view: 'owner',
+                    tab: 'settings',
+                    tabSeq: Date.now(),
+                    openUpgradeReason: reason,
+                    upgradeSeq: Date.now(),
+                  })
+              : undefined
+          }
           onReturnToDashboard={
             route.fromOwnerApp
               ? (targetTab) =>

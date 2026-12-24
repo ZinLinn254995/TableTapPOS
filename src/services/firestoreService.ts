@@ -37,7 +37,9 @@ import {
   SAMPLE_TABLES,
   type AdminGrantRecord,
   type AdminUserSummary,
+  normalizeMenuDesignId,
   type CurrencyCode,
+  type MenuDesignId,
   type DeliveryRider,
   type DiningTable,
   type Expense,
@@ -410,9 +412,68 @@ export async function updateRestaurantDetails(
 
 export const QR_CHANNEL_LINK_ID = 'sys-ch-qr';
 export const LINK_CHANNEL_LINK_ID = 'sys-ch-link';
+export const MENU_DESIGN_LINK_ID = 'sys-menu-design';
 
 export function isOrderingChannelDocId(docId: string): boolean {
   return docId === QR_CHANNEL_LINK_ID || docId === LINK_CHANNEL_LINK_ID;
+}
+
+export function isSystemOrderLinkDocId(docId: string): boolean {
+  return isOrderingChannelDocId(docId) || docId === MENU_DESIGN_LINK_ID;
+}
+
+export function subscribeToRestaurantMenuDesign(
+  restaurantId: string,
+  onData: (designId: MenuDesignId) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId)) {
+    return () => undefined;
+  }
+  return onSnapshot(
+    doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_DESIGN_LINK_ID),
+    (snap) => {
+      const designId = snap.exists() ? normalizeMenuDesignId(snap.data()?.label) : 'classic';
+      onData(designId);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveRestaurantMenuDesign(
+  restaurantId: string,
+  ownerId: string,
+  designId: MenuDesignId
+): Promise<MenuDesignId> {
+  const safeDesign = normalizeMenuDesignId(designId);
+  const path = `restaurants/${restaurantId}/orderLinks/${MENU_DESIGN_LINK_ID}`;
+  const ref = doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_DESIGN_LINK_ID);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        label: safeDesign,
+        isActive: true,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        restaurantId,
+        ownerId,
+        code: 'MENU-UI',
+        label: safeDesign,
+        isActive: true,
+        expiresAtMs: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return safeDesign;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
 }
 
 export function subscribeToRestaurantOrderingChannels(
@@ -1150,7 +1211,7 @@ export async function fetchOwnerOrderLinks(
     );
     const snap = await getDocs(q);
     return snap.docs
-      .filter((d) => !isOrderingChannelDocId(d.id))
+      .filter((d) => !isSystemOrderLinkDocId(d.id))
       .map((d) => ({ id: d.id, ...(d.data() as Omit<OrderLink, 'id'>) }))
       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
   } catch (error) {

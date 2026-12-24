@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   ChefHat,
+  ChevronDown,
   Clock,
   ClipboardList,
   MapPin,
@@ -150,6 +151,15 @@ export function OwnerOrdersPanel({
   const [clearMenuMode, setClearMenuMode] = useState<'closed' | 'options' | 'confirm_delete'>('closed');
   const [clearingAll, setClearingAll] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [expandedDetailKeys, setExpandedDetailKeys] = useState<Set<string>>(() => new Set());
+  const toggleDetailKey = useCallback((key: string) => {
+    setExpandedDetailKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Lazy/scroll-paginated history state
@@ -885,102 +895,158 @@ export function OwnerOrdersPanel({
 
           {(() => {
             const delivery = parseDeliveryNote(order.note);
+            const detailKey = `delivery:${order.id}`;
+            const isOpen = expandedDetailKeys.has(detailKey);
             if (delivery) {
               return (
-                <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] space-y-1.5 text-xs">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#646873] dark:text-[#9499A6] flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    <span>Delivery Details</span>
-                  </p>
-                  {delivery.address && (
-                    <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE] whitespace-pre-wrap break-words leading-[1.8]">
-                      {delivery.address}
-                    </p>
-                  )}
-                  {(delivery.phone || delivery.mapsUrl) && (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
-                      {delivery.phone && (
-                        <a
-                          href={`tel:${delivery.phone}`}
-                          className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
-                        >
-                          <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
-                          <span>{delivery.phone}</span>
-                        </a>
+                <div className="border-t border-[#EFECE6] dark:border-white/[0.06] text-xs">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleDetailKey(detailKey)}
+                    className="w-full py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors"
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#646873] dark:text-[#9499A6] flex items-center gap-1.5 min-w-0">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Delivery Details</span>
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[#7C808B] dark:text-[#9499A6] shrink-0 transition-transform duration-150 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="pb-2.5 space-y-1.5">
+                      {delivery.address && (
+                        <p className="text-xs font-medium text-[#141720] dark:text-[#F5F3EE] whitespace-pre-wrap break-words leading-[1.8]">
+                          {delivery.address}
+                        </p>
                       )}
-                      {delivery.mapsUrl && (
-                        <a
-                          href={delivery.mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
-                        >
-                          <MapPin className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
-                          <span>
-                            {delivery.lat !== null && delivery.lng !== null
-                              ? `Open Map (${delivery.lat.toFixed(4)}, ${delivery.lng.toFixed(4)})`
-                              : 'Open Google Maps'}
-                          </span>
-                        </a>
+                      {(delivery.phone || delivery.mapsUrl) && (
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+                          {delivery.phone && (
+                            <a
+                              href={`tel:${delivery.phone}`}
+                              className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
+                            >
+                              <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                              <span>{delivery.phone}</span>
+                            </a>
+                          )}
+                          {delivery.mapsUrl && (
+                            <a
+                              href={delivery.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
+                            >
+                              <MapPin className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                              <span>
+                                {delivery.lat !== null && delivery.lng !== null
+                                  ? `Open Map (${delivery.lat.toFixed(4)}, ${delivery.lng.toFixed(4)})`
+                                  : 'Open Google Maps'}
+                              </span>
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {delivery.note && (
+                        <p className="text-xs text-[#646873] dark:text-[#9499A6] whitespace-pre-wrap break-words leading-[1.75]">
+                          <span className="font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">Note:</span>{' '}
+                          {delivery.note}
+                        </p>
                       )}
                     </div>
-                  )}
-                  {delivery.note && (
-                    <p className="text-xs text-[#646873] dark:text-[#9499A6] whitespace-pre-wrap break-words leading-[1.75]">
-                      <span className="font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">Note:</span>{' '}
-                      {delivery.note}
-                    </p>
                   )}
                 </div>
               );
             }
             if (!order.note) return null;
             return (
-              <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] text-xs text-[#4A4E59] dark:text-[#C8CCD6] whitespace-pre-wrap break-words leading-[1.8]">
-                <span className="font-semibold text-[#141720] dark:text-[#F5F3EE]">
-                  {t.orderNoteLabel}:
-                </span>{' '}
-                {order.note}
+              <div className="border-t border-[#EFECE6] dark:border-white/[0.06] text-xs">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => toggleDetailKey(detailKey)}
+                  className="w-full py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors"
+                >
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#646873] dark:text-[#9499A6] truncate">
+                    {t.orderNoteLabel}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[#7C808B] dark:text-[#9499A6] shrink-0 transition-transform duration-150 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {isOpen && (
+                  <p className="pb-2.5 text-xs text-[#4A4E59] dark:text-[#C8CCD6] whitespace-pre-wrap break-words leading-[1.8]">
+                    {order.note}
+                  </p>
+                )}
               </div>
             );
           })()}
 
-          {isDelivery && order.status === 'served' && (
-            <div className="py-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 text-xs">
-              <div className="min-w-0 space-y-1">
-                <p className="flex items-center gap-1.5 text-[#141720] dark:text-[#F5F3EE] font-medium">
-                  <Bike className="w-3.5 h-3.5 text-[#646873] dark:text-[#9499A6] shrink-0" />
-                  <span className="truncate">
-                    {order.riderName ? (
-                      <>
-                        <span className="text-[#646873] dark:text-[#9499A6] font-normal">Rider: </span>
-                        <span className="font-semibold">{order.riderName}</span>
-                      </>
-                    ) : (
-                      'Out for Delivery'
-                    )}
+          {isDelivery && order.status === 'served' && (() => {
+            const riderKey = `rider:${order.id}`;
+            const isRiderOpen = expandedDetailKeys.has(riderKey);
+            return (
+              <div className="border-t border-[#EFECE6] dark:border-white/[0.06] text-xs">
+                <button
+                  type="button"
+                  aria-expanded={isRiderOpen}
+                  onClick={() => toggleDetailKey(riderKey)}
+                  className="w-full py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                >
+                  <span className="flex items-center gap-1.5 text-[#141720] dark:text-[#F5F3EE] font-medium min-w-0">
+                    <Bike className="w-3.5 h-3.5 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                    <span className="truncate">
+                      {order.riderName ? (
+                        <>
+                          <span className="text-[#646873] dark:text-[#9499A6] font-normal">Rider: </span>
+                          <span className="font-semibold">{order.riderName}</span>
+                        </>
+                      ) : (
+                        'Out for Delivery'
+                      )}
+                    </span>
                   </span>
-                </p>
-                {order.riderPhone && (
-                  <a
-                    href={`tel:${order.riderPhone}`}
-                    className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
-                  >
-                    <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
-                    <span>{order.riderPhone}</span>
-                  </a>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[#7C808B] dark:text-[#9499A6] shrink-0 transition-transform duration-150 ${
+                      isRiderOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {isRiderOpen && (
+                  <div className="pb-2.5 flex items-center justify-between gap-3">
+                    {order.riderPhone ? (
+                      <a
+                        href={`tel:${order.riderPhone}`}
+                        className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/20 transition-colors"
+                      >
+                        <Phone className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                        <span>{order.riderPhone}</span>
+                      </a>
+                    ) : (
+                      <span className="text-[#7C808B] dark:text-[#7A808E]">
+                        No rider phone added
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => openDispatchSheet(order)}
+                      className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/25 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      {order.riderName ? 'Change' : 'Assign'}
+                    </button>
+                  </div>
                 )}
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => openDispatchSheet(order)}
-                className="text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6] hover:text-[#141720] dark:hover:text-[#F5F3EE] underline underline-offset-2 decoration-[#D8D4CA] dark:decoration-white/25 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
-              >
-                {order.riderName ? 'Change' : 'Assign'}
-              </button>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* Action Footer */}

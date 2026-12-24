@@ -61,6 +61,49 @@ export interface OwnerProfile {
   updatedAt: Timestamp | null;
 }
 
+export type MenuDesignId = 'classic' | 'editorial' | 'grid' | 'minimal';
+
+export interface MenuDesignMeta {
+  id: MenuDesignId;
+  name: string;
+  subtitle: string;
+  tier: 'default' | 'pro';
+}
+
+export const MENU_DESIGNS: MenuDesignMeta[] = [
+  {
+    id: 'classic',
+    name: 'Classic',
+    subtitle: 'Rounded bistro cards & rows',
+    tier: 'default',
+  },
+  {
+    id: 'editorial',
+    name: 'Editorial',
+    subtitle: 'Magazine hero & large photos',
+    tier: 'pro',
+  },
+  {
+    id: 'grid',
+    name: 'Photo Grid',
+    subtitle: '2-column quick-add showcase',
+    tier: 'pro',
+  },
+  {
+    id: 'minimal',
+    name: 'Clean List',
+    subtitle: 'Paper-menu hairline rows',
+    tier: 'pro',
+  },
+];
+
+export function normalizeMenuDesignId(value: unknown): MenuDesignId {
+  if (value === 'editorial' || value === 'grid' || value === 'minimal') {
+    return value;
+  }
+  return 'classic';
+}
+
 export interface Restaurant {
   id: string;
   ownerId: string;
@@ -74,6 +117,7 @@ export interface Restaurant {
   isActive: boolean;
   qrOrderingEnabled?: boolean;
   linkOrderingEnabled?: boolean;
+  menuDesign?: MenuDesignId;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
