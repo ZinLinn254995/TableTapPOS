@@ -7,7 +7,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CustomerMenuView } from './components/CustomerMenuView';
 import { OwnerDashboardView, type DashboardTab } from './components/OwnerDashboardView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { normalizeMenuDesignId, type MenuDesignId } from './types';
+import { normalizeMenuDesignId, type MenuDefaultTheme, type MenuDesignId } from './types';
 
 type AppRoute =
   | { view: 'owner'; tab?: DashboardTab; tabSeq?: number; openUpgradeReason?: string; upgradeSeq?: number }
@@ -52,7 +52,31 @@ function parseInitialRoute(historyState?: unknown): AppRoute {
 
 function TableTapApp() {
   const [route, setRoute] = useState<AppRoute>(() => parseInitialRoute(window.history.state));
-  const { themeMode, setThemeMode } = useTheme();
+  const [menuDefaultThemeByShop, setMenuDefaultThemeByShop] = useState<
+    Record<string, MenuDefaultTheme>
+  >({});
+  const activeMenuShopId = route.view === 'menu' ? route.shopId : null;
+  const activeMenuDefaultTheme = activeMenuShopId
+    ? (menuDefaultThemeByShop[activeMenuShopId] ?? null)
+    : null;
+  const { themeMode, setThemeMode, resetShopMenuOverride } = useTheme(
+    route.view === 'menu' ? 'menu' : 'owner',
+    {
+      shopId: activeMenuShopId,
+      menuDefaultTheme: activeMenuDefaultTheme,
+    }
+  );
+  const handleMenuDefaultThemeResolved = useCallback(
+    (shopId: string, defaultTheme: MenuDefaultTheme, resetOverride?: boolean) => {
+      setMenuDefaultThemeByShop((prev) =>
+        prev[shopId] === defaultTheme ? prev : { ...prev, [shopId]: defaultTheme }
+      );
+      if (resetOverride) {
+        resetShopMenuOverride(shopId);
+      }
+    },
+    [resetShopMenuOverride]
+  );
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -188,6 +212,7 @@ function TableTapApp() {
           onlineLinkId={route.onlineLinkId}
           themeMode={themeMode}
           onChangeTheme={setThemeMode}
+          onMenuDefaultThemeResolved={handleMenuDefaultThemeResolved}
           fromOwnerApp={route.fromOwnerApp}
           currentUserUid={user?.uid ?? null}
           initialPreviewDesign={route.previewDesign}

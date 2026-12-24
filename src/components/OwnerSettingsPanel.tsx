@@ -6,12 +6,12 @@ import {
   ChevronRight,
   Crown,
   ExternalLink,
-  Eye,
   FileText,
   Images,
   Link2,
   LogOut,
   MessageSquare,
+  Palette,
   Pencil,
   Play,
   Plus,
@@ -29,12 +29,16 @@ import {
   BLUEPRINT_LIMITS,
   CURRENT_POLICY_VERSION,
   GENERATED_ASSETS,
+  canUseMenuDesign,
+  isLifetimeProSubscription,
   isLinkOrderingEnabled,
   isQrOrderingEnabled,
   MENU_DESIGNS,
+  normalizeMenuDefaultTheme,
   normalizeMenuDesignId,
   type CurrencyCode,
   type GalleryImage,
+  type MenuDefaultTheme,
   type MenuDesignId,
   type PlanConfig,
   type PlanKey,
@@ -55,6 +59,7 @@ import {
 import {
   deleteRestaurantCompletely,
   saveRestaurantMenuDesign,
+  saveRestaurantMenuTheme,
   updateRestaurantDetails,
   updateRestaurantOrderingStatus,
 } from '../services/firestoreService';
@@ -63,7 +68,7 @@ import { BottomSheet } from './BottomSheet';
 import { CustomSelect } from './CustomSelect';
 import { ThemeSelector } from './ThemeSelector';
 import { ImagePickerField, PhotoGallerySheet } from './PhotoGallery';
-import { MenuDesignPreviewThumb } from './MenuDesignPreviewThumb';
+import { OwnerMenuDesignsPage } from './OwnerMenuDesignsPage';
 import {
   ALERT_SOUND_PRESETS,
   getCallAlertSoundId,
@@ -100,6 +105,7 @@ interface OwnerSettingsPanelProps {
   onShopDeleted?: (deletedShopId: string) => Promise<void>;
   onPreviewMenu: () => void;
   onMenuDesignChange?: (designId: MenuDesignId) => void;
+  onMenuDefaultThemeChange?: (defaultTheme: MenuDefaultTheme) => void;
   onPreviewMenuDesign?: (designId: MenuDesignId) => void;
   onSignOut: () => void;
   activePlan?: PlanConfig;
@@ -149,6 +155,7 @@ export function OwnerSettingsPanel({
   onShopDeleted,
   onPreviewMenu,
   onMenuDesignChange,
+  onMenuDefaultThemeChange,
   onPreviewMenuDesign,
   onSignOut,
   activePlan,
@@ -184,6 +191,11 @@ export function OwnerSettingsPanel({
   );
   const [savingMenuDesign, setSavingMenuDesign] = useState<MenuDesignId | null>(null);
   const [menuDesignError, setMenuDesignError] = useState<string | null>(null);
+  const [menuDesignsPageOpen, setMenuDesignsPageOpen] = useState(false);
+  const [selectedMenuDefaultTheme, setSelectedMenuDefaultTheme] = useState<MenuDefaultTheme>(() =>
+    normalizeMenuDefaultTheme(activeShop.menuDefaultTheme)
+  );
+  const [savingMenuDefaultTheme, setSavingMenuDefaultTheme] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   const [gallerySheetOpen, setGallerySheetOpen] = useState(false);
@@ -213,6 +225,10 @@ export function OwnerSettingsPanel({
     setSelectedMenuDesign(normalizeMenuDesignId(activeShop.menuDesign));
     setMenuDesignError(null);
   }, [activeShop.id, activeShop.menuDesign]);
+
+  useEffect(() => {
+    setSelectedMenuDefaultTheme(normalizeMenuDefaultTheme(activeShop.menuDefaultTheme));
+  }, [activeShop.id, activeShop.menuDefaultTheme]);
 
   useEffect(() => {
     const el = taglineTextareaRef.current;
@@ -271,12 +287,19 @@ export function OwnerSettingsPanel({
   }
 
   const isProPlan = effectivePlanKey === 'pro';
-  const activeCustomerMenuDesign: MenuDesignId = isProPlan ? selectedMenuDesign : 'classic';
+  const isLifetimePro = isLifetimeProSubscription(userSubscription);
+  const activeCustomerMenuDesign: MenuDesignId = canUseMenuDesign(
+    selectedMenuDesign,
+    isProPlan,
+    isLifetimePro
+  )
+    ? selectedMenuDesign
+    : 'classic';
 
   async function handleSelectMenuDesign(designId: MenuDesignId) {
     if (savingMenuDesign) return;
-    if (!isProPlan) {
-      // Never lock Free Plan users — open live Customer Menu Preview directly!
+    if (!canUseMenuDesign(designId, isProPlan, isLifetimePro)) {
+      // Never lock users — open live Customer Menu Preview directly!
       if (onPreviewMenuDesign) {
         onPreviewMenuDesign(designId);
       } else {
@@ -284,7 +307,7 @@ export function OwnerSettingsPanel({
       }
       return;
     }
-    if (designId === selectedMenuDesign) return;
+    if (designId === activeCustomerMenuDesign && designId === selectedMenuDesign) return;
 
     const prevDesign = selectedMenuDesign;
     setSelectedMenuDesign(designId);
@@ -303,6 +326,28 @@ export function OwnerSettingsPanel({
       );
     } finally {
       setSavingMenuDesign(null);
+    }
+  }
+
+  async function handleSelectMenuDefaultTheme(nextTheme: MenuDefaultTheme) {
+    if (savingMenuDefaultTheme || nextTheme === selectedMenuDefaultTheme) return;
+    const prevTheme = selectedMenuDefaultTheme;
+    setSelectedMenuDefaultTheme(nextTheme);
+    onMenuDefaultThemeChange?.(nextTheme);
+    setSavingMenuDefaultTheme(true);
+    setMenuDesignError(null);
+    try {
+      await saveRestaurantMenuTheme(activeShop.id, activeShop.ownerId, nextTheme);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2200);
+    } catch (err) {
+      setSelectedMenuDefaultTheme(prevTheme);
+      onMenuDefaultThemeChange?.(prevTheme);
+      setMenuDesignError(
+        err instanceof Error ? err.message : 'Unable to save default menu theme. Please try again.'
+      );
+    } finally {
+      setSavingMenuDefaultTheme(false);
     }
   }
 
@@ -358,6 +403,8 @@ export function OwnerSettingsPanel({
   const ownerInitial = (user.displayName || user.email || 'O').trim().charAt(0).toUpperCase();
   const uploadedPhotoCount = galleryImages.filter((g) => !g.isSample).length;
   const planName = activePlan?.name || (effectivePlanKey === 'pro' ? 'Pro Plan' : 'Free Plan');
+  const activeMenuDesignName =
+    MENU_DESIGNS.find((d) => d.id === activeCustomerMenuDesign)?.name || 'Classic';
 
   function formatQuota(used: number, maxVal: number | undefined): string {
     if (maxVal === undefined || maxVal < 0) return `${used} / Unlimited`;
@@ -435,6 +482,27 @@ export function OwnerSettingsPanel({
             <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E] shrink-0" />
           </button>
 
+          {/* Menu Designs Page Row */}
+          <button
+            type="button"
+            onClick={() => setMenuDesignsPageOpen(true)}
+            className="w-full px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 text-left hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#141720] dark:text-[#F5F3EE] min-w-0">
+              <Palette className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="truncate">Menu Designs</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] text-[11px]">
+                {activeMenuDesignName}
+              </span>
+              <span className="font-mono text-[#7C808B] dark:text-[#9499A6] tabular-nums">
+                {MENU_DESIGNS.length}
+              </span>
+              <ChevronRight className="w-4 h-4 text-[#7C808B] dark:text-[#7A808E]" />
+            </span>
+          </button>
+
           {/* Photo Gallery Row */}
           <button
             type="button"
@@ -453,132 +521,31 @@ export function OwnerSettingsPanel({
         </div>
       </section>
 
-      {/* 1b. Menu Design (Default Classic + Pro Live Previews) */}
-      <section className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-            Menu Design
-          </h2>
-          <span className="text-[11px] font-medium text-[#646873] dark:text-[#9499A6]">
-            {isProPlan ? 'Tap to apply · Preview anytime' : 'Try all Pro designs live'}
-          </span>
-        </div>
-
-        <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {MENU_DESIGNS.map((design) => {
-              const isApplied = activeCustomerMenuDesign === design.id;
-              const isSavingThis = savingMenuDesign === design.id;
-              return (
-                <div
-                  key={design.id}
-                  className={`rounded-xl border transition-all overflow-hidden flex flex-col ${
-                    isApplied
-                      ? 'border-amber-500 dark:border-amber-400 bg-amber-500/[0.04] dark:bg-amber-400/[0.04]'
-                      : 'border-[#E5E3DC] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#171B24] hover:border-amber-500/45'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    disabled={savingMenuDesign !== null}
-                    onClick={() => void handleSelectMenuDesign(design.id)}
-                    className="w-full p-2.5 text-left flex flex-col gap-2 cursor-pointer disabled:opacity-65 flex-1"
-                  >
-                    <MenuDesignPreviewThumb designId={design.id} active={isApplied} />
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs sm:text-[13px] font-bold text-[#141720] dark:text-[#F5F3EE] truncate leading-[1.6]">
-                          {design.name}
-                        </span>
-                        {isApplied ? (
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-amber-700 dark:text-amber-400 shrink-0">
-                            <Check className="w-3 h-3 stroke-[2.5]" />
-                            <span>Active</span>
-                          </span>
-                        ) : design.isPro ? (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-300 font-mono text-[9.5px] font-bold uppercase leading-none shrink-0">
-                            Pro
-                          </span>
-                        ) : (
-                          <span className="font-mono text-[10px] font-semibold text-[#7C808B] dark:text-[#9499A6] shrink-0">
-                            Default
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-[#646873] dark:text-[#9499A6] leading-[1.55] line-clamp-2">
-                        {isSavingThis ? 'Saving...' : design.subtitle}
-                      </p>
-                    </div>
-                  </button>
-
-                  <div className="px-2.5 py-2 border-t border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-2 bg-white/70 dark:bg-black/15">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onPreviewMenuDesign ? onPreviewMenuDesign(design.id) : onPreviewMenu()
-                      }
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#4A4E59] dark:text-[#C8CCD6] hover:text-amber-600 dark:hover:text-amber-400 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <Eye className="w-3 h-3 shrink-0" />
-                      <span>Live Preview</span>
-                    </button>
-
-                    {!isProPlan && design.isPro ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onPreviewMenuDesign ? onPreviewMenuDesign(design.id) : onPreviewMenu()
-                        }
-                        className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer whitespace-nowrap"
-                      >
-                        Try it
-                      </button>
-                    ) : isApplied ? (
-                      <span className="text-[10.5px] font-medium text-[#7C808B] dark:text-[#7A808E]">
-                        In use
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={savingMenuDesign !== null}
-                        onClick={() => void handleSelectMenuDesign(design.id)}
-                        className="text-[11px] font-bold text-[#141720] dark:text-[#F5F3EE] hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer whitespace-nowrap disabled:opacity-50"
-                      >
-                        Apply
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {!isProPlan && (
-            <div className="pt-2.5 border-t border-[#EFECE6] dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-[#646873] dark:text-[#9499A6] leading-[1.6]">
-                Customers currently see <span className="font-semibold text-[#141720] dark:text-[#F5F3EE]">Classic</span>. Preview any Pro design with your real menu first.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenUpgrade?.(
-                    'Upgrade to Pro Plan to apply Editorial, Photo Grid, and Clean List designs to your live customer menu.'
-                  )
-                }
-                className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer whitespace-nowrap"
-              >
-                Upgrade to Apply
-              </button>
-            </div>
-          )}
-
-          {menuDesignError && (
-            <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400 leading-[1.6]">
-              {menuDesignError}
-            </p>
-          )}
-        </div>
-      </section>
+      {menuDesignsPageOpen && (
+        <OwnerMenuDesignsPage
+          shopName={activeShop.name}
+          designs={MENU_DESIGNS}
+          activeDesignId={activeCustomerMenuDesign}
+          isProPlan={isProPlan}
+          isLifetimePro={isLifetimePro}
+          savingDesignId={savingMenuDesign}
+          savedNotice={savedNotice}
+          errorMsg={menuDesignError}
+          onClose={() => setMenuDesignsPageOpen(false)}
+          onSelectDesign={handleSelectMenuDesign}
+          onPreviewDesign={(designId) => {
+            if (onPreviewMenuDesign) {
+              onPreviewMenuDesign(designId);
+            } else {
+              onPreviewMenu();
+            }
+          }}
+          onOpenUpgrade={onOpenUpgrade}
+          defaultMenuTheme={selectedMenuDefaultTheme}
+          savingDefaultTheme={savingMenuDefaultTheme}
+          onChangeDefaultTheme={handleSelectMenuDefaultTheme}
+        />
+      )}
 
       {/* 2. My Restaurants */}
       <section className="space-y-1.5">

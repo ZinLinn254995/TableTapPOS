@@ -37,8 +37,10 @@ import {
   SAMPLE_TABLES,
   type AdminGrantRecord,
   type AdminUserSummary,
+  normalizeMenuDefaultTheme,
   normalizeMenuDesignId,
   type CurrencyCode,
+  type MenuDefaultTheme,
   type MenuDesignId,
   type DeliveryRider,
   type DiningTable,
@@ -413,13 +415,18 @@ export async function updateRestaurantDetails(
 export const QR_CHANNEL_LINK_ID = 'sys-ch-qr';
 export const LINK_CHANNEL_LINK_ID = 'sys-ch-link';
 export const MENU_DESIGN_LINK_ID = 'sys-menu-design';
+export const MENU_THEME_LINK_ID = 'sys-menu-theme';
 
 export function isOrderingChannelDocId(docId: string): boolean {
   return docId === QR_CHANNEL_LINK_ID || docId === LINK_CHANNEL_LINK_ID;
 }
 
 export function isSystemOrderLinkDocId(docId: string): boolean {
-  return isOrderingChannelDocId(docId) || docId === MENU_DESIGN_LINK_ID;
+  return (
+    isOrderingChannelDocId(docId) ||
+    docId === MENU_DESIGN_LINK_ID ||
+    docId === MENU_THEME_LINK_ID
+  );
 }
 
 export function subscribeToRestaurantMenuDesign(
@@ -471,6 +478,60 @@ export async function saveRestaurantMenuDesign(
       });
     }
     return safeDesign;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export function subscribeToRestaurantMenuTheme(
+  restaurantId: string,
+  onData: (theme: MenuDefaultTheme) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId)) {
+    return () => undefined;
+  }
+  return onSnapshot(
+    doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_THEME_LINK_ID),
+    (snap) => {
+      const defaultTheme = snap.exists() ? normalizeMenuDefaultTheme(snap.data()?.label) : 'light';
+      onData(defaultTheme);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
+}
+
+export async function saveRestaurantMenuTheme(
+  restaurantId: string,
+  ownerId: string,
+  theme: MenuDefaultTheme
+): Promise<MenuDefaultTheme> {
+  const safeTheme = normalizeMenuDefaultTheme(theme);
+  const path = `restaurants/${restaurantId}/orderLinks/${MENU_THEME_LINK_ID}`;
+  const ref = doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_THEME_LINK_ID);
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        label: safeTheme,
+        isActive: true,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        restaurantId,
+        ownerId,
+        code: 'MENU-THEME',
+        label: safeTheme,
+        isActive: true,
+        expiresAtMs: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return safeTheme;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -4411,7 +4472,12 @@ export async function fetchOwnerEffectivePlan(
   ownerId: string,
   plans?: PlatformPlansConfig,
   restaurantId?: string
-): Promise<{ plan: PlanConfig; planKey: PlanKey; isShopAllowedByPlan: boolean }> {
+): Promise<{
+  plan: PlanConfig;
+  planKey: PlanKey;
+  isLifetimePro: boolean;
+  isShopAllowedByPlan: boolean;
+}> {
   const resolvedPlans = plans || (await fetchPlatformPlans());
   const ctx = await fetchVerifiedAdminContext();
 
@@ -4441,7 +4507,12 @@ export async function fetchOwnerEffectivePlan(
 
   if (ctx.verifiedVaultIds.length === 0) {
     const isShopAllowedByPlan = await resolveShopAllowance(resolvedPlans.free);
-    return { plan: resolvedPlans.free, planKey: 'free', isShopAllowedByPlan };
+    return {
+      plan: resolvedPlans.free,
+      planKey: 'free',
+      isLifetimePro: false,
+      isShopAllowedByPlan,
+    };
   }
   try {
     const subDocId = getUserSubDocId(ownerId);
@@ -4459,16 +4530,23 @@ export async function fetchOwnerEffectivePlan(
       }
     }
     const { effectivePlan } = resolveEffectivePlanKey(newestSub);
+    const isLifetimePro = effectivePlan === 'pro' && newestSub?.expiresAtMs === null;
     const activePlan = effectivePlan === 'pro' ? resolvedPlans.pro : resolvedPlans.free;
     const isShopAllowedByPlan = await resolveShopAllowance(activePlan);
     return {
       plan: activePlan,
       planKey: effectivePlan,
+      isLifetimePro,
       isShopAllowedByPlan,
     };
   } catch {
     const isShopAllowedByPlan = await resolveShopAllowance(resolvedPlans.free);
-    return { plan: resolvedPlans.free, planKey: 'free', isShopAllowedByPlan };
+    return {
+      plan: resolvedPlans.free,
+      planKey: 'free',
+      isLifetimePro: false,
+      isShopAllowedByPlan,
+    };
   }
 }
 

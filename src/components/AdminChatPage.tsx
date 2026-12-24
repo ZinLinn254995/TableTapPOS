@@ -657,12 +657,23 @@ export function AdminChatPage({
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-[#7C808B] dark:text-[#7A808E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="search"
+                  type="text"
                   value={inboxSearch}
                   onChange={(e) => setInboxSearch(e.target.value)}
                   placeholder="Search customer, Gmail, or chat history..."
+                  aria-label="Search customer, Gmail, or chat history"
                   className="w-full h-9 pl-9 pr-8 text-xs bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] placeholder:text-[#7C808B] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500 dark:focus:border-amber-400 transition-colors"
                 />
+                {inboxSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setInboxSearch('')}
+                    className="w-6 h-6 rounded-lg text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#232836] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               {/* Interactive Queue Filter Tabs */}
@@ -1143,11 +1154,12 @@ export function AdminChatPage({
                 <div className="px-3.5 sm:px-5 py-2 border-b border-[#EFECE6] dark:border-white/[0.06] bg-white dark:bg-[#13161D] flex items-center gap-2 shrink-0">
                   <Search className="w-3.5 h-3.5 text-[#7C808B] shrink-0" />
                   <input
-                    type="search"
+                    type="text"
                     autoFocus
                     value={inChatSearchQuery}
                     onChange={(e) => setInChatSearchQuery(e.target.value)}
                     placeholder="Filter messages in this thread by keyword or Admin name..."
+                    aria-label="Filter messages in this thread"
                     className="flex-1 text-xs bg-transparent text-[#141720] dark:text-[#F5F3EE] focus:outline-none"
                   />
                   {inChatSearchQuery && (
@@ -1155,7 +1167,7 @@ export function AdminChatPage({
                       type="button"
                       onClick={() => setInChatSearchQuery('')}
                       aria-label="Clear search"
-                      className="p-1 text-[#7C808B] hover:text-[#141720] cursor-pointer"
+                      className="w-6 h-6 rounded-lg text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer transition-colors"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

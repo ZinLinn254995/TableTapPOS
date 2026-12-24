@@ -177,9 +177,15 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('sarpwe_theme') || 'dark';
-          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var isDark = mode === 'dark' || (mode === 'system' && sysDark);
+          var params = new URLSearchParams(window.location.search);
+          var shopId = params.get('shop');
+          var isMenuPage = Boolean(shopId);
+          var mode = isMenuPage
+            ? (localStorage.getItem('sarpwe_menu_theme_' + shopId) ||
+               localStorage.getItem('sarpwe_menu_default_' + shopId) ||
+               'light')
+            : (localStorage.getItem('sarpwe_theme') || 'dark');
+          var isDark = mode === 'dark';
           document.documentElement.classList.toggle('dark', isDark);
           document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
           var meta = document.querySelector('meta[name="theme-color"]');

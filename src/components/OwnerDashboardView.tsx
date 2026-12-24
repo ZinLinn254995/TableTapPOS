@@ -34,6 +34,7 @@ import {
   type DiningTable,
   type Expense,
   type GalleryImage,
+  type MenuDefaultTheme,
   type MenuDesignId,
   type MenuItem,
   type Order,
@@ -78,6 +79,7 @@ import {
   subscribeToOwnerSubscription,
   subscribeToPlatformPlans,
   subscribeToRestaurantMenuDesign,
+  subscribeToRestaurantMenuTheme,
   subscribeToRestaurantOrderingChannels,
   subscribeToSupportChatMessages,
   subscribeToUserAdminAccess,
@@ -107,6 +109,7 @@ import { OwnerTablesQrPanel } from './OwnerTablesQrPanel';
 import { OwnerOrderLinksPanel } from './OwnerOrderLinksPanel';
 import { OwnerAnalyticsPanel } from './OwnerAnalyticsPanel';
 import { OwnerSettingsPanel } from './OwnerSettingsPanel';
+import { cacheMenuDefaultTheme, clearMenuThemeOverride } from '../hooks/useTheme';
 import { PlanComparisonSheet } from './PlanComparisonSheet';
 import { PolicyAgreementGate } from './PolicyAgreementGate';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -292,6 +295,7 @@ export function OwnerDashboardView({
     Record<string, { qrOrderingEnabled: boolean; linkOrderingEnabled: boolean }>
   >({});
   const [menuDesignByShop, setMenuDesignByShop] = useState<Record<string, MenuDesignId>>({});
+  const [menuThemeByShop, setMenuThemeByShop] = useState<Record<string, MenuDefaultTheme>>({});
   useEffect(() => {
     if (!authReady || !uid || !activeShopId) return;
     const unsubChannels = subscribeToRestaurantOrderingChannels(
@@ -312,19 +316,32 @@ export function OwnerDashboardView({
         // Ignore transient permission errors
       }
     );
+    const unsubTheme = subscribeToRestaurantMenuTheme(
+      activeShopId,
+      (defaultTheme) => {
+        setMenuThemeByShop((prev) => ({ ...prev, [activeShopId]: defaultTheme }));
+        cacheMenuDefaultTheme(activeShopId, defaultTheme);
+      },
+      () => {
+        // Ignore transient permission errors
+      }
+    );
     return () => {
       unsubChannels();
       unsubDesign();
+      unsubTheme();
     };
   }, [authReady, uid, activeShopId]);
   const activeShopChannels = activeShopId ? channelFlagsByShop[activeShopId] : undefined;
   const activeShopMenuDesign = activeShopId ? menuDesignByShop[activeShopId] : undefined;
+  const activeShopMenuTheme = activeShopId ? menuThemeByShop[activeShopId] : undefined;
   const activeShopWithChannels = useMemo(
     () =>
       activeShop
         ? {
             ...activeShop,
             menuDesign: activeShopMenuDesign ?? activeShop.menuDesign ?? 'classic',
+            menuDefaultTheme: activeShopMenuTheme ?? activeShop.menuDefaultTheme ?? 'light',
             qrOrderingEnabled: activeShop.isActive
               ? (activeShopChannels?.qrOrderingEnabled ?? activeShop.qrOrderingEnabled ?? true)
               : false,
@@ -333,7 +350,7 @@ export function OwnerDashboardView({
               : false,
           }
         : null,
-    [activeShop, activeShopChannels, activeShopMenuDesign]
+    [activeShop, activeShopChannels, activeShopMenuDesign, activeShopMenuTheme]
   );
   const activeShopNameRef = useRef<string>(activeShop?.name || 'Table Tap');
   activeShopNameRef.current = activeShop?.name || 'Table Tap';
@@ -1288,11 +1305,12 @@ export function OwnerDashboardView({
             <div className="px-3.5 sm:px-5 py-2 border-b border-[#EFECE6] dark:border-white/[0.06] bg-white dark:bg-[#13161D] flex items-center gap-2 shrink-0">
               <Search className="w-3.5 h-3.5 text-[#7C808B] shrink-0" />
               <input
-                type="search"
+                type="text"
                 autoFocus
                 value={supportChatSearchQuery}
                 onChange={(e) => setSupportChatSearchQuery(e.target.value)}
                 placeholder="Filter messages by keyword or sender..."
+                aria-label="Filter messages by keyword or sender"
                 className="flex-1 text-xs bg-transparent text-[#141720] dark:text-[#F5F3EE] focus:outline-none"
               />
               {supportChatSearchQuery && (
@@ -1300,7 +1318,7 @@ export function OwnerDashboardView({
                   type="button"
                   onClick={() => setSupportChatSearchQuery('')}
                   aria-label="Clear search"
-                  className="p-1 text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] cursor-pointer"
+                  className="w-6 h-6 rounded-lg text-[#7C808B] hover:text-[#141720] dark:hover:text-[#F5F3EE] hover:bg-[#ECEAE3] dark:hover:bg-[#1B1F29] flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1982,6 +2000,14 @@ export function OwnerDashboardView({
                   ...prev,
                   [activeShopWithChannels.id]: designId,
                 }));
+              }}
+              onMenuDefaultThemeChange={(defaultTheme) => {
+                setMenuThemeByShop((prev) => ({
+                  ...prev,
+                  [activeShopWithChannels.id]: defaultTheme,
+                }));
+                cacheMenuDefaultTheme(activeShopWithChannels.id, defaultTheme);
+                clearMenuThemeOverride(activeShopWithChannels.id);
               }}
               onPreviewMenuDesign={(designId) =>
                 onPreviewCustomerMenu(activeShop.id, tables[0]?.code, 'settings', undefined, designId)

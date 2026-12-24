@@ -1,34 +1,86 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ThemeMode } from '../types';
+import type { MenuDefaultTheme, ThemeMode } from '../types';
 
-const THEME_STORAGE_KEY = 'sarpwe_theme';
+const OWNER_THEME_STORAGE_KEY = 'sarpwe_theme';
+const MENU_THEME_STORAGE_KEY = 'sarpwe_menu_theme';
+const MENU_SHOP_THEME_PREFIX = 'sarpwe_menu_theme_';
+const MENU_SHOP_DEFAULT_PREFIX = 'sarpwe_menu_default_';
 
-export function loadSavedThemeMode(): ThemeMode {
+export type ThemeScope = 'owner' | 'menu';
+
+export interface UseThemeOptions {
+  shopId?: string | null;
+  menuDefaultTheme?: MenuDefaultTheme | null;
+}
+
+export function loadSavedMenuThemeOverride(shopId: string): ThemeMode | null {
+  if (!shopId) return null;
   try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') {
+    const saved = localStorage.getItem(`${MENU_SHOP_THEME_PREFIX}${shopId}`);
+    if (saved === 'light' || saved === 'dark') {
       return saved;
     }
   } catch {
     // ignore storage errors
   }
-  return 'dark';
+  return null;
 }
 
-function getSystemPrefersDark(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
+export function saveMenuThemeOverride(shopId: string, mode: ThemeMode): void {
+  if (!shopId) return;
+  try {
+    localStorage.setItem(`${MENU_SHOP_THEME_PREFIX}${shopId}`, mode);
+  } catch {
+    // ignore storage errors
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-export function resolveTheme(mode: ThemeMode, systemDark: boolean): 'light' | 'dark' {
-  if (mode === 'dark') return 'dark';
-  if (mode === 'light') return 'light';
-  return systemDark ? 'dark' : 'light';
+export function clearMenuThemeOverride(shopId: string): void {
+  if (!shopId) return;
+  try {
+    localStorage.removeItem(`${MENU_SHOP_THEME_PREFIX}${shopId}`);
+  } catch {
+    // ignore storage errors
+  }
 }
 
-export function applyThemeToDocument(resolved: 'light' | 'dark') {
+export function loadCachedMenuDefaultTheme(shopId: string): MenuDefaultTheme | null {
+  if (!shopId) return null;
+  try {
+    const saved = localStorage.getItem(`${MENU_SHOP_DEFAULT_PREFIX}${shopId}`);
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function cacheMenuDefaultTheme(shopId: string, defaultTheme: MenuDefaultTheme): void {
+  if (!shopId) return;
+  try {
+    localStorage.setItem(`${MENU_SHOP_DEFAULT_PREFIX}${shopId}`, defaultTheme);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadSavedThemeMode(scope: ThemeScope = 'owner'): ThemeMode {
+  const storageKey = scope === 'menu' ? MENU_THEME_STORAGE_KEY : OWNER_THEME_STORAGE_KEY;
+  const fallback: ThemeMode = scope === 'menu' ? 'light' : 'dark';
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+export function applyThemeToDocument(resolved: ThemeMode) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const isDark = resolved === 'dark';
@@ -41,43 +93,75 @@ export function applyThemeToDocument(resolved: 'light' | 'dark') {
   }
 }
 
-export function useTheme() {
-  const [themeMode, setThemeModeState] = useState<ThemeMode>(loadSavedThemeMode);
-  const [systemDark, setSystemDark] = useState<boolean>(getSystemPrefersDark);
+export function useTheme(scope: ThemeScope = 'owner', options?: UseThemeOptions) {
+  const shopId = options?.shopId ?? null;
+  const menuDefaultTheme = options?.menuDefaultTheme ?? null;
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (event: MediaQueryListEvent) => {
-      setSystemDark(event.matches);
-    };
-    setSystemDark(media.matches);
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', onChange);
-      return () => media.removeEventListener('change', onChange);
+  const [ownerThemeMode, setOwnerThemeMode] = useState<ThemeMode>(() => loadSavedThemeMode('owner'));
+  const [menuOverrideByShop, setMenuOverrideByShop] = useState<Record<string, ThemeMode | null>>({});
+  const [fallbackMenuThemeMode, setFallbackMenuThemeMode] = useState<ThemeMode>(() =>
+    loadSavedThemeMode('menu')
+  );
+
+  let themeMode: ThemeMode;
+  if (scope === 'owner') {
+    themeMode = ownerThemeMode;
+  } else if (shopId) {
+    const stateOverride =
+      shopId in menuOverrideByShop ? menuOverrideByShop[shopId] : loadSavedMenuThemeOverride(shopId);
+    if (stateOverride) {
+      themeMode = stateOverride;
+    } else if (menuDefaultTheme) {
+      themeMode = menuDefaultTheme;
+    } else {
+      themeMode = loadCachedMenuDefaultTheme(shopId) ?? 'light';
     }
-    media.addListener(onChange);
-    return () => media.removeListener(onChange);
-  }, []);
+  } else {
+    themeMode = fallbackMenuThemeMode;
+  }
 
-  const resolvedTheme = resolveTheme(themeMode, systemDark);
+  const resolvedTheme: 'light' | 'dark' = themeMode === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
     applyThemeToDocument(resolvedTheme);
   }, [resolvedTheme]);
 
-  const setThemeMode = useCallback((nextMode: ThemeMode) => {
-    setThemeModeState(nextMode);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, nextMode);
-    } catch {
-      // ignore storage errors
-    }
+  const setThemeMode = useCallback(
+    (nextMode: ThemeMode) => {
+      if (scope === 'menu') {
+        if (shopId) {
+          setMenuOverrideByShop((prev) => ({ ...prev, [shopId]: nextMode }));
+          saveMenuThemeOverride(shopId, nextMode);
+        } else {
+          setFallbackMenuThemeMode(nextMode);
+          try {
+            localStorage.setItem(MENU_THEME_STORAGE_KEY, nextMode);
+          } catch {
+            // ignore storage errors
+          }
+        }
+      } else {
+        setOwnerThemeMode(nextMode);
+        try {
+          localStorage.setItem(OWNER_THEME_STORAGE_KEY, nextMode);
+        } catch {
+          // ignore storage errors
+        }
+      }
+    },
+    [scope, shopId]
+  );
+
+  const resetShopMenuOverride = useCallback((targetShopId: string) => {
+    if (!targetShopId) return;
+    clearMenuThemeOverride(targetShopId);
+    setMenuOverrideByShop((prev) => ({ ...prev, [targetShopId]: null }));
   }, []);
 
   return {
     themeMode,
     resolvedTheme,
     setThemeMode,
+    resetShopMenuOverride,
   };
 }

@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark';
 export type CurrencyCode = 'MMK' | 'USD' | 'THB';
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'paid' | 'cancelled';
 export type ServiceType = 'call_staff' | 'request_bill' | 'water_tissue' | 'clean_table' | 'custom';
@@ -61,13 +61,69 @@ export interface OwnerProfile {
   updatedAt: Timestamp | null;
 }
 
-export type MenuDesignId = 'classic' | 'editorial' | 'grid' | 'minimal';
+export type MenuDesignId =
+  | 'classic'
+  | 'editorial'
+  | 'grid'
+  | 'minimal'
+  | 'spotlight'
+  | 'express'
+  | 'gallery'
+  | 'notebook'
+  | 'split'
+  | 'zen'
+  | 'polaroid'
+  | 'ribbon'
+  | 'tasting'
+  | 'mosaic'
+  | 'slate'
+  | 'lookbook'
+  | 'nordic'
+  | 'pop'
+  | 'sakura'
+  | 'saffron'
+  | 'lavender'
+  | 'citrus'
+  | 'obsidian'
+  | 'espresso'
+  | 'monochrome'
+  | 'jade'
+  | 'indigo'
+  | 'sand'
+  | 'olive'
+  | 'vermilion'
+  | 'copper'
+  | 'harbor'
+  | 'pistachio'
+  | 'amber'
+  | 'berry'
+  | 'cocoa'
+  | 'mint'
+  | 'bronze'
+  | 'terracotta'
+  | 'cobalt'
+  | 'atelier'
+  | 'kyoto'
+  | 'riviera'
+  | 'nocturne'
+  | 'palazzo'
+  | 'aurora'
+  | 'deco'
+  | 'rosewood'
+  | 'sumi'
+  | 'solstice'
+  | 'cinema'
+  | 'chalet'
+  | 'opera'
+  | 'delft';
+
+export type MenuDesignTier = 'default' | 'pro' | 'lifetime';
 
 export interface MenuDesignMeta {
   id: MenuDesignId;
   name: string;
   subtitle: string;
-  tier: 'default' | 'pro';
+  tier: MenuDesignTier;
 }
 
 export const MENU_DESIGNS: MenuDesignMeta[] = [
@@ -81,7 +137,7 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     id: 'editorial',
     name: 'Editorial',
     subtitle: 'Magazine hero & large photos',
-    tier: 'pro',
+    tier: 'default',
   },
   {
     id: 'grid',
@@ -95,13 +151,396 @@ export const MENU_DESIGNS: MenuDesignMeta[] = [
     subtitle: 'Paper-menu hairline rows',
     tier: 'pro',
   },
+  {
+    id: 'spotlight',
+    name: 'Spotlight',
+    subtitle: 'Featured hero card & 2-col bento',
+    tier: 'pro',
+  },
+  {
+    id: 'express',
+    name: 'Quick Order',
+    subtitle: 'Compact rows for fast ordering',
+    tier: 'pro',
+  },
+  {
+    id: 'gallery',
+    name: 'Showcase',
+    subtitle: 'Swipeable portrait photo shelf',
+    tier: 'pro',
+  },
+  {
+    id: 'notebook',
+    name: 'Cafe Menu',
+    subtitle: 'Warm ledger with dotted prices',
+    tier: 'pro',
+  },
+  {
+    id: 'split',
+    name: 'Side by Side',
+    subtitle: 'Alternating editorial photo rows',
+    tier: 'pro',
+  },
+  {
+    id: 'zen',
+    name: 'Poster Menu',
+    subtitle: 'Full-photo cards with overlays',
+    tier: 'pro',
+  },
+  {
+    id: 'polaroid',
+    name: 'Story Cards',
+    subtitle: 'Framed square photo tiles & captions',
+    tier: 'pro',
+  },
+  {
+    id: 'ribbon',
+    name: "Chef's Board",
+    subtitle: 'Numbered signature board & rows',
+    tier: 'pro',
+  },
+  {
+    id: 'tasting',
+    name: 'Tasting Menu',
+    subtitle: 'Fine-dining emblem & circular photos',
+    tier: 'pro',
+  },
+  {
+    id: 'mosaic',
+    name: 'Mosaic Grid',
+    subtitle: 'Rhythmic wide & paired photo cards',
+    tier: 'pro',
+  },
+  {
+    id: 'slate',
+    name: 'Bistro Slate',
+    subtitle: 'Dark charcoal plates & amber accents',
+    tier: 'pro',
+  },
+  {
+    id: 'lookbook',
+    name: 'Lookbook',
+    subtitle: 'Tall portrait vertical photo grid',
+    tier: 'pro',
+  },
+  {
+    id: 'nordic',
+    name: 'Nordic Blue',
+    subtitle: 'Crisp navy header & cobalt pill cards',
+    tier: 'pro',
+  },
+  {
+    id: 'pop',
+    name: 'Street Pop',
+    subtitle: 'Bold ink frames & coral price stickers',
+    tier: 'pro',
+  },
+  {
+    id: 'sakura',
+    name: 'Blush Cafe',
+    subtitle: 'Soft rose bakery cards & corner prices',
+    tier: 'pro',
+  },
+  {
+    id: 'saffron',
+    name: 'Spice House',
+    subtitle: 'Terracotta banner & wide photo cards',
+    tier: 'pro',
+  },
+  {
+    id: 'lavender',
+    name: 'Velvet Plum',
+    subtitle: 'Deep plum accent & floating strip rows',
+    tier: 'pro',
+  },
+  {
+    id: 'citrus',
+    name: 'Sunny Bistro',
+    subtitle: 'Warm marigold hero & two-tone cards',
+    tier: 'pro',
+  },
+  {
+    id: 'obsidian',
+    name: 'Midnight Teal',
+    subtitle: 'Lagoon teal header & corner-curve cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'espresso',
+    name: 'Roastery',
+    subtitle: 'Coffee-bean theme & price-in-button rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'monochrome',
+    name: 'Swiss Grid',
+    subtitle: 'Pure monochrome sharp hairline grid',
+    tier: 'lifetime',
+  },
+  {
+    id: 'jade',
+    name: 'Heritage Red',
+    subtitle: 'Lacquer crimson & antique gold borders',
+    tier: 'lifetime',
+  },
+  {
+    id: 'indigo',
+    name: 'Indigo Club',
+    subtitle: 'Twilight indigo & split price-add bar',
+    tier: 'lifetime',
+  },
+  {
+    id: 'sand',
+    name: 'Limestone',
+    subtitle: 'Airy warm stone & wide editorial rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'olive',
+    name: 'Olive Grove',
+    subtitle: 'Warm olive-rail cards & clean linen rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'vermilion',
+    name: 'Ramen Counter',
+    subtitle: 'Vermilion seal stamp & numbered cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'copper',
+    name: 'Copper Kettle',
+    subtitle: 'Brushed copper arch cards & dashed tickets',
+    tier: 'lifetime',
+  },
+  {
+    id: 'harbor',
+    name: 'Harbor Market',
+    subtitle: 'Sea-glass coastal header & flush photo rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'pistachio',
+    name: 'Gelato Bar',
+    subtitle: 'Striped awning header & pistachio pill cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'amber',
+    name: 'Night Izakaya',
+    subtitle: 'Lantern-glow dark header & amber ticket rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'berry',
+    name: 'Berry Lounge',
+    subtitle: 'Velvet wine poster & capsule photo cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'cocoa',
+    name: 'Clay Oven',
+    subtitle: 'Stamp-border bakery header & framed cut-outs',
+    tier: 'lifetime',
+  },
+  {
+    id: 'mint',
+    name: 'Tea Pavilion',
+    subtitle: 'Porcelain celadon crest & serene tea cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'bronze',
+    name: 'Vinyl Diner',
+    subtitle: 'Checkered retro marquee & circular ring rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'terracotta',
+    name: 'Desert Clay',
+    subtitle: 'Arch-window hero & corner-ribbon clay rows',
+    tier: 'lifetime',
+  },
+  {
+    id: 'cobalt',
+    name: 'Metro Press',
+    subtitle: 'Royal cobalt broadsheet masthead & index grid',
+    tier: 'lifetime',
+  },
+  {
+    id: 'atelier',
+    name: 'Atelier Noir',
+    subtitle: 'Gold-foil framed tasting menu & signature stage',
+    tier: 'lifetime',
+  },
+  {
+    id: 'kyoto',
+    name: 'Grand Sanctuary',
+    subtitle: 'Floating resort folio & architectural bento grid',
+    tier: 'lifetime',
+  },
+  {
+    id: 'riviera',
+    name: 'Riviera Club',
+    subtitle: 'Amalfi coastal postcard & lemon-accent terrace',
+    tier: 'lifetime',
+  },
+  {
+    id: 'nocturne',
+    name: 'Nocturne Bar',
+    subtitle: 'Smoked-velvet lounge & rose-copper disc hero',
+    tier: 'lifetime',
+  },
+  {
+    id: 'palazzo',
+    name: 'Palazzo Marble',
+    subtitle: 'Venetian oval crest & bronze-framed brasserie',
+    tier: 'lifetime',
+  },
+  {
+    id: 'aurora',
+    name: 'Glass Conservatory',
+    subtitle: 'Frosted-glass Nordic pavilion & floating plaques',
+    tier: 'lifetime',
+  },
+  {
+    id: 'deco',
+    name: 'Gala Deco',
+    subtitle: 'Art Deco theatre marquee & brass sunburst playbill',
+    tier: 'lifetime',
+  },
+  {
+    id: 'rosewood',
+    name: 'Maison Rose',
+    subtitle: 'Parisian salon split cover & blush porcelain gallery',
+    tier: 'lifetime',
+  },
+  {
+    id: 'sumi',
+    name: 'Sumi Ryokan',
+    subtitle: 'Japanese ink-wash gallery & hanko washi scroll',
+    tier: 'lifetime',
+  },
+  {
+    id: 'solstice',
+    name: 'Solstice Terrace',
+    subtitle: 'Golden-hour Mediterranean dome & limestone arches',
+    tier: 'lifetime',
+  },
+  {
+    id: 'cinema',
+    name: 'Kino Brasserie',
+    subtitle: 'Widescreen film-frame hero & ticket-stub dining grid',
+    tier: 'lifetime',
+  },
+  {
+    id: 'chalet',
+    name: 'Nordic Timber',
+    subtitle: 'Alpine cedar-plank hero & hearthstone culinary shelf',
+    tier: 'lifetime',
+  },
+  {
+    id: 'opera',
+    name: 'Grand Opera',
+    subtitle: 'Arched velvet stage hero & champagne-gold folio cards',
+    tier: 'lifetime',
+  },
+  {
+    id: 'delft',
+    name: 'Delft Salon',
+    subtitle: 'Glazed cobalt-and-bone salon with medallion tasting plates',
+    tier: 'lifetime',
+  },
 ];
 
 export function normalizeMenuDesignId(value: unknown): MenuDesignId {
-  if (value === 'editorial' || value === 'grid' || value === 'minimal') {
+  if (
+    value === 'editorial' ||
+    value === 'grid' ||
+    value === 'minimal' ||
+    value === 'spotlight' ||
+    value === 'express' ||
+    value === 'gallery' ||
+    value === 'notebook' ||
+    value === 'split' ||
+    value === 'zen' ||
+    value === 'polaroid' ||
+    value === 'ribbon' ||
+    value === 'tasting' ||
+    value === 'mosaic' ||
+    value === 'slate' ||
+    value === 'lookbook' ||
+    value === 'nordic' ||
+    value === 'pop' ||
+    value === 'sakura' ||
+    value === 'saffron' ||
+    value === 'lavender' ||
+    value === 'citrus' ||
+    value === 'obsidian' ||
+    value === 'espresso' ||
+    value === 'monochrome' ||
+    value === 'jade' ||
+    value === 'indigo' ||
+    value === 'sand' ||
+    value === 'olive' ||
+    value === 'vermilion' ||
+    value === 'copper' ||
+    value === 'harbor' ||
+    value === 'pistachio' ||
+    value === 'amber' ||
+    value === 'berry' ||
+    value === 'cocoa' ||
+    value === 'mint' ||
+    value === 'bronze' ||
+    value === 'terracotta' ||
+    value === 'cobalt' ||
+    value === 'atelier' ||
+    value === 'kyoto' ||
+    value === 'riviera' ||
+    value === 'nocturne' ||
+    value === 'palazzo' ||
+    value === 'aurora' ||
+    value === 'deco' ||
+    value === 'rosewood' ||
+    value === 'sumi' ||
+    value === 'solstice' ||
+    value === 'cinema' ||
+    value === 'chalet' ||
+    value === 'opera' ||
+    value === 'delft'
+  ) {
     return value;
   }
   return 'classic';
+}
+
+export function getMenuDesignTier(designId: MenuDesignId): MenuDesignTier {
+  return MENU_DESIGNS.find((d) => d.id === designId)?.tier ?? 'default';
+}
+
+export function isFreeMenuDesign(designId: MenuDesignId): boolean {
+  return getMenuDesignTier(designId) === 'default';
+}
+
+export function isLifetimeMenuDesign(designId: MenuDesignId): boolean {
+  return getMenuDesignTier(designId) === 'lifetime';
+}
+
+export function canUseMenuDesign(
+  designId: MenuDesignId,
+  isProPlan: boolean,
+  isLifetimePro: boolean
+): boolean {
+  const tier = getMenuDesignTier(designId);
+  if (tier === 'default') return true;
+  if (tier === 'pro') return isProPlan || isLifetimePro;
+  return isLifetimePro;
+}
+
+export type MenuDefaultTheme = 'light' | 'dark';
+
+export function normalizeMenuDefaultTheme(value: unknown): MenuDefaultTheme {
+  return value === 'dark' ? 'dark' : 'light';
 }
 
 export interface Restaurant {
@@ -118,6 +557,7 @@ export interface Restaurant {
   qrOrderingEnabled?: boolean;
   linkOrderingEnabled?: boolean;
   menuDesign?: MenuDesignId;
+  menuDefaultTheme?: MenuDefaultTheme;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -922,6 +1362,15 @@ export function resolveEffectivePlanKey(
     return { effectivePlan: 'free', isExpired: true };
   }
   return { effectivePlan: 'pro', isExpired: false };
+}
+
+export function isLifetimeProSubscription(
+  sub: Pick<UserSubscription, 'plan' | 'expiresAtMs'> | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!sub || sub.plan !== 'pro') return false;
+  if (sub.expiresAtMs !== null) return false;
+  return resolveEffectivePlanKey(sub, nowMs).effectivePlan === 'pro';
 }
 
 export function isWithinPlanLimit(currentCount: number, maxLimit: number): boolean {

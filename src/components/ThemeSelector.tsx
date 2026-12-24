@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import type { ThemeMode } from '../types';
 
 interface ThemeSelectorProps {
@@ -14,7 +14,6 @@ const OPTIONS: Array<{
 }> = [
   { mode: 'light', icon: Sun, label: 'Light' },
   { mode: 'dark', icon: Moon, label: 'Dark' },
-  { mode: 'system', icon: Monitor, label: 'System' },
 ];
 
 export function ThemeSelector({
@@ -27,7 +26,7 @@ export function ThemeSelector({
       <div
         role="radiogroup"
         aria-label="Theme"
-        className="grid grid-cols-3 gap-2 w-full"
+        className="grid grid-cols-2 gap-2 w-full"
       >
         {OPTIONS.map((opt) => {
           const Icon = opt.icon;
