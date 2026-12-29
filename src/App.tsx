@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
-import { ensureOwnerProfile, ensureOwnerSubscription } from './services/firestoreService';
+import {
+  ensureOwnerProfile,
+  ensureOwnerSubscription,
+  recordOwnerActivity,
+} from './services/firestoreService';
 import { useTheme } from './hooks/useTheme';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CustomerMenuView } from './components/CustomerMenuView';
@@ -129,10 +133,22 @@ function TableTapApp() {
         void ensureOwnerSubscription(firebaseUser).catch(() => {
           // Non-blocking Google Name & Gmail sync
         });
+        void recordOwnerActivity(firebaseUser);
       }
     });
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void recordOwnerActivity(user);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [user]);
 
   async function handleOwnerSignIn() {
     if (signingIn) return;

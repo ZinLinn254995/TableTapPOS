@@ -59,6 +59,7 @@ export interface OwnerProfile {
   email: string;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
+  lastActiveAt?: Timestamp | null;
 }
 
 export type MenuDesignId =
@@ -1854,6 +1855,172 @@ export interface AdminGrantRecord {
   grantedAtMs: number;
 }
 
+export type ActivityBucket = 'online' | 'today' | 'week' | 'month' | 'inactive' | 'unknown';
+export type UserSetupStatus = 'complete' | 'no_shop' | 'no_menu' | 'no_table_or_link';
+
+export interface AdminShopStats {
+  shopId: string;
+  ownerId: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  currency: CurrencyCode;
+  isActive: boolean;
+  qrOrderingEnabled: boolean | null;
+  linkOrderingEnabled: boolean | null;
+  menuDesign: MenuDesignId | null;
+  menuDefaultTheme: MenuDefaultTheme | null;
+  hasCoverImage: boolean;
+  hasCustomCoverImage: boolean;
+  menuTotal: number;
+  menuAvailable: number;
+  menuSoldOut: number;
+  menuPopular: number;
+  menuPromo: number;
+  categoryCount: number;
+  menuWithImage: number;
+  menuWithCustomImage: number;
+  menuWithPresetImage: number;
+  menuMissingImage: number;
+  tablesTotal: number;
+  tablesActive: number;
+  tablesInactive: number;
+  totalSeats: number;
+  linksTotal: number;
+  linksActive: number;
+  linksExpired: number;
+  linksDisabled: number;
+  galleryImagesCount: number;
+  galleryStorageBytes: number;
+  ordersTotal: number;
+  ordersPending: number;
+  ordersPreparing: number;
+  ordersReady: number;
+  ordersServed: number;
+  ordersPaid: number;
+  ordersCancelled: number;
+  ordersQrCount: number;
+  ordersOnlineCount: number;
+  paidRevenue: number;
+  serviceCallsTotal: number;
+  serviceCallsPending: number;
+  ridersCount: number;
+  expensesCount: number;
+  expensesTotalAmount: number;
+  lastActivityMs: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+  restrictedSections: string[];
+}
+
+export interface AdminUserMetrics {
+  lastActiveAtMs: number;
+  lastActiveSource: string;
+  activityBucket: ActivityBucket;
+  setupStatus: UserSetupStatus;
+  shopsTotal: number;
+  shopsOpen: number;
+  shopsPaused: number;
+  menuTotal: number;
+  menuAvailable: number;
+  menuSoldOut: number;
+  menuPopular: number;
+  menuPromo: number;
+  menuWithImage: number;
+  menuMissingImage: number;
+  menuWithCustomImage: number;
+  tablesTotal: number;
+  tablesActive: number;
+  totalSeats: number;
+  linksTotal: number;
+  linksActive: number;
+  linksExpired: number;
+  linksDisabled: number;
+  galleryImagesCount: number;
+  rootGalleryImagesCount: number;
+  galleryStorageBytes: number;
+  coverImagesCount: number;
+  ordersTotal: number;
+  ordersPaid: number;
+  ordersCancelled: number;
+  ordersPending: number;
+  salesByCurrency: Partial<Record<CurrencyCode, number>>;
+  serviceCallsTotal: number;
+  serviceCallsPending: number;
+  ridersCount: number;
+  expensesCount: number;
+  expensesByCurrency: Partial<Record<CurrencyCode, number>>;
+  shopStats: AdminShopStats[];
+}
+
+export interface AdminPlatformTotals {
+  usersTotal: number;
+  usersOnline: number;
+  usersActiveToday: number;
+  usersActive7d: number;
+  usersActive30d: number;
+  usersInactive: number;
+  usersUnknownActivity: number;
+  usersNoShop: number;
+  usersNoMenu: number;
+  usersNoTableOrLink: number;
+  usersSetupComplete: number;
+  proExpiring7d: number;
+  proExpired: number;
+  proLifetime: number;
+  proTimed: number;
+  policyUpToDate: number;
+  policyNeedsReconsent: number;
+  shopsTotal: number;
+  shopsOpen: number;
+  shopsPaused: number;
+  shopsQrEnabled: number;
+  shopsLinkEnabled: number;
+  shopsWithCover: number;
+  shopsWithCustomCover: number;
+  menuTotal: number;
+  menuAvailable: number;
+  menuSoldOut: number;
+  menuPopular: number;
+  menuPromo: number;
+  totalCategories: number;
+  menuWithImage: number;
+  menuWithCustomImage: number;
+  menuWithPresetImage: number;
+  menuMissingImage: number;
+  tablesTotal: number;
+  tablesActive: number;
+  tablesInactive: number;
+  totalSeats: number;
+  linksTotal: number;
+  linksActive: number;
+  linksExpired: number;
+  linksDisabled: number;
+  galleryImagesCount: number;
+  rootGalleryImagesCount: number;
+  galleryStorageBytes: number;
+  ordersTotal: number;
+  ordersPending: number;
+  ordersPreparing: number;
+  ordersReady: number;
+  ordersServed: number;
+  ordersPaid: number;
+  ordersCancelled: number;
+  ordersQrCount: number;
+  ordersOnlineCount: number;
+  salesByCurrency: Partial<Record<CurrencyCode, number>>;
+  serviceCallsTotal: number;
+  serviceCallsPending: number;
+  ridersCount: number;
+  expensesCount: number;
+  expensesByCurrency: Partial<Record<CurrencyCode, number>>;
+  designUsage: Array<{ designId: MenuDesignId; count: number }>;
+  themeUsage: { light: number; dark: number; unknown: number };
+  allShops: AdminShopStats[];
+  warnings: string[];
+  loadedAtMs: number;
+}
+
 export interface AdminUserSummary {
   uid: string;
   email: string;
@@ -1875,6 +2042,10 @@ export interface AdminUserSummary {
   policyVersion?: string | null;
   policyLanguage?: PolicyLanguage | null;
   policyAcceptanceSource?: PolicyAcceptanceSource | null;
+  ownerLastActiveAtMs?: number | null;
+  ownerCreatedAtMs?: number | null;
+  ownerUpdatedAtMs?: number | null;
+  rootGalleryImagesCount?: number;
   shops: Restaurant[];
 }
 

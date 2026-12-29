@@ -29,14 +29,22 @@ import {
   GALLERY_REF_PREFIX,
   getAllowedShopIdsByPlan,
   IMAGE_PRESETS,
+  hasValidPromoPrice,
   isAdminEmail,
+  isOnlineDeliveryOrder,
+  isOrderLinkExpired,
   PLATFORM_CONFIG_SHOP_ID,
   PLATFORM_PLAN_DOC_ID,
   resolveEffectivePlanKey,
   SAMPLE_MENU_ITEMS,
   SAMPLE_TABLES,
+  type ActivityBucket,
   type AdminGrantRecord,
+  type AdminPlatformTotals,
+  type AdminShopStats,
+  type AdminUserMetrics,
   type AdminUserSummary,
+  type UserSetupStatus,
   normalizeMenuDefaultTheme,
   normalizeMenuDesignId,
   type CurrencyCode,
@@ -171,9 +179,21 @@ export function ensureOwnerProfile(user: User): Promise<void> {
           email,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
+          lastActiveAt: serverTimestamp(),
         });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
+      } catch {
+        // Fallback for older deployed Firestore rules that do not include lastActiveAt yet
+        try {
+          await setDoc(ref, {
+            uid: user.uid,
+            displayName,
+            email,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, path);
+        }
       }
     }
   })().finally(() => {
@@ -181,6 +201,61 @@ export function ensureOwnerProfile(user: User): Promise<void> {
   });
 
   pendingOwnerProfiles.set(user.uid, task);
+  return task;
+}
+
+const OWNER_ACTIVITY_PING_PREFIX = 'sarpwe_act_ping_';
+const OWNER_ACTIVITY_THROTTLE_MS = 15 * 60 * 1000;
+const pendingActivityPings = new Map<string, Promise<void>>();
+
+/**
+ * Lightweight, throttled owner presence heartbeat (writes at most once per 15 minutes).
+ * Silently skips if Firestore rules haven't been updated yet or the user is offline.
+ */
+export function recordOwnerActivity(user: User, force: boolean = false): Promise<void> {
+  if (!user.uid || !user.emailVerified) {
+    return Promise.resolve();
+  }
+  const existingPromise = pendingActivityPings.get(user.uid);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const now = Date.now();
+  const storageKey = `${OWNER_ACTIVITY_PING_PREFIX}${user.uid}`;
+  if (!force) {
+    try {
+      const lastRaw = localStorage.getItem(storageKey);
+      const lastMs = lastRaw ? Number(lastRaw) : 0;
+      if (Number.isFinite(lastMs) && lastMs > 0 && now - lastMs < OWNER_ACTIVITY_THROTTLE_MS) {
+        return Promise.resolve();
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  const task = (async () => {
+    try {
+      await ensureOwnerProfile(user);
+      const ref = doc(db, 'owners', user.uid);
+      await updateDoc(ref, {
+        lastActiveAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      try {
+        localStorage.setItem(storageKey, String(Date.now()));
+      } catch {
+        // Ignore storage quota errors
+      }
+    } catch {
+      // Non-blocking: falls back smoothly if rules aren't deployed yet or offline
+    }
+  })().finally(() => {
+    pendingActivityPings.delete(user.uid);
+  });
+
+  pendingActivityPings.set(user.uid, task);
   return task;
 }
 
@@ -4555,13 +4630,65 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
   users: AdminUserSummary[];
   grants: AdminGrantRecord[];
 }> {
-  const ctx = await fetchVerifiedAdminContext();
+  let ctx = await fetchVerifiedAdminContext();
   if (!ctx.rootOwnerId && !ctx.verifiedVaultIds.includes(PLATFORM_CONFIG_SHOP_ID)) {
     return {
       plans: sanitizePlatformPlans(DEFAULT_PLATFORM_PLANS),
       users: [],
       grants: [],
     };
+  }
+
+  // Upgrade restaurants list to include paused/inactive shops when admin rules are deployed
+  const [allRestaurantsSnap, ownersSnap, rootGallerySnap] = await Promise.all([
+    getDocs(query(collection(db, 'restaurants'), limit(500))).catch(() => null),
+    getDocs(query(collection(db, 'owners'), limit(500))).catch(() => null),
+    getDocs(query(collection(db, 'galleryImages'), limit(500))).catch(() => null),
+  ]);
+  if (allRestaurantsSnap && allRestaurantsSnap.docs.length > 0) {
+    ctx = extractVerifiedAdminContextFromDocs(
+      allRestaurantsSnap.docs.map((d) => ({
+        id: d.id,
+        data: () => d.data() as Record<string, unknown>,
+      }))
+    );
+  }
+
+  const ownerMetaMap = new Map<
+    string,
+    {
+      displayName: string;
+      email: string;
+      createdAtMs: number;
+      updatedAtMs: number;
+      lastActiveAtMs: number;
+    }
+  >();
+  if (ownersSnap) {
+    for (const d of ownersSnap.docs) {
+      const raw = d.data() as Record<string, unknown>;
+      const uid = typeof raw.uid === 'string' && raw.uid.trim() ? raw.uid.trim() : d.id;
+      ownerMetaMap.set(uid, {
+        displayName: typeof raw.displayName === 'string' ? raw.displayName.trim() : '',
+        email: typeof raw.email === 'string' ? raw.email.trim() : '',
+        createdAtMs: getTimestampMillis(raw.createdAt as { toMillis?: () => number } | undefined),
+        updatedAtMs: getTimestampMillis(raw.updatedAt as { toMillis?: () => number } | undefined),
+        lastActiveAtMs: getTimestampMillis(
+          raw.lastActiveAt as { toMillis?: () => number } | undefined
+        ),
+      });
+    }
+  }
+
+  const rootGalleryCountByOwner = new Map<string, number>();
+  if (rootGallerySnap) {
+    for (const d of rootGallerySnap.docs) {
+      const ownerId = (d.data() as { ownerId?: unknown }).ownerId;
+      if (typeof ownerId === 'string' && ownerId.trim()) {
+        const key = ownerId.trim();
+        rootGalleryCountByOwner.set(key, (rootGalleryCountByOwner.get(key) || 0) + 1);
+      }
+    }
   }
 
   const isPrimary = actingUser ? isAdminEmail(actingUser.email) : true;
@@ -4809,6 +4936,7 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
   const allUids = new Set<string>([
     ...subMap.keys(),
     ...profMap.keys(),
+    ...ownerMetaMap.keys(),
     ...ctx.shopsByOwner.keys(),
     ...ctx.grants.map((g) => g.uid).filter(Boolean),
   ]);
@@ -4818,6 +4946,7 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
   for (const uid of allUids) {
     const sub = subMap.get(uid);
     const prof = profMap.get(uid);
+    const ownerMeta = ownerMetaMap.get(uid);
     const shops = (ctx.shopsByOwner.get(uid) || []).sort(
       (a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt)
     );
@@ -4833,10 +4962,12 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
       );
     };
 
-    const resolvedEmail = (sub?.email || '').trim() || (prof?.email || '').trim();
+    const resolvedEmail =
+      (sub?.email || '').trim() || (prof?.email || '').trim() || (ownerMeta?.email || '').trim();
     const resolvedName =
       (!isPlaceholderName(sub?.displayName) ? sub!.displayName.trim() : '') ||
       (!isPlaceholderName(prof?.displayName) ? prof!.displayName.trim() : '') ||
+      (!isPlaceholderName(ownerMeta?.displayName) ? ownerMeta!.displayName.trim() : '') ||
       (resolvedEmail ? resolvedEmail.split('@')[0] : 'Pending Google Sign-In');
 
     const normalizedEmail = resolvedEmail.toLowerCase();
@@ -4859,8 +4990,12 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
           status: 'active',
           expiresAtMs: null,
           adminNote: '',
-          createdAtMs: shops[0] ? getTimestampMillis(shops[0].createdAt) || nowMs : nowMs,
-          updatedAtMs: shops[0] ? getTimestampMillis(shops[0].updatedAt) || nowMs : nowMs,
+          createdAtMs:
+            ownerMeta?.createdAtMs ||
+            (shops[0] ? getTimestampMillis(shops[0].createdAt) || nowMs : nowMs),
+          updatedAtMs:
+            ownerMeta?.updatedAtMs ||
+            (shops[0] ? getTimestampMillis(shops[0].updatedAt) || nowMs : nowMs),
         };
 
     const { effectivePlan, isExpired } = resolveEffectivePlanKey(baseSub, nowMs);
@@ -4869,7 +5004,7 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
       ...baseSub,
       effectivePlan,
       isExpired,
-      hasRegisteredSub: Boolean(sub || prof),
+      hasRegisteredSub: Boolean(sub || prof || ownerMeta),
       isPrimaryAdmin: isPrimaryAdminUser,
       hasAdminAccess: isPrimaryAdminUser || Boolean(matchedGrant),
       adminGrantedBy: matchedGrant?.grantedBy,
@@ -4878,6 +5013,10 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
       policyVersion: agr?.version ?? null,
       policyLanguage: agr?.acceptedLanguage ?? null,
       policyAcceptanceSource: agr?.acceptanceSource ?? null,
+      ownerLastActiveAtMs: ownerMeta?.lastActiveAtMs || null,
+      ownerCreatedAtMs: ownerMeta?.createdAtMs || null,
+      ownerUpdatedAtMs: ownerMeta?.updatedAtMs || null,
+      rootGalleryImagesCount: rootGalleryCountByOwner.get(uid) || 0,
       shops,
     });
   }
@@ -4896,6 +5035,804 @@ export async function fetchAdminDashboardData(actingUser?: User): Promise<{
   });
 
   return { plans, users, grants: ctx.grants };
+}
+
+function classifyActivityBucket(lastActiveMs: number, nowMs: number): ActivityBucket {
+  if (!lastActiveMs || lastActiveMs <= 0) return 'unknown';
+  const diff = Math.max(0, nowMs - lastActiveMs);
+  if (diff <= 15 * 60 * 1000) return 'online';
+  if (diff <= 24 * 60 * 60 * 1000) return 'today';
+  if (diff <= 7 * 24 * 60 * 60 * 1000) return 'week';
+  if (diff <= 30 * 24 * 60 * 60 * 1000) return 'month';
+  return 'inactive';
+}
+
+function isCustomImageSource(src: string): boolean {
+  const trimmed = src.trim();
+  return trimmed.startsWith(GALLERY_REF_PREFIX) || trimmed.startsWith('data:image/');
+}
+
+function addCurrencyTotal(
+  target: Partial<Record<CurrencyCode, number>>,
+  currency: CurrencyCode,
+  amount: number
+) {
+  if (!Number.isFinite(amount) || amount <= 0) return;
+  target[currency] = Math.round(((target[currency] || 0) + amount) * 100) / 100;
+}
+
+/**
+ * One-time bounded aggregation across all non-system shops for the Admin Dashboard.
+ * Gracefully degrades per subcollection if updated Firestore rules haven't been deployed yet.
+ */
+export async function fetchAdminPlatformMetrics(
+  users: AdminUserSummary[],
+  chatRooms: SupportChatRoomSummary[] = []
+): Promise<{
+  byUserId: Record<string, AdminUserMetrics>;
+  totals: AdminPlatformTotals;
+}> {
+  const nowMs = Date.now();
+  const warningsSet = new Set<string>();
+  const designCounts = new Map<MenuDesignId, number>();
+  const themeUsage = { light: 0, dark: 0, unknown: 0 };
+  const globalSalesByCurrency: Partial<Record<CurrencyCode, number>> = {};
+  const globalExpensesByCurrency: Partial<Record<CurrencyCode, number>> = {};
+
+  const chatLastByOwner = new Map<string, number>();
+  for (const room of chatRooms) {
+    if (room.customerUid && room.lastMessageAtMs > 0) {
+      const prev = chatLastByOwner.get(room.customerUid) || 0;
+      if (room.lastMessageAtMs > prev) {
+        chatLastByOwner.set(room.customerUid, room.lastMessageAtMs);
+      }
+    }
+  }
+
+  // Collect all shops to inspect in bounded parallel chunks
+  const allShopEntries: Array<{ ownerUid: string; shop: Restaurant }> = [];
+  for (const u of users) {
+    for (const shop of u.shops) {
+      allShopEntries.push({ ownerUid: u.uid, shop });
+    }
+  }
+
+  const shopStatsById = new Map<string, AdminShopStats>();
+  const CHUNK_SIZE = 5;
+
+  for (let i = 0; i < allShopEntries.length; i += CHUNK_SIZE) {
+    const chunk = allShopEntries.slice(i, i + CHUNK_SIZE);
+    await Promise.all(
+      chunk.map(async ({ shop }) => {
+        const restrictedSections: string[] = [];
+        const shopId = shop.id;
+        const createdAtMs = getTimestampMillis(shop.createdAt);
+        const updatedAtMs = getTimestampMillis(shop.updatedAt);
+        let lastActivityMs = Math.max(createdAtMs, updatedAtMs);
+
+        const [menuSnap, tableSnap, linksSnap, ordersSnap, ridersSnap, expensesSnap] =
+          await Promise.all([
+            getDocs(
+              query(
+                collection(db, 'restaurants', shopId, 'menuItems'),
+                where('restaurantId', '==', shopId),
+                limit(500)
+              )
+            ).catch(() => {
+              restrictedSections.push('menu');
+              return null;
+            }),
+            getDocs(
+              query(
+                collection(db, 'restaurants', shopId, 'tables'),
+                where('restaurantId', '==', shopId),
+                limit(200)
+              )
+            ).catch(() => {
+              restrictedSections.push('tables');
+              return null;
+            }),
+            getDocs(
+              query(
+                collection(db, 'restaurants', shopId, 'orderLinks'),
+                where('restaurantId', '==', shopId),
+                limit(200)
+              )
+            ).catch(() => {
+              restrictedSections.push('links');
+              return null;
+            }),
+            getDocs(
+              query(
+                collection(db, 'restaurants', shopId, 'orders'),
+                where('restaurantId', '==', shopId),
+                limit(500)
+              )
+            ).catch(() => {
+              restrictedSections.push('orders');
+              return null;
+            }),
+            getDocs(
+              query(
+                collection(db, 'restaurants', shopId, 'riders'),
+                where('restaurantId', '==', shopId),
+                limit(200)
+              )
+            ).catch(() => {
+              restrictedSections.push('riders');
+              return null;
+            }),
+            getDocs(
+              query(
+                collection(db, 'restaurants', shopId, 'expenses'),
+                where('restaurantId', '==', shopId),
+                limit(500)
+              )
+            ).catch(() => {
+              restrictedSections.push('expenses');
+              return null;
+            }),
+          ]);
+
+        if (restrictedSections.includes('links')) {
+          warningsSet.add(
+            'Order links, menu design/theme counts require deploying the latest firestore.rules.'
+          );
+        }
+        if (restrictedSections.includes('orders')) {
+          warningsSet.add(
+            'Uploaded gallery photo counts, orders, revenue & service calls require deploying the latest firestore.rules.'
+          );
+        }
+        if (restrictedSections.includes('riders') || restrictedSections.includes('expenses')) {
+          warningsSet.add(
+            'Delivery riders and expenses counts require deploying the latest firestore.rules.'
+          );
+        }
+        if (restrictedSections.includes('menu') || restrictedSections.includes('tables')) {
+          warningsSet.add(
+            'Paused/closed shop menu & table counts require deploying the latest firestore.rules.'
+          );
+        }
+
+        // 1. Menu Items
+        let menuTotal = 0;
+        let menuAvailable = 0;
+        let menuSoldOut = 0;
+        let menuPopular = 0;
+        let menuPromo = 0;
+        let menuWithImage = 0;
+        let menuWithCustomImage = 0;
+        let menuWithPresetImage = 0;
+        let menuMissingImage = 0;
+        const categories = new Set<string>();
+        if (menuSnap) {
+          for (const d of menuSnap.docs) {
+            const item = d.data() as Omit<MenuItem, 'id'>;
+            menuTotal += 1;
+            if (item.isAvailable !== false) menuAvailable += 1;
+            else menuSoldOut += 1;
+            if (item.isPopular) menuPopular += 1;
+            if (hasValidPromoPrice(item.price, item.promoPrice)) menuPromo += 1;
+            if (item.category && item.category.trim()) {
+              categories.add(item.category.trim().toLowerCase());
+            }
+            const img = (item.imageUrl || '').trim();
+            if (img) {
+              menuWithImage += 1;
+              if (isCustomImageSource(img)) menuWithCustomImage += 1;
+              else menuWithPresetImage += 1;
+            } else {
+              menuMissingImage += 1;
+            }
+            const ts = Math.max(
+              getTimestampMillis(item.updatedAt),
+              getTimestampMillis(item.createdAt)
+            );
+            if (ts > lastActivityMs) lastActivityMs = ts;
+          }
+        }
+
+        // 2. Dining Tables
+        let tablesTotal = 0;
+        let tablesActive = 0;
+        let tablesInactive = 0;
+        let totalSeats = 0;
+        if (tableSnap) {
+          for (const d of tableSnap.docs) {
+            const tbl = d.data() as Omit<DiningTable, 'id'>;
+            tablesTotal += 1;
+            if (tbl.isActive !== false) tablesActive += 1;
+            else tablesInactive += 1;
+            if (typeof tbl.seats === 'number' && Number.isFinite(tbl.seats) && tbl.seats > 0) {
+              totalSeats += tbl.seats;
+            }
+            const ts = Math.max(
+              getTimestampMillis(tbl.updatedAt),
+              getTimestampMillis(tbl.createdAt)
+            );
+            if (ts > lastActivityMs) lastActivityMs = ts;
+          }
+        }
+
+        // 3. Order Links + ordering channels + design/theme
+        let linksTotal = 0;
+        let linksActive = 0;
+        let linksExpired = 0;
+        let linksDisabled = 0;
+        let qrOrderingEnabled: boolean | null = shop.isActive ? true : false;
+        let linkOrderingEnabled: boolean | null = shop.isActive ? true : false;
+        let menuDesign: MenuDesignId | null = shop.menuDesign
+          ? normalizeMenuDesignId(shop.menuDesign)
+          : null;
+        let menuDefaultTheme: MenuDefaultTheme | null = shop.menuDefaultTheme
+          ? normalizeMenuDefaultTheme(shop.menuDefaultTheme)
+          : null;
+
+        if (linksSnap) {
+          for (const d of linksSnap.docs) {
+            const raw = d.data() as Omit<OrderLink, 'id'>;
+            const ts = Math.max(
+              getTimestampMillis(raw.updatedAt),
+              getTimestampMillis(raw.createdAt)
+            );
+            if (ts > lastActivityMs) lastActivityMs = ts;
+
+            if (d.id === QR_CHANNEL_LINK_ID) {
+              qrOrderingEnabled = shop.isActive && raw.isActive !== false;
+              continue;
+            }
+            if (d.id === LINK_CHANNEL_LINK_ID) {
+              linkOrderingEnabled = shop.isActive && raw.isActive !== false;
+              continue;
+            }
+            if (d.id === MENU_DESIGN_LINK_ID) {
+              menuDesign = normalizeMenuDesignId(raw.label);
+              continue;
+            }
+            if (d.id === MENU_THEME_LINK_ID) {
+              menuDefaultTheme = normalizeMenuDefaultTheme(raw.label);
+              continue;
+            }
+            if (isSystemOrderLinkDocId(d.id)) continue;
+
+            linksTotal += 1;
+            if (!raw.isActive) {
+              linksDisabled += 1;
+            } else if (isOrderLinkExpired(raw, nowMs)) {
+              linksExpired += 1;
+            } else {
+              linksActive += 1;
+            }
+          }
+          if (!menuDesign) menuDesign = 'classic';
+          if (!menuDefaultTheme) menuDefaultTheme = 'light';
+        }
+
+        // 4. Orders + GAL- gallery photos + SRV- service calls
+        let galleryImagesCount = 0;
+        let galleryStorageBytes = 0;
+        let ordersTotal = 0;
+        let ordersPending = 0;
+        let ordersPreparing = 0;
+        let ordersReady = 0;
+        let ordersServed = 0;
+        let ordersPaid = 0;
+        let ordersCancelled = 0;
+        let ordersQrCount = 0;
+        let ordersOnlineCount = 0;
+        let paidRevenue = 0;
+        let serviceCallsTotal = 0;
+        let serviceCallsPending = 0;
+
+        if (ordersSnap) {
+          for (const d of ordersSnap.docs) {
+            const ord = { id: d.id, ...(d.data() as Omit<Order, 'id'>) };
+            const ordNum = typeof ord.orderNumber === 'string' ? ord.orderNumber : '';
+            const ts = Math.max(
+              getTimestampMillis(ord.updatedAt),
+              getTimestampMillis(ord.createdAt)
+            );
+
+            if (isHiddenPresetOrder(ord) || ordNum.startsWith('SYS-')) {
+              continue;
+            }
+
+            if (isGalleryOrder(ord)) {
+              galleryImagesCount += 1;
+              if (Array.isArray(ord.items) && ord.items.length > 1) {
+                const second = ord.items[1] as { dataUrl?: unknown; assetUrl?: unknown } | undefined;
+                if (second && typeof second.dataUrl === 'string') {
+                  galleryStorageBytes += second.dataUrl.length;
+                }
+              }
+              if (ts > lastActivityMs) lastActivityMs = ts;
+              continue;
+            }
+
+            if (isServiceCallOrder(ord)) {
+              serviceCallsTotal += 1;
+              if (ord.status === 'pending') serviceCallsPending += 1;
+              if (ts > lastActivityMs) lastActivityMs = ts;
+              continue;
+            }
+
+            ordersTotal += 1;
+            if (isOnlineDeliveryOrder(ord)) ordersOnlineCount += 1;
+            else ordersQrCount += 1;
+
+            if (ord.status === 'pending') ordersPending += 1;
+            else if (ord.status === 'preparing') ordersPreparing += 1;
+            else if (ord.status === 'ready') ordersReady += 1;
+            else if (ord.status === 'served') ordersServed += 1;
+            else if (ord.status === 'paid') {
+              ordersPaid += 1;
+              if (typeof ord.totalAmount === 'number' && Number.isFinite(ord.totalAmount)) {
+                paidRevenue += ord.totalAmount;
+              }
+            } else if (ord.status === 'cancelled') {
+              ordersCancelled += 1;
+            }
+            if (ts > lastActivityMs) lastActivityMs = ts;
+          }
+        }
+
+        // 5. Delivery Riders
+        const ridersCount = ridersSnap ? ridersSnap.docs.length : 0;
+
+        // 6. Expenses
+        let expensesCount = 0;
+        let expensesTotalAmount = 0;
+        if (expensesSnap) {
+          for (const d of expensesSnap.docs) {
+            const exp = d.data() as Omit<Expense, 'id'>;
+            expensesCount += 1;
+            if (typeof exp.amount === 'number' && Number.isFinite(exp.amount) && exp.amount > 0) {
+              expensesTotalAmount += exp.amount;
+            }
+            const ts = Math.max(
+              getTimestampMillis(exp.updatedAt),
+              getTimestampMillis(exp.createdAt)
+            );
+            if (ts > lastActivityMs) lastActivityMs = ts;
+          }
+        }
+
+        const cover = (shop.coverImage || '').trim();
+        const stats: AdminShopStats = {
+          shopId,
+          ownerId: shop.ownerId,
+          name: shop.name,
+          city: shop.city || '',
+          cuisine: shop.cuisine || '',
+          currency: shop.currency || 'MMK',
+          isActive: Boolean(shop.isActive),
+          qrOrderingEnabled,
+          linkOrderingEnabled,
+          menuDesign,
+          menuDefaultTheme,
+          hasCoverImage: Boolean(cover),
+          hasCustomCoverImage: Boolean(cover) && isCustomImageSource(cover),
+          menuTotal,
+          menuAvailable,
+          menuSoldOut,
+          menuPopular,
+          menuPromo,
+          categoryCount: categories.size,
+          menuWithImage,
+          menuWithCustomImage,
+          menuWithPresetImage,
+          menuMissingImage,
+          tablesTotal,
+          tablesActive,
+          tablesInactive,
+          totalSeats,
+          linksTotal,
+          linksActive,
+          linksExpired,
+          linksDisabled,
+          galleryImagesCount,
+          galleryStorageBytes,
+          ordersTotal,
+          ordersPending,
+          ordersPreparing,
+          ordersReady,
+          ordersServed,
+          ordersPaid,
+          ordersCancelled,
+          ordersQrCount,
+          ordersOnlineCount,
+          paidRevenue: Math.round(paidRevenue * 100) / 100,
+          serviceCallsTotal,
+          serviceCallsPending,
+          ridersCount,
+          expensesCount,
+          expensesTotalAmount: Math.round(expensesTotalAmount * 100) / 100,
+          lastActivityMs,
+          createdAtMs,
+          updatedAtMs,
+          restrictedSections,
+        };
+
+        shopStatsById.set(shopId, stats);
+      })
+    );
+  }
+
+  // Aggregate per user & global totals
+  const byUserId: Record<string, AdminUserMetrics> = {};
+  const allShops: AdminShopStats[] = [];
+
+  let usersOnline = 0;
+  let usersActiveToday = 0;
+  let usersActive7d = 0;
+  let usersActive30d = 0;
+  let usersInactive = 0;
+  let usersUnknownActivity = 0;
+  let usersNoShop = 0;
+  let usersNoMenu = 0;
+  let usersNoTableOrLink = 0;
+  let usersSetupComplete = 0;
+  let proExpiring7d = 0;
+  let proExpired = 0;
+  let proLifetime = 0;
+  let proTimed = 0;
+  let policyUpToDate = 0;
+  let policyNeedsReconsent = 0;
+
+  let shopsOpen = 0;
+  let shopsPaused = 0;
+  let shopsQrEnabled = 0;
+  let shopsLinkEnabled = 0;
+  let shopsWithCover = 0;
+  let shopsWithCustomCover = 0;
+  let menuTotal = 0;
+  let menuAvailable = 0;
+  let menuSoldOut = 0;
+  let menuPopular = 0;
+  let menuPromo = 0;
+  let totalCategories = 0;
+  let menuWithImage = 0;
+  let menuWithCustomImage = 0;
+  let menuWithPresetImage = 0;
+  let menuMissingImage = 0;
+  let tablesTotal = 0;
+  let tablesActive = 0;
+  let tablesInactive = 0;
+  let totalSeats = 0;
+  let linksTotal = 0;
+  let linksActive = 0;
+  let linksExpired = 0;
+  let linksDisabled = 0;
+  let galleryImagesCount = 0;
+  let rootGalleryImagesCount = 0;
+  let galleryStorageBytes = 0;
+  let ordersTotal = 0;
+  let ordersPending = 0;
+  let ordersPreparing = 0;
+  let ordersReady = 0;
+  let ordersServed = 0;
+  let ordersPaid = 0;
+  let ordersCancelled = 0;
+  let ordersQrCount = 0;
+  let ordersOnlineCount = 0;
+  let serviceCallsTotal = 0;
+  let serviceCallsPending = 0;
+  let ridersCount = 0;
+  let expensesCount = 0;
+
+  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+  for (const u of users) {
+    const shopStats = u.shops
+      .map((s) => shopStatsById.get(s.id))
+      .filter((s): s is AdminShopStats => Boolean(s));
+
+    const userSalesByCurrency: Partial<Record<CurrencyCode, number>> = {};
+    const userExpensesByCurrency: Partial<Record<CurrencyCode, number>> = {};
+
+    let uShopsOpen = 0;
+    let uShopsPaused = 0;
+    let uMenuTotal = 0;
+    let uMenuAvailable = 0;
+    let uMenuSoldOut = 0;
+    let uMenuPopular = 0;
+    let uMenuPromo = 0;
+    let uMenuWithImage = 0;
+    let uMenuMissingImage = 0;
+    let uMenuWithCustomImage = 0;
+    let uTablesTotal = 0;
+    let uTablesActive = 0;
+    let uTotalSeats = 0;
+    let uLinksTotal = 0;
+    let uLinksActive = 0;
+    let uLinksExpired = 0;
+    let uLinksDisabled = 0;
+    let uGalleryCount = 0;
+    let uGalleryBytes = 0;
+    let uCoverCount = 0;
+    let uOrdersTotal = 0;
+    let uOrdersPaid = 0;
+    let uOrdersCancelled = 0;
+    let uOrdersPending = 0;
+    let uServiceTotal = 0;
+    let uServicePending = 0;
+    let uRidersCount = 0;
+    let uExpensesCount = 0;
+    let latestShopActivityMs = 0;
+
+    for (const s of shopStats) {
+      allShops.push(s);
+      if (s.isActive) {
+        uShopsOpen += 1;
+        shopsOpen += 1;
+      } else {
+        uShopsPaused += 1;
+        shopsPaused += 1;
+      }
+      if (s.qrOrderingEnabled) shopsQrEnabled += 1;
+      if (s.linkOrderingEnabled) shopsLinkEnabled += 1;
+      if (s.hasCoverImage) {
+        uCoverCount += 1;
+        shopsWithCover += 1;
+      }
+      if (s.hasCustomCoverImage) shopsWithCustomCover += 1;
+      if (s.menuDesign) {
+        designCounts.set(s.menuDesign, (designCounts.get(s.menuDesign) || 0) + 1);
+      }
+      if (s.menuDefaultTheme === 'dark') themeUsage.dark += 1;
+      else if (s.menuDefaultTheme === 'light') themeUsage.light += 1;
+      else themeUsage.unknown += 1;
+
+      uMenuTotal += s.menuTotal;
+      uMenuAvailable += s.menuAvailable;
+      uMenuSoldOut += s.menuSoldOut;
+      uMenuPopular += s.menuPopular;
+      uMenuPromo += s.menuPromo;
+      uMenuWithImage += s.menuWithImage;
+      uMenuMissingImage += s.menuMissingImage;
+      uMenuWithCustomImage += s.menuWithCustomImage;
+      uTablesTotal += s.tablesTotal;
+      uTablesActive += s.tablesActive;
+      uTotalSeats += s.totalSeats;
+      uLinksTotal += s.linksTotal;
+      uLinksActive += s.linksActive;
+      uLinksExpired += s.linksExpired;
+      uLinksDisabled += s.linksDisabled;
+      uGalleryCount += s.galleryImagesCount;
+      uGalleryBytes += s.galleryStorageBytes;
+      uOrdersTotal += s.ordersTotal;
+      uOrdersPaid += s.ordersPaid;
+      uOrdersCancelled += s.ordersCancelled;
+      uOrdersPending += s.ordersPending;
+      uServiceTotal += s.serviceCallsTotal;
+      uServicePending += s.serviceCallsPending;
+      uRidersCount += s.ridersCount;
+      uExpensesCount += s.expensesCount;
+
+      addCurrencyTotal(userSalesByCurrency, s.currency, s.paidRevenue);
+      addCurrencyTotal(globalSalesByCurrency, s.currency, s.paidRevenue);
+      addCurrencyTotal(userExpensesByCurrency, s.currency, s.expensesTotalAmount);
+      addCurrencyTotal(globalExpensesByCurrency, s.currency, s.expensesTotalAmount);
+
+      if (s.lastActivityMs > latestShopActivityMs) {
+        latestShopActivityMs = s.lastActivityMs;
+      }
+
+      menuTotal += s.menuTotal;
+      menuAvailable += s.menuAvailable;
+      menuSoldOut += s.menuSoldOut;
+      menuPopular += s.menuPopular;
+      menuPromo += s.menuPromo;
+      totalCategories += s.categoryCount;
+      menuWithImage += s.menuWithImage;
+      menuWithCustomImage += s.menuWithCustomImage;
+      menuWithPresetImage += s.menuWithPresetImage;
+      menuMissingImage += s.menuMissingImage;
+      tablesTotal += s.tablesTotal;
+      tablesActive += s.tablesActive;
+      tablesInactive += s.tablesInactive;
+      totalSeats += s.totalSeats;
+      linksTotal += s.linksTotal;
+      linksActive += s.linksActive;
+      linksExpired += s.linksExpired;
+      linksDisabled += s.linksDisabled;
+      galleryImagesCount += s.galleryImagesCount;
+      galleryStorageBytes += s.galleryStorageBytes;
+      ordersTotal += s.ordersTotal;
+      ordersPending += s.ordersPending;
+      ordersPreparing += s.ordersPreparing;
+      ordersReady += s.ordersReady;
+      ordersServed += s.ordersServed;
+      ordersPaid += s.ordersPaid;
+      ordersCancelled += s.ordersCancelled;
+      ordersQrCount += s.ordersQrCount;
+      ordersOnlineCount += s.ordersOnlineCount;
+      serviceCallsTotal += s.serviceCallsTotal;
+      serviceCallsPending += s.serviceCallsPending;
+      ridersCount += s.ridersCount;
+      expensesCount += s.expensesCount;
+    }
+
+    const uRootGallery = u.rootGalleryImagesCount || 0;
+    rootGalleryImagesCount += uRootGallery;
+
+    // Best-available last active timestamp & source
+    const candidates: Array<{ ms: number; label: string }> = [
+      { ms: u.ownerLastActiveAtMs || 0, label: 'App heartbeat' },
+      { ms: chatLastByOwner.get(u.uid) || 0, label: 'Support chat' },
+      { ms: latestShopActivityMs, label: 'Shop activity' },
+      { ms: u.policyAcceptedAtMs || 0, label: 'Policy consent' },
+      { ms: u.ownerUpdatedAtMs || 0, label: 'Profile sync' },
+      { ms: u.ownerCreatedAtMs || 0, label: 'Sign-in' },
+      { ms: u.updatedAtMs || 0, label: 'Account update' },
+      { ms: u.createdAtMs || 0, label: 'Account created' },
+    ];
+    let bestCandidate = { ms: 0, label: 'No activity' };
+    for (const c of candidates) {
+      if (c.ms > bestCandidate.ms) {
+        bestCandidate = c;
+      }
+    }
+
+    const activityBucket = classifyActivityBucket(bestCandidate.ms, nowMs);
+    if (activityBucket === 'online') usersOnline += 1;
+    else if (activityBucket === 'today') usersActiveToday += 1;
+    else if (activityBucket === 'week') usersActive7d += 1;
+    else if (activityBucket === 'month') usersActive30d += 1;
+    else if (activityBucket === 'inactive') usersInactive += 1;
+    else usersUnknownActivity += 1;
+
+    let setupStatus: UserSetupStatus = 'complete';
+    if (shopStats.length === 0) {
+      setupStatus = 'no_shop';
+      usersNoShop += 1;
+    } else if (uMenuTotal === 0) {
+      setupStatus = 'no_menu';
+      usersNoMenu += 1;
+    } else if (uTablesTotal === 0 && uLinksTotal === 0) {
+      setupStatus = 'no_table_or_link';
+      usersNoTableOrLink += 1;
+    } else {
+      usersSetupComplete += 1;
+    }
+
+    if (u.isExpired) {
+      proExpired += 1;
+    } else if (u.effectivePlan === 'pro') {
+      if (u.expiresAtMs === null) {
+        proLifetime += 1;
+      } else {
+        proTimed += 1;
+        if (u.expiresAtMs - nowMs <= SEVEN_DAYS_MS && u.expiresAtMs > nowMs) {
+          proExpiring7d += 1;
+        }
+      }
+    }
+
+    if (u.policyAcceptedAtMs && u.policyVersion === CURRENT_POLICY_VERSION) {
+      policyUpToDate += 1;
+    } else {
+      policyNeedsReconsent += 1;
+    }
+
+    byUserId[u.uid] = {
+      lastActiveAtMs: bestCandidate.ms,
+      lastActiveSource: bestCandidate.label,
+      activityBucket,
+      setupStatus,
+      shopsTotal: shopStats.length,
+      shopsOpen: uShopsOpen,
+      shopsPaused: uShopsPaused,
+      menuTotal: uMenuTotal,
+      menuAvailable: uMenuAvailable,
+      menuSoldOut: uMenuSoldOut,
+      menuPopular: uMenuPopular,
+      menuPromo: uMenuPromo,
+      menuWithImage: uMenuWithImage,
+      menuMissingImage: uMenuMissingImage,
+      menuWithCustomImage: uMenuWithCustomImage,
+      tablesTotal: uTablesTotal,
+      tablesActive: uTablesActive,
+      totalSeats: uTotalSeats,
+      linksTotal: uLinksTotal,
+      linksActive: uLinksActive,
+      linksExpired: uLinksExpired,
+      linksDisabled: uLinksDisabled,
+      galleryImagesCount: uGalleryCount,
+      rootGalleryImagesCount: uRootGallery,
+      galleryStorageBytes: uGalleryBytes,
+      coverImagesCount: uCoverCount,
+      ordersTotal: uOrdersTotal,
+      ordersPaid: uOrdersPaid,
+      ordersCancelled: uOrdersCancelled,
+      ordersPending: uOrdersPending,
+      salesByCurrency: userSalesByCurrency,
+      serviceCallsTotal: uServiceTotal,
+      serviceCallsPending: uServicePending,
+      ridersCount: uRidersCount,
+      expensesCount: uExpensesCount,
+      expensesByCurrency: userExpensesByCurrency,
+      shopStats,
+    };
+  }
+
+  const designUsage = Array.from(designCounts.entries())
+    .map(([designId, count]) => ({ designId, count }))
+    .sort((a, b) => b.count - a.count);
+
+  allShops.sort((a, b) => b.lastActivityMs - a.lastActivityMs);
+
+  return {
+    byUserId,
+    totals: {
+      usersTotal: users.length,
+      usersOnline,
+      usersActiveToday,
+      usersActive7d,
+      usersActive30d,
+      usersInactive,
+      usersUnknownActivity,
+      usersNoShop,
+      usersNoMenu,
+      usersNoTableOrLink,
+      usersSetupComplete,
+      proExpiring7d,
+      proExpired,
+      proLifetime,
+      proTimed,
+      policyUpToDate,
+      policyNeedsReconsent,
+      shopsTotal: allShops.length,
+      shopsOpen,
+      shopsPaused,
+      shopsQrEnabled,
+      shopsLinkEnabled,
+      shopsWithCover,
+      shopsWithCustomCover,
+      menuTotal,
+      menuAvailable,
+      menuSoldOut,
+      menuPopular,
+      menuPromo,
+      totalCategories,
+      menuWithImage,
+      menuWithCustomImage,
+      menuWithPresetImage,
+      menuMissingImage,
+      tablesTotal,
+      tablesActive,
+      tablesInactive,
+      totalSeats,
+      linksTotal,
+      linksActive,
+      linksExpired,
+      linksDisabled,
+      galleryImagesCount,
+      rootGalleryImagesCount,
+      galleryStorageBytes,
+      ordersTotal,
+      ordersPending,
+      ordersPreparing,
+      ordersReady,
+      ordersServed,
+      ordersPaid,
+      ordersCancelled,
+      ordersQrCount,
+      ordersOnlineCount,
+      salesByCurrency: globalSalesByCurrency,
+      serviceCallsTotal,
+      serviceCallsPending,
+      ridersCount,
+      expensesCount,
+      expensesByCurrency: globalExpensesByCurrency,
+      designUsage,
+      themeUsage,
+      allShops,
+      warnings: Array.from(warningsSet),
+      loadedAtMs: nowMs,
+    },
+  };
 }
 
 export async function adminUpdateUserSubscription(

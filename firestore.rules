@@ -69,13 +69,14 @@ service cloud.firestore {
     function isValidOwnerProfile(data) {
       return isSignedIn()
         && data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt', 'lastActiveAt'])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
         && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.updatedAt is timestamp
+        && (!('lastActiveAt' in data) || data.lastActiveAt is timestamp);
     }
 
     function isValidRestaurant(data) {
@@ -319,17 +320,18 @@ service cloud.firestore {
 
     // --- Collection Rules ---
 
-    // 1. Private Shop Owner Profiles (Strict PII Isolation)
+    // 1. Private Shop Owner Profiles (Strict PII Isolation; Admin can inspect for activity tracking)
     match /owners/{ownerId} {
-      allow get: if isVerified() && isValidId(ownerId) && request.auth.uid == ownerId;
-      allow list: if false;
+      allow get: if isVerified() && isValidId(ownerId) && (request.auth.uid == ownerId || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
       allow create: if isVerified()
         && isValidId(ownerId)
         && request.auth.uid == ownerId
         && isValidOwnerProfile(incoming())
         && incoming().uid == ownerId
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (!('lastActiveAt' in incoming()) || incoming().lastActiveAt == request.time);
       allow update: if isValidOwnerProfile(incoming())
         && isVerified()
         && isValidId(ownerId)
@@ -338,7 +340,17 @@ service cloud.firestore {
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastActiveAt', 'updatedAt'])
+            && incoming().lastActiveAt == request.time
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'lastActiveAt', 'updatedAt'])
+            && incoming().lastActiveAt == request.time
+          )
+        );
       allow delete: if false;
     }
 
@@ -346,7 +358,8 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       allow get: if isValidId(restaurantId);
       allow list: if resource.data.isActive == true
-        || (isVerified() && resource.data.ownerId == request.auth.uid);
+        || (isVerified() && resource.data.ownerId == request.auth.uid)
+        || isAdmin();
       allow create: if isVerified()
         && isValidId(restaurantId)
         && isValidRestaurant(incoming())
@@ -379,12 +392,13 @@ service cloud.firestore {
         allow get: if isValidId(restaurantId)
           && isValidId(itemId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
-          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId));
+          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId) || isAdmin());
         allow list: if isValidId(restaurantId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             (resource.data.restaurantId == restaurantId && getRestaurant(restaurantId).data.isActive == true)
             || (isVerified() && resource.data.ownerId == request.auth.uid && isRestaurantOwner(restaurantId))
+            || (resource.data.restaurantId == restaurantId && isAdmin())
           );
         allow create: if isVerified()
           && isValidId(restaurantId)
@@ -423,12 +437,13 @@ service cloud.firestore {
         allow get: if isValidId(restaurantId)
           && isValidId(tableId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
-          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId));
+          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId) || isAdmin());
         allow list: if isValidId(restaurantId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             (resource.data.restaurantId == restaurantId && getRestaurant(restaurantId).data.isActive == true)
             || (isVerified() && resource.data.ownerId == request.auth.uid && isRestaurantOwner(restaurantId))
+            || (resource.data.restaurantId == restaurantId && isAdmin())
           );
         allow create: if isVerified()
           && isValidId(restaurantId)
@@ -458,16 +473,18 @@ service cloud.firestore {
           && isRestaurantOwner(restaurantId);
       }
 
-      // 4b. Online Customer Ordering Links Subcollection (Single-doc public get by unguessable ID; strictly owner-only list & write)
+      // 4b. Online Customer Ordering Links Subcollection (Single-doc public get by unguessable ID; owner/admin list & owner-only write)
       match /orderLinks/{linkId} {
         allow get: if isValidId(restaurantId)
           && isValidId(linkId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
-          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId));
+          && (getRestaurant(restaurantId).data.isActive == true || isRestaurantOwner(restaurantId) || isAdmin());
         allow list: if isVerified()
           && isValidId(restaurantId)
-          && resource.data.ownerId == request.auth.uid
-          && isRestaurantOwner(restaurantId);
+          && (
+            (resource.data.ownerId == request.auth.uid && isRestaurantOwner(restaurantId))
+            || (resource.data.restaurantId == restaurantId && isAdmin())
+          );
         allow create: if isVerified()
           && isValidId(restaurantId)
           && isValidId(linkId)
@@ -497,16 +514,18 @@ service cloud.firestore {
           && isRestaurantOwner(restaurantId);
       }
 
-      // 4c. Saved Delivery Riders Subcollection (Strictly owner-only read & write)
+      // 4c. Saved Delivery Riders Subcollection (Owner/Admin read & owner-only write)
       match /riders/{riderId} {
         allow get: if isVerified()
           && isValidId(restaurantId)
           && isValidId(riderId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
         allow list: if isVerified()
           && isValidId(restaurantId)
-          && resource.data.ownerId == request.auth.uid
-          && isRestaurantOwner(restaurantId);
+          && (
+            (resource.data.ownerId == request.auth.uid && isRestaurantOwner(restaurantId))
+            || (resource.data.restaurantId == restaurantId && isAdmin())
+          );
         allow create: if isVerified()
           && isValidId(restaurantId)
           && isValidId(riderId)
@@ -532,16 +551,18 @@ service cloud.firestore {
           && isRestaurantOwner(restaurantId);
       }
 
-      // 4d. Shop Expenses Subcollection (Strictly owner-only read & write)
+      // 4d. Shop Expenses Subcollection (Owner/Admin read & owner-only write)
       match /expenses/{expenseId} {
         allow get: if isVerified()
           && isValidId(restaurantId)
           && isValidId(expenseId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
         allow list: if isVerified()
           && isValidId(restaurantId)
-          && resource.data.ownerId == request.auth.uid
-          && isRestaurantOwner(restaurantId);
+          && (
+            (resource.data.ownerId == request.auth.uid && isRestaurantOwner(restaurantId))
+            || (resource.data.restaurantId == restaurantId && isAdmin())
+          );
         allow create: if isVerified()
           && isValidId(restaurantId)
           && isValidId(expenseId)
@@ -576,7 +597,7 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             isRestaurantOwner(restaurantId)
-            || (isSupportChatRoomId(restaurantId) && isAdmin())
+            || isAdmin()
             || (getRestaurant(restaurantId).data.isActive == true && (resource == null || existing().restaurantId == restaurantId))
           );
         allow list: if isVerified()
@@ -584,7 +605,7 @@ service cloud.firestore {
           && resource.data.restaurantId == restaurantId
           && (
             isRestaurantOwner(restaurantId)
-            || (isSupportChatRoomId(restaurantId) && isAdmin())
+            || isAdmin()
           );
         allow create: if isValidId(restaurantId)
           && isValidId(orderId)
@@ -760,10 +781,10 @@ service cloud.firestore {
       }
     }
 
-    // 8. Owner Uploaded Photo Gallery (Public single-doc get by ID for menu/cover display; strictly owner-only list/write)
+    // 8. Owner Uploaded Photo Gallery (Public single-doc get by ID for menu/cover display; owner/admin list & owner-only write)
     match /galleryImages/{imageId} {
       allow get: if isValidId(imageId);
-      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
       allow create: if isVerified()
         && isValidId(imageId)
         && isValidGalleryImage(incoming())

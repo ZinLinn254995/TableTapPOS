@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
   CalendarClock,
   Check,
   Crown,
+  Eye,
   Infinity as InfinityIcon,
-  Mail,
   MessageSquare,
   RefreshCw,
   RotateCcw,
@@ -26,7 +27,10 @@ import {
   DEFAULT_PAYMENT_CHANNELS,
   DEFAULT_PLATFORM_PLANS,
   isAdminEmail,
+  type ActivityBucket,
   type AdminGrantRecord,
+  type AdminPlatformTotals,
+  type AdminUserMetrics,
   type AdminUserSummary,
   type PaymentChannelConfig,
   type PaymentChannelMethod,
@@ -39,12 +43,14 @@ import {
   type SupportChatRoomSummary,
   type ThemeMode,
   type UserAccountStatus,
+  type UserSetupStatus,
 } from '../types';
 import { t } from '../i18n';
 import {
   adminUpdateUserSubscription,
   ensurePlatformConfigShop,
   fetchAdminDashboardData,
+  fetchAdminPlatformMetrics,
   getSupportChatRoomId,
   grantAdminAccess,
   revokeAdminAccess,
@@ -53,6 +59,12 @@ import {
   subscribeToAllSupportChatRooms,
 } from '../services/firestoreService';
 import { AdminChatPage } from './AdminChatPage';
+import {
+  ActivityStatusBadge,
+  AdminKpiGrid,
+  AdminOverviewTab,
+  AdminUserDetailSheet,
+} from './AdminPlatformOverview';
 import { BottomSheet } from './BottomSheet';
 import { PaymentMethodBadge } from './PaymentChannelBadges';
 
@@ -65,9 +77,11 @@ interface AdminDashboardViewProps {
   onSignOut: () => void;
 }
 
-type AdminTab = 'users' | 'plans';
+type AdminTab = 'overview' | 'users' | 'plans';
 type UserFilter = 'all' | 'pro' | 'free' | 'admins' | 'suspended';
 type ComplianceFilter = 'all' | 'up_to_date' | 'needs_reconsent';
+type ActivityFilter = 'all' | 'active_24h' | 'active_7d' | ActivityBucket;
+type SetupFilter = 'all' | UserSetupStatus;
 
 function formatShortDate(ms: number | null): string {
   if (!ms) return 'No expiry';
@@ -156,6 +170,10 @@ export function AdminDashboardView({
 
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [adminGrants, setAdminGrants] = useState<AdminGrantRecord[]>([]);
+  const [metricsByUserId, setMetricsByUserId] = useState<Record<string, AdminUserMetrics>>({});
+  const [platformTotals, setPlatformTotals] = useState<AdminPlatformTotals | null>(null);
+  const [metricsLoading, setMetricsLoading] = useState(false);
+  const [detailUser, setDetailUser] = useState<AdminUserSummary | null>(null);
   const [savedPlans, setSavedPlans] = useState<PlatformPlansConfig>(() =>
     clonePlansConfig(DEFAULT_PLATFORM_PLANS)
   );
@@ -169,10 +187,14 @@ export function AdminDashboardView({
   const [search, setSearch] = useState('');
   const [userFilter, setUserFilter] = useState<UserFilter>('all');
   const [complianceFilter, setComplianceFilter] = useState<ComplianceFilter>('all');
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all');
+  const [setupFilter, setSetupFilter] = useState<SetupFilter>('all');
 
   // Dedicated Support Chat Page state (shared across ALL admins)
   const [chatPageOpen, setChatPageOpen] = useState(false);
   const [chatRooms, setChatRooms] = useState<SupportChatRoomSummary[]>([]);
+  const chatRoomsRef = useRef<SupportChatRoomSummary[]>([]);
+  chatRoomsRef.current = chatRooms;
   const [chatMessagesByRoom, setChatMessagesByRoom] = useState<
     Record<string, SupportChatMessage[]>
   >({});
@@ -221,9 +243,20 @@ export function AdminDashboardView({
         setAdminGrants(data.grants);
         setSavedPlans(clonePlansConfig(data.plans));
         setDraftPlans(clonePlansConfig(data.plans));
+        setLoading(false);
+        setRefreshing(false);
+        setMetricsLoading(true);
+        try {
+          const metrics = await fetchAdminPlatformMetrics(data.users, chatRoomsRef.current);
+          setMetricsByUserId(metrics.byUserId);
+          setPlatformTotals(metrics.totals);
+        } catch {
+          // Non-blocking: core user management still works even if metrics query fails
+        } finally {
+          setMetricsLoading(false);
+        }
       } catch (err) {
         setLoadError(err instanceof Error ? err.message : 'Could not load admin dashboard');
-      } finally {
         setLoading(false);
         setRefreshing(false);
       }
@@ -335,6 +368,26 @@ export function AdminDashboardView({
       );
       if (complianceFilter === 'up_to_date' && !isPolicyUpToDate) return false;
       if (complianceFilter === 'needs_reconsent' && isPolicyUpToDate) return false;
+      const m = metricsByUserId[u.uid];
+      if (activityFilter !== 'all') {
+        if (!m) return false;
+        if (activityFilter === 'active_24h') {
+          if (m.activityBucket !== 'online' && m.activityBucket !== 'today') return false;
+        } else if (activityFilter === 'active_7d') {
+          if (
+            m.activityBucket !== 'online' &&
+            m.activityBucket !== 'today' &&
+            m.activityBucket !== 'week'
+          ) {
+            return false;
+          }
+        } else if (m.activityBucket !== activityFilter) {
+          return false;
+        }
+      }
+      if (setupFilter !== 'all') {
+        if (!m || m.setupStatus !== setupFilter) return false;
+      }
       if (!q) return true;
       return (
         u.displayName.toLowerCase().includes(q) ||
@@ -344,7 +397,7 @@ export function AdminDashboardView({
         u.shops.some((s) => s.name.toLowerCase().includes(q))
       );
     });
-  }, [users, search, userFilter, complianceFilter]);
+  }, [users, search, userFilter, complianceFilter, activityFilter, setupFilter, metricsByUserId]);
 
   const plansDirty = useMemo(() => {
     return (
@@ -1257,80 +1310,57 @@ export function AdminDashboardView({
           </div>
 
           {/* KPI Cards */}
-          <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-                <span>Total Owners</span>
-                <Users className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              </div>
-              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
-                {stats.totalUsers}
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-[#13161D] border border-amber-500/35 dark:border-amber-400/25 rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-                <span>Active {savedPlans.pro.name}</span>
-                <Crown className="w-4 h-4 text-amber-500" />
-              </div>
-              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5 text-amber-600 dark:text-amber-400">
-                {stats.proUsers}
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-                <span>{savedPlans.free.name}</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
-                {stats.freeUsers}
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-3.5 sm:p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#646873] dark:text-[#9499A6]">
-                <span>Live Restaurants</span>
-                <Store className="w-4 h-4 text-[#646873] dark:text-[#9499A6]" />
-              </div>
-              <p className="font-mono text-2xl font-extrabold tabular-nums mt-1.5">
-                {stats.totalShops}
-                {stats.suspendedUsers > 0 && (
-                  <span className="ml-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                    ({stats.suspendedUsers} suspended)
-                  </span>
-                )}
-              </p>
-            </div>
-          </section>
+          <AdminKpiGrid
+            totalUsers={stats.totalUsers}
+            proUsers={stats.proUsers}
+            freeUsers={stats.freeUsers}
+            suspendedUsers={stats.suspendedUsers}
+            totalShopsFallback={stats.totalShops}
+            proPlanName={savedPlans.pro.name}
+            totals={platformTotals}
+            metricsLoading={metricsLoading}
+          />
 
           {/* Primary Navigation Tabs + Dedicated Support Chat Page Launcher */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#ECEAE3] dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl w-full sm:max-w-md">
+            <div className="grid grid-cols-3 gap-1.5 p-1 bg-[#ECEAE3] dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl w-full sm:max-w-lg">
               <button
                 type="button"
                 onClick={() => setActiveTab('users')}
-                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
                   activeTab === 'users'
                     ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
                     : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                 }`}
               >
                 <Users className="w-4 h-4 shrink-0" />
-                <span className="truncate">Users & Plans</span>
+                <span className="truncate">Users</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                  activeTab === 'overview'
+                    ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
+                    : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                }`}
+              >
+                <BarChart3 className="w-4 h-4 shrink-0" />
+                <span className="truncate">Overview</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('plans')}
-                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
+                className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer ${
                   activeTab === 'plans'
                     ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11] shadow-xs'
                     : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4 shrink-0" />
-                <span className="truncate">Free & Pro Settings</span>
+                <span className="truncate">Plans</span>
               </button>
             </div>
 
@@ -1364,6 +1394,21 @@ export function AdminDashboardView({
               <div className="w-4 h-4 rounded-full border-2 border-[#D8D4CA] dark:border-white/15 border-t-amber-500 animate-spin" />
               <span>Loading platform data...</span>
             </div>
+          ) : activeTab === 'overview' ? (
+            <AdminOverviewTab
+              users={users}
+              totals={platformTotals}
+              metricsLoading={metricsLoading}
+              onSelectUser={(u) => setDetailUser(u)}
+              onFilterUsersBy={(next) => {
+                if (next.userFilter) setUserFilter(next.userFilter);
+                if (next.activityFilter) setActivityFilter(next.activityFilter);
+                else setActivityFilter('all');
+                if (next.setupFilter) setSetupFilter(next.setupFilter);
+                else setSetupFilter('all');
+                setActiveTab('users');
+              }}
+            />
           ) : activeTab === 'users' ? (
           <section className="min-h-[calc(100dvh-2rem)] space-y-2.5">
             {/* Search & Filters (pushes Header out on collision and pins in its place) */}
@@ -1431,32 +1476,72 @@ export function AdminDashboardView({
               </div>
             </div>
 
-            {/* Compact Policy Compliance Filter Bar */}
+            {/* Compact Activity, Setup & Policy Compliance Filter Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="inline-flex items-center gap-1 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-1">
-                <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
-                  Compliance v{CURRENT_POLICY_VERSION}:
-                </span>
-                {(
-                  [
-                    { id: 'all', label: 'All' },
-                    { id: 'up_to_date', label: 'Up-to-date' },
-                    { id: 'needs_reconsent', label: 'Needs Re-consent' },
-                  ] as const
-                ).map((item) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-1">
+                  <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                    Activity:
+                  </span>
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'active_24h', label: '24h' },
+                      { id: 'active_7d', label: '7d' },
+                      { id: 'inactive', label: 'Inactive' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActivityFilter(item.id)}
+                      className={`h-7 px-2 text-[11px] font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                        activityFilter === item.id
+                          ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                          : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                {setupFilter !== 'all' && (
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => setComplianceFilter(item.id)}
-                    className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
-                      complianceFilter === item.id
-                        ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
-                        : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                    }`}
+                    onClick={() => setSetupFilter('all')}
+                    className="h-8 inline-flex items-center gap-1 px-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold text-amber-800 dark:text-amber-200 cursor-pointer"
                   >
-                    {item.label}
+                    <span>Setup: {setupFilter.replace(/_/g, ' ')}</span>
+                    <X className="w-3 h-3" />
                   </button>
-                ))}
+                )}
+
+                <div className="inline-flex items-center gap-1 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl p-1">
+                  <span className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                    Compliance v{CURRENT_POLICY_VERSION}:
+                  </span>
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'up_to_date', label: 'Up-to-date' },
+                      { id: 'needs_reconsent', label: 'Needs Re-consent' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setComplianceFilter(item.id)}
+                      className={`h-7 px-2.5 text-[11px] font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
+                        complianceFilter === item.id
+                          ? 'bg-[#141720] dark:bg-amber-400 text-[#F5F3EE] dark:text-[#0B0D11]'
+                          : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <span className="text-[11px] font-mono text-[#646873] dark:text-[#9499A6] tabular-nums">
                 Showing {filteredUsers.length} of {users.length}
@@ -1476,8 +1561,14 @@ export function AdminDashboardView({
                         <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap">
                           User (Name &amp; Gmail)
                         </th>
+                        <th className="px-3 py-2 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                          Active
+                        </th>
                         <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
                           Owned Shops
+                        </th>
+                        <th className="px-3 py-2 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                          Menu / Links / Tables / Img
                         </th>
                         <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
                           Plan &amp; Status
@@ -1560,6 +1651,21 @@ export function AdminDashboardView({
                               </div>
                             </td>
 
+                            {/* 1b. Activity Status */}
+                            <td className="px-3 py-2.5 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                              {metricsByUserId[u.uid] ? (
+                                <ActivityStatusBadge
+                                  bucket={metricsByUserId[u.uid].activityBucket}
+                                  lastActiveMs={metricsByUserId[u.uid].lastActiveAtMs}
+                                  compact
+                                />
+                              ) : metricsLoading ? (
+                                <span className="text-[10px] font-mono text-[#7C808B]">…</span>
+                              ) : (
+                                <span className="text-[10px] font-mono text-[#7C808B]">—</span>
+                              )}
+                            </td>
+
                             {/* 2. Owned Shops (Single Line) */}
                             <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
                               <div className="flex items-center gap-1.5">
@@ -1579,6 +1685,41 @@ export function AdminDashboardView({
                                   </span>
                                 )}
                               </div>
+                            </td>
+
+                            {/* 2b. Compact Resource Counts */}
+                            <td className="px-3 py-2.5 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
+                              {metricsByUserId[u.uid] ? (
+                                <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-[#4A4E59] dark:text-[#C8CCD6]">
+                                  <span title="Menu Items">
+                                    <b>{metricsByUserId[u.uid].menuTotal}</b>m
+                                  </span>
+                                  <span className="text-[#C8C4BA] dark:text-white/20">·</span>
+                                  <span title="Order Links">
+                                    <b>{metricsByUserId[u.uid].linksTotal}</b>l
+                                  </span>
+                                  <span className="text-[#C8C4BA] dark:text-white/20">·</span>
+                                  <span title="Dining Tables">
+                                    <b>{metricsByUserId[u.uid].tablesTotal}</b>t
+                                  </span>
+                                  <span className="text-[#C8C4BA] dark:text-white/20">·</span>
+                                  <span title="Menu Images (Dish Photos / Uploaded Gallery)">
+                                    <b>{metricsByUserId[u.uid].menuWithImage}</b>p
+                                    {metricsByUserId[u.uid].galleryImagesCount +
+                                      metricsByUserId[u.uid].rootGalleryImagesCount >
+                                      0 && (
+                                      <span className="text-[10px] text-rose-600 dark:text-rose-400">
+                                        +{metricsByUserId[u.uid].galleryImagesCount +
+                                          metricsByUserId[u.uid].rootGalleryImagesCount}
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                              ) : metricsLoading ? (
+                                <span className="text-[10px] font-mono text-[#7C808B]">…</span>
+                              ) : (
+                                <span className="text-[10px] font-mono text-[#7C808B]">—</span>
+                              )}
                             </td>
 
                             {/* 3. Plan, Expiry & Note (Single Line) */}
@@ -1658,6 +1799,15 @@ export function AdminDashboardView({
                             {/* 4. Compact Minimalist Action Buttons */}
                             <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  title="View activity & shop stats"
+                                  onClick={() => setDetailUser(u)}
+                                  className="h-7 px-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Eye className="w-3 h-3 text-[#646873] dark:text-[#9499A6] shrink-0" />
+                                  <span className="hidden xl:inline">Stats</span>
+                                </button>
                                 {showChatButton && (
                                   <button
                                     type="button"
@@ -1908,6 +2058,18 @@ export function AdminDashboardView({
       </main>
 
       {manageUserBottomSheet}
+
+      <AdminUserDetailSheet
+        userSummary={detailUser}
+        metrics={detailUser ? metricsByUserId[detailUser.uid] || null : null}
+        onClose={() => setDetailUser(null)}
+        onManagePlan={(u) => openManageUser(u)}
+        onOpenChat={
+          detailUser && detailUser.uid !== user.uid && !detailUser.hasAdminAccess
+            ? (uid) => openChatWithCustomer(uid)
+            : undefined
+        }
+      />
 
       {/* Grant & Manage Admin Access BottomSheet (Primary Admin Only) */}
       <BottomSheet
