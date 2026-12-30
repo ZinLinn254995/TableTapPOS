@@ -2246,6 +2246,17 @@ export function getInitialLandingLang(): LandingLang {
   return 'my';
 }
 
+export function hasExplicitLandingLangParam(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const qp = params.get('lang');
+    return qp === 'my' || qp === 'en' || qp === 'th';
+  } catch {
+    return false;
+  }
+}
+
 export function saveLandingLang(lang: LandingLang): void {
   try {
     localStorage.setItem(STORAGE_KEY, lang);

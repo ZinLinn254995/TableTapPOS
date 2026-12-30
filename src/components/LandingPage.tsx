@@ -38,6 +38,7 @@ import {
   POLICY_BUNDLES,
   POLICY_ORDER,
   getInitialLandingLang,
+  hasExplicitLandingLangParam,
   saveLandingLang,
   type LandingLang,
   type PolicyId,
@@ -102,6 +103,7 @@ export function LandingPage({
   onSignIn,
 }: LandingPageProps) {
   const [lang, setLang] = useState<LandingLang>(() => getInitialLandingLang());
+  const [langPickerOpen, setLangPickerOpen] = useState<boolean>(() => !hasExplicitLandingLangParam());
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly' | 'lifetime'>('monthly');
   const [activePolicyId, setActivePolicyId] = useState<PolicyId | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
@@ -150,6 +152,16 @@ export function LandingPage({
   function handleSelectLang(nextLang: LandingLang) {
     setLang(nextLang);
     saveLandingLang(nextLang);
+  }
+
+  function handleChooseInitialLang(nextLang: LandingLang) {
+    handleSelectLang(nextLang);
+    setLangPickerOpen(false);
+  }
+
+  function handleCloseLangPicker() {
+    saveLandingLang(lang);
+    setLangPickerOpen(false);
   }
 
   function handleOpenAgreementGate() {
@@ -732,100 +744,97 @@ export function LandingPage({
             </div>
 
             {/* Interactive Billing Cycle Switcher */}
-            <div className="flex justify-center mb-8">
+            <div className="flex justify-center mb-6 sm:mb-8">
               <div
                 role="tablist"
                 aria-label="Billing cycle"
-                className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]"
+                className="flex w-full sm:w-auto sm:inline-flex items-stretch justify-center gap-1 p-1 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveBillingCycle === 'monthly'}
-                  onClick={() => setBillingCycle('monthly')}
-                  className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                    effectiveBillingCycle === 'monthly'
-                      ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
-                      : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                  }`}
-                >
-                  {copy.pricing.cycleMonthly}
-                </button>
-                {proPlan.yearlyPriceMmk > 0 && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveBillingCycle === 'yearly'}
-                    onClick={() => setBillingCycle('yearly')}
-                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                      effectiveBillingCycle === 'yearly'
-                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
-                        : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                    }`}
-                  >
-                    {copy.pricing.cycleYearly}
-                  </button>
-                )}
-                {proPlan.lifetimePriceMmk > 0 && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveBillingCycle === 'lifetime'}
-                    onClick={() => setBillingCycle('lifetime')}
-                    className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
-                      effectiveBillingCycle === 'lifetime'
-                        ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
-                        : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
-                    }`}
-                  >
-                    {copy.pricing.cycleLifetime}
-                  </button>
-                )}
+                {(
+                  [
+                    { id: 'monthly' as const, label: copy.pricing.cycleMonthly, show: true },
+                    { id: 'yearly' as const, label: copy.pricing.cycleYearly, show: proPlan.yearlyPriceMmk > 0 },
+                    { id: 'lifetime' as const, label: copy.pricing.cycleLifetime, show: proPlan.lifetimePriceMmk > 0 },
+                  ] as const
+                )
+                  .filter((item) => item.show)
+                  .map((item) => {
+                    const isActive = effectiveBillingCycle === item.id;
+                    const match = item.label.match(/^(.+?)\s*\((.+?)\)$/);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setBillingCycle(item.id)}
+                        className={`flex-1 sm:flex-initial min-w-0 min-h-[46px] sm:min-h-[38px] px-2 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center text-center sm:whitespace-nowrap cursor-pointer ${
+                          isActive
+                            ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
+                            : 'text-[#565A66] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE] border border-transparent'
+                        }`}
+                      >
+                        {match ? (
+                          <span className="flex flex-col sm:inline items-center gap-0.5 leading-snug">
+                            <span className={lang === 'my' ? 'leading-[1.45]' : 'leading-tight'}>
+                              {match[1]}
+                            </span>
+                            <span className="text-[10px] font-medium opacity-70 sm:hidden leading-none">
+                              {match[2]}
+                            </span>
+                            <span className="hidden sm:inline">{` (${match[2]})`}</span>
+                          </span>
+                        ) : (
+                          <span className="leading-tight">{item.label}</span>
+                        )}
+                      </button>
+                    );
+                  })}
               </div>
             </div>
 
             {/* Value Anchoring Strip (Traditional Extra Staff Cost vs Table Tap Pro) */}
-            <div className="max-w-4xl mx-auto mb-8 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-11 items-stretch">
+            <div className="max-w-4xl mx-auto mb-7 sm:mb-8 bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl overflow-hidden grid grid-cols-1 md:grid-cols-11 items-stretch">
               {/* Left Side: Traditional Extra Staff Cost */}
-              <div className="md:col-span-5 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] p-5 sm:p-6 flex flex-col justify-center gap-1.5">
-                <p className="text-xs font-semibold text-[#565A66] dark:text-[#A3A8B5]">
+              <div className="md:col-span-5 bg-rose-500/[0.04] dark:bg-rose-500/[0.06] px-4 pt-4 pb-6 md:p-6 flex flex-col items-center text-center md:items-start md:text-left justify-center gap-1.5">
+                <p className={`text-xs font-semibold text-[#565A66] dark:text-[#A3A8B5] ${lang === 'my' ? 'leading-[1.65]' : 'leading-snug'}`}>
                   {copy.pricing.valueAnchor.oldLabel}
                 </p>
-                <p className="font-mono text-base sm:text-lg font-bold text-rose-700 dark:text-rose-400 line-through decoration-rose-500/70 tabular-nums">
+                <p className="font-mono text-[15px] sm:text-lg font-bold text-rose-700 dark:text-rose-400 line-through decoration-rose-500/70 tabular-nums leading-snug">
                   {copy.pricing.valueAnchor.oldPrice}
                 </p>
-                <p className={`text-xs text-[#646873] dark:text-[#9499A6] ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
+                <p className={`text-xs text-[#646873] dark:text-[#9499A6] max-w-[34ch] md:max-w-none ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
                   {copy.pricing.valueAnchor.oldNote}
                 </p>
               </div>
 
               {/* Center VS Connector */}
-              <div className="md:col-span-1 flex items-center justify-center py-2.5 md:py-0 border-y md:border-y-0 md:border-x border-[#E5E3DC] dark:border-white/[0.08] bg-[#FAF9F6] dark:bg-[#10131A]">
-                <span className="w-8 h-8 rounded-full bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.1] font-mono text-[11px] font-extrabold text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0">
+              <div className="relative z-10 h-0 md:h-auto md:col-span-1 flex items-center justify-center border-t md:border-t-0 md:border-x border-[#E5E3DC] dark:border-white/[0.08] md:bg-[#FAF9F6] md:dark:bg-[#10131A]">
+                <span className="w-7 h-7 md:w-8 md:h-8 rounded-full bg-[#ECEAE3] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.12] ring-2 ring-white dark:ring-[#13161D] md:ring-0 shadow-xs md:shadow-none font-mono text-[10px] md:text-[11px] font-extrabold text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center shrink-0">
                   {copy.pricing.valueAnchor.vsLabel}
                 </span>
               </div>
 
               {/* Right Side: Table Tap Pro Dynamic Value */}
-              <div className="md:col-span-5 bg-emerald-500/[0.05] dark:bg-emerald-500/[0.07] p-5 sm:p-6 flex flex-col justify-center gap-1.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <div className="md:col-span-5 bg-emerald-500/[0.05] dark:bg-emerald-500/[0.07] px-4 pt-6 pb-4 md:p-6 flex flex-col items-center text-center md:items-start md:text-left justify-center gap-1.5">
+                <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-0.5 text-xs">
                   <span className="font-bold text-[#141720] dark:text-[#F5F3EE]">
                     {copy.pricing.valueAnchor.proLabel}
                   </span>
-                  <span className="text-[#8C909B] dark:text-[#686E7D]" aria-hidden="true">·</span>
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="hidden sm:inline text-[#8C909B] dark:text-[#686E7D]" aria-hidden="true">·</span>
+                  <span className={`font-semibold text-emerald-700 dark:text-emerald-400 ${lang === 'my' ? 'leading-[1.6]' : 'leading-snug'}`}>
                     {copy.pricing.valueAnchor.proHighlight}
                   </span>
                 </div>
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <span className="font-display text-lg sm:text-xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                <div className="flex items-baseline justify-center md:justify-start gap-1.5 sm:gap-2 flex-wrap">
+                  <span className="font-display text-xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {`${activeProPriceMmk.toLocaleString('en-US')} MMK`}
                   </span>
                   <span className="font-mono text-xs text-[#646873] dark:text-[#9499A6]">
                     {activeCycleSuffix}
                   </span>
                 </div>
-                <p className={`text-xs text-[#565A66] dark:text-[#A3A8B5] ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
+                <p className={`text-xs text-[#565A66] dark:text-[#A3A8B5] max-w-[34ch] md:max-w-none ${lang === 'my' ? 'leading-[1.75]' : 'leading-relaxed'}`}>
                   {copy.pricing.valueAnchor.proNote}
                 </p>
               </div>
@@ -1598,11 +1607,118 @@ export function LandingPage({
         )}
       </BottomSheet>
 
+      <BottomSheet
+        open={langPickerOpen}
+        onClose={handleCloseLangPicker}
+        maxWidthClass="sm:max-w-md"
+        ariaLabel="Choose language"
+      >
+        <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-4 border-b border-[#E5E3DC] dark:border-white/[0.08]">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/25 flex items-center justify-center shrink-0">
+              <Globe className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div className="space-y-0.5">
+              <h2 className="text-base font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.5]">
+                ဘာသာစကား ရွေးချယ်ပါ
+              </h2>
+              <p className="text-xs text-[#646873] dark:text-[#9499A6] leading-relaxed">
+                Choose your language · เลือกภาษา
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleCloseLangPicker}
+            aria-label="Close"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#646873] dark:text-[#9499A6] hover:bg-[#F5F4F0] dark:hover:bg-white/[0.06] hover:text-[#141720] dark:hover:text-[#F5F3EE] transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-6 py-5 pb-6 pb-safe space-y-2.5">
+          {(
+            [
+              {
+                code: 'my' as const,
+                label: 'မြန်မာ',
+                subtitle: 'မြန်မာဘာသာဖြင့် ဆက်လက်ကြည့်ရှုရန်',
+                tag: 'MY',
+              },
+              {
+                code: 'en' as const,
+                label: 'English',
+                subtitle: 'Continue in English',
+                tag: 'EN',
+              },
+              {
+                code: 'th' as const,
+                label: 'ไทย',
+                subtitle: 'ใช้งานต่อเป็นภาษาไทย',
+                tag: 'TH',
+              },
+            ]
+          ).map((option) => {
+            const isSelected = lang === option.code;
+            return (
+              <button
+                key={option.code}
+                type="button"
+                onClick={() => handleChooseInitialLang(option.code)}
+                className={`w-full px-4 py-3.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-all active:scale-[0.985] cursor-pointer ${
+                  isSelected
+                    ? 'border-amber-500 bg-amber-500/[0.08] dark:bg-amber-500/[0.12] ring-1 ring-amber-500/30'
+                    : 'border-[#E5E3DC] dark:border-white/[0.1] bg-[#FAF9F6] dark:bg-[#191D26] hover:border-amber-500/60 hover:bg-amber-500/[0.04]'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span
+                    className={`w-9 h-9 rounded-lg text-[11px] font-bold tracking-wider flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? 'bg-amber-500 text-[#0B0D11]'
+                        : 'bg-[#ECEAE3] dark:bg-white/[0.08] text-[#4C505B] dark:text-[#C5C9D3]'
+                    }`}
+                  >
+                    {option.tag}
+                  </span>
+                  <div className="min-w-0">
+                    <div
+                      className={`text-[15px] font-bold text-[#141720] dark:text-[#F5F3EE] ${
+                        option.code === 'my' ? 'leading-[1.6]' : 'leading-snug'
+                      }`}
+                    >
+                      {option.label}
+                    </div>
+                    <div
+                      className={`text-xs text-[#646873] dark:text-[#9499A6] truncate ${
+                        option.code === 'my' ? 'leading-[1.7]' : 'leading-relaxed'
+                      }`}
+                    >
+                      {option.subtitle}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                    isSelected
+                      ? 'bg-amber-500 text-[#0B0D11]'
+                      : 'border border-[#D4D1C7] dark:border-white/20 text-transparent'
+                  }`}
+                >
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </BottomSheet>
+
       <MobileStickyCtaBar
         lang={lang}
         copy={copy.mobileStickyCta}
         signingIn={signingIn}
-        suppressed={agreementOpen || activePolicyId !== null}
+        suppressed={langPickerOpen || agreementOpen || activePolicyId !== null}
         onStartFree={handleOpenAgreementGate}
         onVisibilityChange={setMobileCtaVisible}
       />
