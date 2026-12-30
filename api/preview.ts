@@ -40,6 +40,67 @@ interface CachedShopPreview {
 
 const shopPreviewCache = new Map<string, { data: CachedShopPreview; cachedAt: number }>();
 
+type PreviewLang = 'my' | 'en' | 'th';
+
+const PREVIEW_LANG_DOC_PREFIX = 'sys-pl-';
+const PREVIEW_LANG_CACHE_TTL_MS = 30 * 1000;
+const PREVIEW_LANG_CACHE_MAX = 500;
+const previewLangCache = new Map<string, { lang: PreviewLang | null; cachedAt: number }>();
+
+const PREVIEW_COPY: Record<
+  PreviewLang,
+  {
+    ogLocale: string;
+    onlineSuffix: string;
+    tableSuffix: (table: string) => string;
+    menuSuffix: string;
+    onlineAction: string;
+    menuAction: string;
+    defaultTitle: string;
+    defaultDesc: string;
+  }
+> = {
+  en: {
+    ogLocale: 'en_US',
+    onlineSuffix: 'Online Order',
+    tableSuffix: (table) => `Table ${table} Menu`,
+    menuSuffix: 'Digital Menu',
+    onlineAction: 'Browse the menu and place your online order now — no app download required.',
+    menuAction: 'Scan, browse the menu, and order straight from your phone.',
+    defaultTitle: 'Table Tap — Digital Menu & Online Ordering',
+    defaultDesc:
+      'Browse the menu, customize your order, and order straight from your phone — no app download required.',
+  },
+  my: {
+    ogLocale: 'my_MM',
+    onlineSuffix: 'အွန်လိုင်းမှာယူရန်',
+    tableSuffix: (table) => `စားပွဲ ${table} မီနူး`,
+    menuSuffix: 'ဒစ်ဂျစ်တယ်မီနူး',
+    onlineAction: 'မီနူးကြည့်ပြီး အွန်လိုင်းမှ တိုက်ရိုက်မှာယူနိုင်ပါသည် — App ဒေါင်းစရာမလိုပါ။',
+    menuAction: 'QR စကန်ဖတ်ပြီး မီနူးကြည့်ကာ ဖုန်းမှ တိုက်ရိုက်မှာယူနိုင်ပါသည်။',
+    defaultTitle: 'Table Tap — ဒစ်ဂျစ်တယ်မီနူးနှင့် အွန်လိုင်းအော်ဒါ',
+    defaultDesc: 'မီနူးကြည့်ပြီး ဖုန်းမှ တိုက်ရိုက်မှာယူနိုင်ပါသည် — App ဒေါင်းစရာမလိုပါ။',
+  },
+  th: {
+    ogLocale: 'th_TH',
+    onlineSuffix: 'สั่งออนไลน์',
+    tableSuffix: (table) => `เมนูโต๊ะ ${table}`,
+    menuSuffix: 'เมนูดิจิทัล',
+    onlineAction: 'ดูเมนูและสั่งอาหารออนไลน์ได้ทันที — ไม่ต้องดาวน์โหลดแอป',
+    menuAction: 'สแกนดูเมนูและสั่งอาหารจากมือถือได้ทันที',
+    defaultTitle: 'Table Tap — เมนูดิจิทัลและสั่งออนไลน์',
+    defaultDesc: 'ดูเมนูและสั่งอาหารจากมือถือได้ทันที — ไม่ต้องดาวน์โหลดแอป',
+  },
+};
+
+function parsePreviewLang(raw: string): PreviewLang | null {
+  const clean = raw.trim().toLowerCase();
+  if (clean === 'my' || clean === 'mm') return 'my';
+  if (clean === 'th') return 'th';
+  if (clean === 'en') return 'en';
+  return null;
+}
+
 function readEnv(key: string): string | undefined {
   const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
   return proc?.env?.[key];
@@ -216,11 +277,69 @@ async function fetchPublicShop(shopId: string): Promise<CachedShopPreview | null
   }
 }
 
+async function fetchOrderLinkPreviewLang(
+  shopId: string,
+  onlineId: string
+): Promise<PreviewLang | null> {
+  const cacheKey = `${shopId}:${onlineId}`;
+  const now = Date.now();
+  const cached = previewLangCache.get(cacheKey);
+  if (cached && now - cached.cachedAt < PREVIEW_LANG_CACHE_TTL_MS) {
+    return cached.lang;
+  }
+
+  const projectId = readEnv('FIREBASE_PROJECT_ID') || DEFAULT_PROJECT_ID;
+  const databaseId = readEnv('FIREBASE_DATABASE_ID') || DEFAULT_DATABASE_ID;
+  if (!VALID_ID_REGEX.test(projectId) || !VALID_ID_REGEX.test(databaseId)) {
+    return null;
+  }
+
+  const docId = `${PREVIEW_LANG_DOC_PREFIX}${onlineId}`;
+  const endpoint =
+    `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}` +
+    `/databases/${encodeURIComponent(databaseId)}/documents/restaurants/${encodeURIComponent(shopId)}` +
+    `/orderLinks/${encodeURIComponent(docId)}?mask.fieldPaths=label`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (response.status === 404) {
+      if (previewLangCache.size >= PREVIEW_LANG_CACHE_MAX) {
+        const oldestKey = previewLangCache.keys().next().value;
+        if (oldestKey) previewLangCache.delete(oldestKey);
+      }
+      previewLangCache.set(cacheKey, { lang: null, cachedAt: now });
+      return null;
+    }
+    if (!response.ok) return cached?.lang ?? null;
+
+    const doc = (await response.json()) as FirestoreDocumentResponse;
+    const lang = parsePreviewLang(doc?.fields?.label?.stringValue ?? '');
+    if (previewLangCache.size >= PREVIEW_LANG_CACHE_MAX) {
+      const oldestKey = previewLangCache.keys().next().value;
+      if (oldestKey) previewLangCache.delete(oldestKey);
+    }
+    previewLangCache.set(cacheKey, { lang, cachedAt: now });
+    return lang;
+  } catch {
+    return cached?.lang ?? null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req: PreviewRequest, res: PreviewResponse): Promise<void> {
   const origin = resolveOrigin(req);
   const rawShop = getQueryParam(req.query, req.url, 'shop').trim();
   const rawOnline = getQueryParam(req.query, req.url, 'online').trim();
   const rawTable = getQueryParam(req.query, req.url, 'table').trim();
+  const queryLang = parsePreviewLang(getQueryParam(req.query, req.url, 'lang'));
 
   const validShopId =
     VALID_ID_REGEX.test(rawShop) && !rawShop.startsWith('sys-') ? rawShop : '';
@@ -231,13 +350,14 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
   if (validShopId) shareParams.set('shop', validShopId);
   if (validOnlineId) shareParams.set('online', validOnlineId);
   if (safeTable && !validOnlineId) shareParams.set('table', safeTable);
+  if (queryLang) shareParams.set('lang', queryLang);
   const queryString = shareParams.toString();
   const canonicalUrl = queryString ? `${origin}/?${queryString}` : `${origin}/`;
 
+  let resolvedLang: PreviewLang = queryLang ?? 'en';
   let siteName = 'Table Tap';
-  let title = 'Table Tap — Digital Menu & Online Ordering';
-  let description =
-    'Browse the menu, customize your order, and order straight from your phone — no app download required.';
+  let title = PREVIEW_COPY[resolvedLang].defaultTitle;
+  let description = PREVIEW_COPY[resolvedLang].defaultDesc;
   let image = {
     url: `${origin}/og-banner.jpg`,
     width: '1376',
@@ -247,20 +367,26 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
   let imageAlt = 'Table Tap Digital Menu and Online Ordering';
 
   if (validShopId) {
-    const shop = await fetchPublicShop(validShopId);
+    const [shop, savedLinkLang] = await Promise.all([
+      fetchPublicShop(validShopId),
+      validOnlineId ? fetchOrderLinkPreviewLang(validShopId, validOnlineId) : Promise.resolve(null),
+    ]);
+    resolvedLang = savedLinkLang ?? queryLang ?? 'en';
+    const copy = PREVIEW_COPY[resolvedLang];
+    title = copy.defaultTitle;
+    description = copy.defaultDesc;
+
     if (shop && shop.isActive) {
       siteName = 'Table Tap';
       const suffix = validOnlineId
-        ? 'Online Order'
+        ? copy.onlineSuffix
         : safeTable
-          ? `Table ${safeTable} Menu`
-          : 'Digital Menu';
-      title = clampText(`${shop.name} — ${suffix}`, 95);
+          ? copy.tableSuffix(safeTable)
+          : copy.menuSuffix;
+      title = clampText(`${shop.name} — ${suffix}`, 140);
 
       const metaParts = [shop.cuisine, shop.city].filter(Boolean).join(' · ');
-      const actionLine = validOnlineId
-        ? 'Browse the menu and place your online order now — no app download required.'
-        : 'Scan, browse the menu, and order straight from your phone.';
+      const actionLine = validOnlineId ? copy.onlineAction : copy.menuAction;
 
       const rawDesc = shop.tagline
         ? metaParts
@@ -270,12 +396,13 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
           ? `${metaParts} — ${actionLine}`
           : actionLine;
 
-      description = clampText(rawDesc, 200);
+      description = clampText(rawDesc, 320);
       image = resolvePreviewImage(shop.coverImage, origin);
-      imageAlt = clampText(`${shop.name} — ${suffix}`, 120);
+      imageAlt = clampText(`${shop.name} — ${suffix}`, 160);
     }
   }
 
+  const ogLocale = PREVIEW_COPY[resolvedLang].ogLocale;
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
   const safeSiteName = escapeHtml(siteName);
@@ -284,7 +411,7 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
   const safeImgAlt = escapeHtml(imageAlt);
 
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${resolvedLang}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -292,6 +419,7 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
     <meta name="description" content="${safeDesc}" />
     <link rel="canonical" href="${safeUrl}" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="${ogLocale}" />
     <meta property="og:site_name" content="${safeSiteName}" />
     <meta property="og:title" content="${safeTitle}" />
     <meta property="og:description" content="${safeDesc}" />
@@ -319,7 +447,7 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Vary', 'User-Agent');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
   if ((req.method || 'GET').toUpperCase() === 'HEAD') {
     res.end();
     return;

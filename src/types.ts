@@ -1214,6 +1214,15 @@ export interface DiningTable {
   updatedAt: Timestamp | null;
 }
 
+export type PreviewCardLang = 'my' | 'en' | 'th';
+
+export function normalizePreviewCardLang(value?: string | null): PreviewCardLang {
+  const clean = (value ?? '').trim().toLowerCase();
+  if (clean === 'my' || clean === 'mm') return 'my';
+  if (clean === 'th') return 'th';
+  return 'en';
+}
+
 export interface OrderLink {
   id: string;
   restaurantId: string;
@@ -1223,6 +1232,8 @@ export interface OrderLink {
   isActive: boolean;
   /** Unix epoch ms when this link expires. 0 means never expires. */
   expiresAtMs: number;
+  /** Optional social preview card language (loaded from companion system doc sys-pl-{id}). */
+  previewLang?: PreviewCardLang;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }

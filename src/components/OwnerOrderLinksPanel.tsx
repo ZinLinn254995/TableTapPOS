@@ -4,6 +4,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Globe,
   Link2,
   Pencil,
   Plus,
@@ -18,9 +19,11 @@ import {
   isLinkOrderingEnabled,
   isOrderLinkExpired,
   isWithinPlanLimit,
+  normalizePreviewCardLang,
   type Order,
   type OrderLink,
   type PlanConfig,
+  type PreviewCardLang,
   type Restaurant,
 } from '../types';
 import { t } from '../i18n';
@@ -59,6 +62,60 @@ const EXPIRY_PRESETS: Array<{ id: string; label: string; ms: number }> = [
   { id: '30d', label: '30 days', ms: 30 * 24 * 60 * 60 * 1000 },
   { id: 'never', label: 'No expiry', ms: 0 },
 ];
+
+const LAST_PREVIEW_LANG_STORAGE_KEY = 'sarpwe_link_preview_lang';
+
+const PREVIEW_LANG_OPTIONS: Array<{
+  id: PreviewCardLang;
+  label: string;
+  shortLabel: string;
+  onlineSuffix: string;
+  onlineAction: string;
+}> = [
+  {
+    id: 'my',
+    label: 'မြန်မာ',
+    shortLabel: 'MY',
+    onlineSuffix: 'အွန်လိုင်းမှာယူရန်',
+    onlineAction: 'မီနူးကြည့်ပြီး အွန်လိုင်းမှ တိုက်ရိုက်မှာယူနိုင်ပါသည် — App ဒေါင်းစရာမလိုပါ။',
+  },
+  {
+    id: 'en',
+    label: 'English',
+    shortLabel: 'EN',
+    onlineSuffix: 'Online Order',
+    onlineAction: 'Browse the menu and place your online order now — no app download required.',
+  },
+  {
+    id: 'th',
+    label: 'ไทย',
+    shortLabel: 'TH',
+    onlineSuffix: 'สั่งออนไลน์',
+    onlineAction: 'ดูเมนูและสั่งอาหารออนไลน์ได้ทันที — ไม่ต้องดาวน์โหลดแอป',
+  },
+];
+
+function getSavedDefaultPreviewLang(): PreviewCardLang {
+  try {
+    const raw = localStorage.getItem(LAST_PREVIEW_LANG_STORAGE_KEY);
+    return normalizePreviewCardLang(raw);
+  } catch {
+    return 'en';
+  }
+}
+
+function saveDefaultPreviewLang(lang: PreviewCardLang) {
+  try {
+    localStorage.setItem(LAST_PREVIEW_LANG_STORAGE_KEY, lang);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function getPreviewLangOption(lang?: PreviewCardLang) {
+  const safe = normalizePreviewCardLang(lang);
+  return PREVIEW_LANG_OPTIONS.find((opt) => opt.id === safe) || PREVIEW_LANG_OPTIONS[1];
+}
 
 function formatDateTimeLocalInput(ms: number): string {
   const date = new Date(ms);
@@ -157,6 +214,9 @@ export function OwnerOrderLinksPanel({
   const [newDateTime, setNewDateTime] = useState(() =>
     formatDateTimeLocalInput(Date.now() + 24 * 60 * 60 * 1000)
   );
+  const [newPreviewLang, setNewPreviewLang] = useState<PreviewCardLang>(() =>
+    getSavedDefaultPreviewLang()
+  );
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -164,6 +224,7 @@ export function OwnerOrderLinksPanel({
   const [editingLink, setEditingLink] = useState<OrderLink | null>(null);
   const [editLabel, setEditLabel] = useState('');
   const [editIsActive, setEditIsActive] = useState(true);
+  const [editPreviewLang, setEditPreviewLang] = useState<PreviewCardLang>('en');
   const [editExpiryMode, setEditExpiryMode] = useState<ExpiryMode>('preset');
   const [editPresetId, setEditPresetId] = useState<string>('24h');
   const [editDurationVal, setEditDurationVal] = useState('2');
@@ -240,6 +301,7 @@ export function OwnerOrderLinksPanel({
     setNewDurationVal('2');
     setNewDurationUnit('hours');
     setNewDateTime(formatDateTimeLocalInput(Date.now() + 24 * 60 * 60 * 1000));
+    setNewPreviewLang(getSavedDefaultPreviewLang());
     setCreateError(null);
     setCreateOpen(true);
   }
@@ -248,6 +310,7 @@ export function OwnerOrderLinksPanel({
     setEditingLink(link);
     setEditLabel(link.label);
     setEditIsActive(link.isActive);
+    setEditPreviewLang(normalizePreviewCardLang(link.previewLang));
     setConfirmDelete(false);
     setEditError(null);
     if (link.expiresAtMs > 0 && link.expiresAtMs > Date.now()) {
@@ -267,8 +330,9 @@ export function OwnerOrderLinksPanel({
   }
 
   async function handleCopyLink(link: OrderLink) {
-    const url = buildOnlineOrderUrl(restaurant.id, link.id);
-    prewarmSharePreview(restaurant.id, { onlineLinkId: link.id });
+    const lang = normalizePreviewCardLang(link.previewLang);
+    const url = buildOnlineOrderUrl(restaurant.id, link.id, lang);
+    prewarmSharePreview(restaurant.id, { onlineLinkId: link.id, previewLang: lang });
     const ok = await copyTextToClipboard(url);
     if (!ok) return;
     setCopiedId(link.id);
@@ -280,15 +344,17 @@ export function OwnerOrderLinksPanel({
   }
 
   async function handleShareLink(link: OrderLink) {
-    const url = buildOnlineOrderUrl(restaurant.id, link.id);
-    prewarmSharePreview(restaurant.id, { onlineLinkId: link.id });
+    const lang = normalizePreviewCardLang(link.previewLang);
+    const langOpt = getPreviewLangOption(lang);
+    const url = buildOnlineOrderUrl(restaurant.id, link.id, lang);
+    prewarmSharePreview(restaurant.id, { onlineLinkId: link.id, previewLang: lang });
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `${restaurant.name} — Online Order`,
+          title: `${restaurant.name} — ${langOpt.onlineSuffix}`,
           text: link.label
-            ? `Order online from ${restaurant.name} (${link.label})`
-            : `Order online from ${restaurant.name}`,
+            ? `${restaurant.name} — ${langOpt.onlineSuffix} (${link.label})`
+            : `${restaurant.name} — ${langOpt.onlineSuffix}`,
           url,
         });
         return;
@@ -325,7 +391,9 @@ export function OwnerOrderLinksPanel({
       const created = await createOrderLink(restaurant.id, ownerId, {
         label: newLabel,
         expiresAtMs,
+        previewLang: newPreviewLang,
       });
+      saveDefaultPreviewLang(newPreviewLang);
       await onRefresh();
       setCreateOpen(false);
       void handleCopyLink(created);
@@ -357,6 +425,14 @@ export function OwnerOrderLinksPanel({
         label: editLabel,
         expiresAtMs,
         isActive: editIsActive,
+        previewLang: editPreviewLang,
+        ownerId,
+      });
+      saveDefaultPreviewLang(editPreviewLang);
+      prewarmSharePreview(restaurant.id, {
+        onlineLinkId: editingLink.id,
+        previewLang: editPreviewLang,
+        force: true,
       });
       await onRefresh();
       setEditingLink(null);
@@ -398,6 +474,68 @@ export function OwnerOrderLinksPanel({
     } finally {
       setDeleting(false);
     }
+  }
+
+  function renderPreviewLangSelector(
+    lang: PreviewCardLang,
+    setLang: (next: PreviewCardLang) => void
+  ) {
+    const selected = getPreviewLangOption(lang);
+    const metaParts = [restaurant.cuisine, restaurant.city].filter(Boolean).join(' · ');
+    const previewDesc = restaurant.tagline
+      ? metaParts
+        ? `${restaurant.tagline} (${metaParts}) — ${selected.onlineAction}`
+        : `${restaurant.tagline} — ${selected.onlineAction}`
+      : metaParts
+        ? `${metaParts} — ${selected.onlineAction}`
+        : selected.onlineAction;
+    const hostLabel =
+      typeof window !== 'undefined' && window.location.host
+        ? window.location.host
+        : 'tabletappos.vercel.app';
+
+    return (
+      <div className="space-y-2.5">
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#4A4E59] dark:text-[#C8CCD6]">
+          <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+          <span>Preview Card Language</span>
+        </label>
+
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08]">
+          {PREVIEW_LANG_OPTIONS.map((opt) => {
+            const active = lang === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLang(opt.id)}
+                className={`min-h-[38px] px-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-white dark:bg-[#13161D] text-[#141720] dark:text-[#F5F3EE] shadow-xs border border-[#E5E3DC] dark:border-white/[0.1]'
+                    : 'text-[#646873] dark:text-[#9499A6] hover:text-[#141720] dark:hover:text-[#F5F3EE]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live Messenger-style Link Preview */}
+        <div className="rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29]/80 border border-[#E5E3DC] dark:border-white/[0.08] px-3.5 py-3 space-y-1.5">
+          <p className="text-xs sm:text-[13px] font-bold text-[#141720] dark:text-[#F5F3EE] leading-[1.75] break-words">
+            {restaurant.name} — {selected.onlineSuffix}
+          </p>
+          <p className="text-[11px] sm:text-xs text-[#646873] dark:text-[#9499A6] leading-[1.85] break-words whitespace-pre-line">
+            {previewDesc}
+          </p>
+          <p className="font-mono text-[10px] text-[#7C808B] dark:text-[#7A808E] pt-0.5 break-all">
+            {hostLabel}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   function renderExpiryFields(
@@ -734,6 +872,9 @@ export function OwnerOrderLinksPanel({
                         >
                           {isDisabled ? 'Disabled' : expired ? 'Expired' : 'Active'}
                         </span>
+                        <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-[#4A4E59] dark:text-[#C8CCD6]">
+                          {getPreviewLangOption(link.previewLang).shortLabel}
+                        </span>
                       </div>
                       <h3 className="text-sm font-bold text-[#141720] dark:text-[#F5F3EE] mt-1.5 truncate">
                         {link.label || 'Online Order Link'}
@@ -888,6 +1029,8 @@ export function OwnerOrderLinksPanel({
             />
           </div>
 
+          {renderPreviewLangSelector(newPreviewLang, setNewPreviewLang)}
+
           {renderExpiryFields(
             newExpiryMode,
             setNewExpiryMode,
@@ -1004,6 +1147,8 @@ export function OwnerOrderLinksPanel({
                   className="w-full min-h-[44px] px-3.5 text-base sm:text-sm bg-[#F5F4F0] dark:bg-[#1B1F29] text-[#141720] dark:text-[#F5F3EE] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl focus:outline-none focus:border-amber-500"
                 />
               </div>
+
+              {renderPreviewLangSelector(editPreviewLang, setEditPreviewLang)}
 
               {renderExpiryFields(
                 editExpiryMode,

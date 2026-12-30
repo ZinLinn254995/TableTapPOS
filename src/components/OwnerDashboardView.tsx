@@ -118,6 +118,32 @@ import { ThemeSelector } from './ThemeSelector';
 
 export type DashboardTab = 'orders' | 'tables' | 'links' | 'menu' | 'expenses' | 'analytics' | 'settings';
 
+const LAST_SELECTED_SHOP_PREFIX = 'sarpwe_last_shop_';
+
+function loadLastSelectedShopId(uid: string | null): string | null {
+  if (!uid) return null;
+  try {
+    const saved = localStorage.getItem(`${LAST_SELECTED_SHOP_PREFIX}${uid}`);
+    return saved && saved.trim() ? saved.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastSelectedShopId(uid: string | null, shopId: string | null): void {
+  if (!uid) return;
+  try {
+    const key = `${LAST_SELECTED_SHOP_PREFIX}${uid}`;
+    if (shopId && shopId.trim()) {
+      localStorage.setItem(key, shopId.trim());
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 interface OwnerDashboardViewProps {
   user: User | null;
   authReady: boolean;
@@ -188,7 +214,9 @@ export function OwnerDashboardView({
 
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loadedShopsUid, setLoadedShopsUid] = useState<string | null>(null);
-  const [selectedShopId, setSelectedShopId] = useState<string | null>(null);
+  const [selectedShopId, setSelectedShopId] = useState<string | null>(() =>
+    loadLastSelectedShopId(uid)
+  );
   const [creatingNewShop, setCreatingNewShop] = useState(false);
 
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab || 'orders');
@@ -230,6 +258,7 @@ export function OwnerDashboardView({
 
   const [platformPlans, setPlatformPlans] = useState<PlatformPlansConfig>(DEFAULT_PLATFORM_PLANS);
   const [userSubscription, setUserSubscription] = useState<UserSubscription | null>(null);
+  const [subscriptionLoadedUid, setSubscriptionLoadedUid] = useState<string | null>(null);
   const [policyAgreement, setPolicyAgreement] = useState<UserPolicyAgreement | null>(null);
   const [previousPolicyAgreement, setPreviousPolicyAgreement] = useState<UserPolicyAgreement | null>(null);
   const [checkedAgreementUid, setCheckedAgreementUid] = useState<string | null>(null);
@@ -320,6 +349,11 @@ export function OwnerDashboardView({
 
   const activeShop = restaurants.find((r) => r.id === selectedShopId) || restaurants[0] || null;
   const activeShopId = activeShop?.id ?? null;
+
+  useEffect(() => {
+    if (!uid || !activeShopId) return;
+    saveLastSelectedShopId(uid, activeShopId);
+  }, [uid, activeShopId]);
   const [channelFlagsByShop, setChannelFlagsByShop] = useState<
     Record<string, { qrOrderingEnabled: boolean; linkOrderingEnabled: boolean }>
   >({});
@@ -389,9 +423,12 @@ export function OwnerDashboardView({
     try {
       const list = await fetchOwnerRestaurants(uid);
       setRestaurants(list);
-      setSelectedShopId((prev) =>
-        prev && list.some((r) => r.id === prev) ? prev : list[0]?.id || null
-      );
+      const savedShopId = loadLastSelectedShopId(uid);
+      setSelectedShopId((prev) => {
+        if (prev && list.some((r) => r.id === prev)) return prev;
+        if (savedShopId && list.some((r) => r.id === savedShopId)) return savedShopId;
+        return list[0]?.id || null;
+      });
     } catch (err) {
       console.error('Failed to load owner restaurants:', err);
     } finally {
@@ -404,9 +441,11 @@ export function OwnerDashboardView({
       shopSubdataCacheRef.current.delete(deletedShopId);
       const remaining = restaurants.filter((r) => r.id !== deletedShopId);
       setRestaurants(remaining);
-      setSelectedShopId((current) =>
-        current === deletedShopId ? remaining[0]?.id || null : current
-      );
+      setSelectedShopId((current) => {
+        const nextId = current === deletedShopId ? remaining[0]?.id || null : current;
+        if (uid) saveLastSelectedShopId(uid, nextId);
+        return nextId;
+      });
       if (remaining.length === 0) {
         setMenuItems([]);
         setTables([]);
@@ -428,10 +467,13 @@ export function OwnerDashboardView({
       setActiveHiddenPresets([]);
       setOtherHiddenPresets([]);
       setLocalHiddenPresets([]);
+      setSelectedShopId(null);
       setUserSubscription(null);
+      setSubscriptionLoadedUid(null);
       setAdminMode(false);
       return;
     }
+    setSelectedShopId((prev) => prev || loadLastSelectedShopId(uid));
     setLocalHiddenPresets(getLocalHiddenPresetIds(uid));
     void loadShops();
   }, [authReady, uid, loadShops]);
@@ -439,6 +481,7 @@ export function OwnerDashboardView({
   useEffect(() => {
     if (!authReady || !user) {
       setHasGrantedAdmin(false);
+      setSubscriptionLoadedUid(null);
       return;
     }
     let active = true;
@@ -452,18 +495,25 @@ export function OwnerDashboardView({
     });
 
     const initSubscriptions = async () => {
-      if (isAdminEmail(user.email)) {
-        await ensurePlatformConfigShop(user);
-      } else {
-        await ensureOwnerSubscription(user);
+      try {
+        if (isAdminEmail(user.email)) {
+          await ensurePlatformConfigShop(user);
+        } else {
+          await ensureOwnerSubscription(user);
+        }
+        if (!active) return;
+        unsubPlans = subscribeToPlatformPlans((plans) => {
+          if (active) setPlatformPlans(plans);
+        });
+        unsubSub = subscribeToOwnerSubscription(user, (sub) => {
+          if (active) {
+            setUserSubscription(sub);
+            setSubscriptionLoadedUid(user.uid);
+          }
+        });
+      } catch {
+        if (active) setSubscriptionLoadedUid(user.uid);
       }
-      if (!active) return;
-      unsubPlans = subscribeToPlatformPlans((plans) => {
-        if (active) setPlatformPlans(plans);
-      });
-      unsubSub = subscribeToOwnerSubscription(user, (sub) => {
-        if (active) setUserSubscription(sub);
-      });
     };
 
     void initSubscriptions();
@@ -1163,15 +1213,19 @@ export function OwnerDashboardView({
     );
   }
 
+  const isSubscriptionLoaded = Boolean(uid && subscriptionLoadedUid === uid);
   const { effectivePlan: effectivePlanKey, isExpired: isPlanExpired } = resolveEffectivePlanKey(
     userSubscription
   );
   const activePlan =
     effectivePlanKey === 'pro' ? platformPlans.pro : platformPlans.free;
   const isAccountSuspended = !isAdmin && userSubscription?.status === 'suspended';
-  const allowedShopIds = getAllowedShopIdsByPlan(restaurants, activePlan.maxShops);
+  const allowedShopIds = isSubscriptionLoaded
+    ? getAllowedShopIdsByPlan(restaurants, activePlan.maxShops)
+    : null;
   const isActiveShopPausedByPlan = Boolean(
-    activeShop?.isActive &&
+    isSubscriptionLoaded &&
+      activeShop?.isActive &&
       activePlan.maxShops >= 0 &&
       allowedShopIds !== null &&
       !allowedShopIds.has(activeShop.id)
@@ -1620,17 +1674,19 @@ export function OwnerDashboardView({
             className="w-full min-h-[38px] inline-flex items-center justify-between px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#E5E3DC] dark:border-white/[0.08] bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/40 transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5 truncate">
-              {effectivePlanKey === 'pro' && <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-              <span className="truncate">{activePlan.name}</span>
+              {isSubscriptionLoaded && effectivePlanKey === 'pro' && (
+                <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              )}
+              <span className="truncate">{isSubscriptionLoaded ? activePlan.name : 'Loading plan…'}</span>
             </span>
             <span
               className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded uppercase shrink-0 ${
-                effectivePlanKey === 'pro'
+                isSubscriptionLoaded && effectivePlanKey === 'pro'
                   ? 'bg-amber-500 text-[#0B0D11]'
                   : 'bg-white dark:bg-[#13161D] text-[#646873] dark:text-[#C8CCD6]'
               }`}
             >
-              {activePlan.badgeText}
+              {isSubscriptionLoaded ? activePlan.badgeText : '…'}
             </span>
           </button>
           {!isAdmin && (

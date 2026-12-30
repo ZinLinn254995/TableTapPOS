@@ -48,6 +48,8 @@ import {
   type UserSetupStatus,
   normalizeMenuDefaultTheme,
   normalizeMenuDesignId,
+  normalizePreviewCardLang,
+  type PreviewCardLang,
   type CurrencyCode,
   type MenuDefaultTheme,
   type MenuDesignId,
@@ -531,6 +533,11 @@ export const QR_CHANNEL_LINK_ID = 'sys-ch-qr';
 export const LINK_CHANNEL_LINK_ID = 'sys-ch-link';
 export const MENU_DESIGN_LINK_ID = 'sys-menu-design';
 export const MENU_THEME_LINK_ID = 'sys-menu-theme';
+export const PREVIEW_LANG_LINK_PREFIX = 'sys-pl-';
+
+export function getOrderLinkPreviewLangDocId(linkId: string): string {
+  return `${PREVIEW_LANG_LINK_PREFIX}${linkId}`;
+}
 
 export function isOrderingChannelDocId(docId: string): boolean {
   return docId === QR_CHANNEL_LINK_ID || docId === LINK_CHANNEL_LINK_ID;
@@ -540,7 +547,8 @@ export function isSystemOrderLinkDocId(docId: string): boolean {
   return (
     isOrderingChannelDocId(docId) ||
     docId === MENU_DESIGN_LINK_ID ||
-    docId === MENU_THEME_LINK_ID
+    docId === MENU_THEME_LINK_ID ||
+    docId.startsWith(PREVIEW_LANG_LINK_PREFIX)
   );
 }
 
@@ -1421,13 +1429,58 @@ export async function fetchOwnerOrderLinks(
       limit(100)
     );
     const snap = await getDocs(q);
+    const previewLangByLinkId = new Map<string, PreviewCardLang>();
+    for (const d of snap.docs) {
+      if (d.id.startsWith(PREVIEW_LANG_LINK_PREFIX)) {
+        const targetId = d.id.slice(PREVIEW_LANG_LINK_PREFIX.length);
+        previewLangByLinkId.set(
+          targetId,
+          normalizePreviewCardLang(typeof d.data()?.label === 'string' ? d.data().label : 'en')
+        );
+      }
+    }
     return snap.docs
       .filter((d) => !isSystemOrderLinkDocId(d.id))
-      .map((d) => ({ id: d.id, ...(d.data() as Omit<OrderLink, 'id'>) }))
+      .map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<OrderLink, 'id'>),
+        previewLang: previewLangByLinkId.get(d.id) ?? 'en',
+      }))
       .sort((a, b) => getTimestampMillis(b.createdAt) - getTimestampMillis(a.createdAt));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+export async function saveOrderLinkPreviewLang(
+  restaurantId: string,
+  ownerId: string,
+  linkId: string,
+  previewLang: PreviewCardLang
+): Promise<PreviewCardLang> {
+  const safeLang = normalizePreviewCardLang(previewLang);
+  const docId = getOrderLinkPreviewLangDocId(linkId);
+  const ref = doc(db, 'restaurants', restaurantId, 'orderLinks', docId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    await updateDoc(ref, {
+      label: safeLang,
+      isActive: true,
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    await setDoc(ref, {
+      restaurantId,
+      ownerId,
+      code: 'PREV-LANG',
+      label: safeLang,
+      isActive: true,
+      expiresAtMs: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  return safeLang;
 }
 
 export async function getPublicOrderLink(
@@ -1450,12 +1503,13 @@ export async function getPublicOrderLink(
 export async function createOrderLink(
   restaurantId: string,
   ownerId: string,
-  input: { label: string; expiresAtMs: number; code?: string }
+  input: { label: string; expiresAtMs: number; code?: string; previewLang?: PreviewCardLang }
 ): Promise<OrderLink> {
   const linkId = generateSafeId('olk');
   const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
   const code = sanitizeCode(input.code || generateOrderLinkCode(), generateOrderLinkCode());
   const label = clampString(input.label, BLUEPRINT_LIMITS.ORDER_LINK_LABEL_MAX);
+  const previewLang = normalizePreviewCardLang(input.previewLang);
   const expiresAtMs =
     typeof input.expiresAtMs === 'number' && Number.isFinite(input.expiresAtMs) && input.expiresAtMs > 0
       ? Math.round(input.expiresAtMs)
@@ -1472,6 +1526,11 @@ export async function createOrderLink(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    if (previewLang !== 'en') {
+      await saveOrderLinkPreviewLang(restaurantId, ownerId, linkId, previewLang).catch(() => {
+        // Non-blocking fallback: URL ?lang= also carries the selected preview language
+      });
+    }
     return {
       id: linkId,
       restaurantId,
@@ -1480,6 +1539,7 @@ export async function createOrderLink(
       label,
       isActive: true,
       expiresAtMs,
+      previewLang,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
     };
@@ -1491,8 +1551,19 @@ export async function createOrderLink(
 export async function updateOrderLink(
   restaurantId: string,
   linkId: string,
-  input: { label: string; expiresAtMs: number; isActive: boolean }
-): Promise<{ label: string; expiresAtMs: number; isActive: boolean }> {
+  input: {
+    label: string;
+    expiresAtMs: number;
+    isActive: boolean;
+    previewLang?: PreviewCardLang;
+    ownerId?: string;
+  }
+): Promise<{
+  label: string;
+  expiresAtMs: number;
+  isActive: boolean;
+  previewLang?: PreviewCardLang;
+}> {
   const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
   const label = clampString(input.label, BLUEPRINT_LIMITS.ORDER_LINK_LABEL_MAX);
   const expiresAtMs =
@@ -1500,6 +1571,8 @@ export async function updateOrderLink(
       ? Math.round(input.expiresAtMs)
       : 0;
   const isActive = Boolean(input.isActive);
+  const previewLang =
+    input.previewLang !== undefined ? normalizePreviewCardLang(input.previewLang) : undefined;
 
   try {
     await updateDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId), {
@@ -1508,7 +1581,12 @@ export async function updateOrderLink(
       isActive,
       updatedAt: serverTimestamp(),
     });
-    return { label, expiresAtMs, isActive };
+    if (previewLang !== undefined && input.ownerId) {
+      await saveOrderLinkPreviewLang(restaurantId, input.ownerId, linkId, previewLang).catch(() => {
+        // Non-blocking fallback: copied URL ?lang= still carries the selected language
+      });
+    }
+    return { label, expiresAtMs, isActive, previewLang };
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1535,6 +1613,11 @@ export async function deleteOrderLink(restaurantId: string, linkId: string): Pro
   const path = `restaurants/${restaurantId}/orderLinks/${linkId}`;
   try {
     await deleteDoc(doc(db, 'restaurants', restaurantId, 'orderLinks', linkId));
+    await deleteDoc(
+      doc(db, 'restaurants', restaurantId, 'orderLinks', getOrderLinkPreviewLangDocId(linkId))
+    ).catch(() => {
+      // Ignore missing companion doc
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

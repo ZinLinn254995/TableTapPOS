@@ -8,11 +8,18 @@ export function buildTableMenuUrl(restaurantId: string, tableCode?: string): str
   return `${base}?${params.toString()}`;
 }
 
-export function buildOnlineOrderUrl(restaurantId: string, linkId: string): string {
+export function buildOnlineOrderUrl(
+  restaurantId: string,
+  linkId: string,
+  previewLang?: 'my' | 'en' | 'th'
+): string {
   const base = `${window.location.origin}${window.location.pathname}`;
   const params = new URLSearchParams();
   params.set('shop', restaurantId);
   params.set('online', linkId.trim());
+  if (previewLang === 'my' || previewLang === 'en' || previewLang === 'th') {
+    params.set('lang', previewLang);
+  }
   return `${base}?${params.toString()}`;
 }
 
@@ -51,14 +58,23 @@ const prewarmedShops = new Set<string>();
 
 export function prewarmSharePreview(
   restaurantId: string,
-  options?: { onlineLinkId?: string; tableCode?: string }
+  options?: {
+    onlineLinkId?: string;
+    tableCode?: string;
+    previewLang?: 'my' | 'en' | 'th';
+    force?: boolean;
+  }
 ): void {
   if (typeof window === 'undefined' || !restaurantId) return;
   const host = window.location.hostname;
   if (host === 'localhost' || host === '127.0.0.1') return;
 
-  const key = `${restaurantId}:${options?.onlineLinkId || ''}:${options?.tableCode || ''}`;
-  if (prewarmedShops.has(key)) return;
+  const langPart =
+    options?.previewLang === 'my' || options?.previewLang === 'en' || options?.previewLang === 'th'
+      ? options.previewLang
+      : '';
+  const key = `${restaurantId}:${options?.onlineLinkId || ''}:${options?.tableCode || ''}:${langPart}`;
+  if (!options?.force && prewarmedShops.has(key)) return;
   prewarmedShops.add(key);
 
   const params = new URLSearchParams();
@@ -67,6 +83,9 @@ export function prewarmSharePreview(
     params.set('online', options.onlineLinkId.trim());
   } else if (options?.tableCode && options.tableCode.trim()) {
     params.set('table', options.tableCode.trim());
+  }
+  if (langPart) {
+    params.set('lang', langPart);
   }
 
   void fetch(`/api/preview?${params.toString()}`, {
