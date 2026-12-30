@@ -43,6 +43,17 @@
       "dest": "/api/preview"
     },
     {
+      "src": "^/o/([a-zA-Z0-9_-]+)/([a-zA-Z0-9_-]+)(?:/(my|en|th))?/?$",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|FacebookExternalHit|Facebot|facebot|facebookcatalog|FacebookCatalog|facebookplatform|FacebookPlatform|meta-externalagent|Meta-ExternalAgent|meta-externalfetcher|Meta-ExternalFetcher|TelegramBot|Twitterbot|WhatsApp|whatsapp|Viber|Slackbot|Discordbot|LinkedInBot|Pinterest|SkypeUriPreview|Googlebot|bingbot|Applebot|vkShare|Iframely|Line|Zalo).*"
+        }
+      ],
+      "dest": "/api/preview?shop=$1&online=$2&lang=$3"
+    },
+    {
       "handle": "filesystem"
     },
     {

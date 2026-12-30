@@ -26,7 +26,7 @@ const DEFAULT_DATABASE_ID = 'ai-studio-95652cfb-f90d-4a82-b0ad-45cb1fb74f4f';
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
 const FETCH_TIMEOUT_MS = 2200;
-const SHOP_PREVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
+const SHOP_PREVIEW_CACHE_TTL_MS = 15 * 1000;
 const SHOP_PREVIEW_CACHE_MAX = 200;
 
 interface CachedShopPreview {
@@ -43,7 +43,7 @@ const shopPreviewCache = new Map<string, { data: CachedShopPreview; cachedAt: nu
 type PreviewLang = 'my' | 'en' | 'th';
 
 const PREVIEW_LANG_DOC_PREFIX = 'sys-pl-';
-const PREVIEW_LANG_CACHE_TTL_MS = 30 * 1000;
+const PREVIEW_LANG_CACHE_TTL_MS = 5 * 1000;
 const PREVIEW_LANG_CACHE_MAX = 500;
 const previewLangCache = new Map<string, { lang: PreviewLang | null; cachedAt: number }>();
 
@@ -208,10 +208,13 @@ function resolveOrigin(req: PreviewRequest): string {
   return `${proto}://${safeHost}`;
 }
 
-async function fetchPublicShop(shopId: string): Promise<CachedShopPreview | null> {
+async function fetchPublicShop(
+  shopId: string,
+  bypassCache = false
+): Promise<CachedShopPreview | null> {
   const now = Date.now();
   const cached = shopPreviewCache.get(shopId);
-  if (cached && now - cached.cachedAt < SHOP_PREVIEW_CACHE_TTL_MS) {
+  if (!bypassCache && cached && now - cached.cachedAt < SHOP_PREVIEW_CACHE_TTL_MS) {
     return cached.data;
   }
 
@@ -279,12 +282,13 @@ async function fetchPublicShop(shopId: string): Promise<CachedShopPreview | null
 
 async function fetchOrderLinkPreviewLang(
   shopId: string,
-  onlineId: string
+  onlineId: string,
+  bypassCache = false
 ): Promise<PreviewLang | null> {
   const cacheKey = `${shopId}:${onlineId}`;
   const now = Date.now();
   const cached = previewLangCache.get(cacheKey);
-  if (cached && now - cached.cachedAt < PREVIEW_LANG_CACHE_TTL_MS) {
+  if (!bypassCache && cached && now - cached.cachedAt < PREVIEW_LANG_CACHE_TTL_MS) {
     return cached.lang;
   }
 
@@ -340,19 +344,14 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
   const rawOnline = getQueryParam(req.query, req.url, 'online').trim();
   const rawTable = getQueryParam(req.query, req.url, 'table').trim();
   const queryLang = parsePreviewLang(getQueryParam(req.query, req.url, 'lang'));
+  const bypassCache =
+    getQueryParam(req.query, req.url, 'fresh') === '1' ||
+    Boolean(getQueryParam(req.query, req.url, 'v').trim());
 
   const validShopId =
     VALID_ID_REGEX.test(rawShop) && !rawShop.startsWith('sys-') ? rawShop : '';
   const validOnlineId = VALID_ID_REGEX.test(rawOnline) ? rawOnline : '';
   const safeTable = clampText(rawTable, 32);
-
-  const shareParams = new URLSearchParams();
-  if (validShopId) shareParams.set('shop', validShopId);
-  if (validOnlineId) shareParams.set('online', validOnlineId);
-  if (safeTable && !validOnlineId) shareParams.set('table', safeTable);
-  if (queryLang) shareParams.set('lang', queryLang);
-  const queryString = shareParams.toString();
-  const canonicalUrl = queryString ? `${origin}/?${queryString}` : `${origin}/`;
 
   let resolvedLang: PreviewLang = queryLang ?? 'en';
   let siteName = 'Table Tap';
@@ -368,8 +367,10 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
 
   if (validShopId) {
     const [shop, savedLinkLang] = await Promise.all([
-      fetchPublicShop(validShopId),
-      validOnlineId ? fetchOrderLinkPreviewLang(validShopId, validOnlineId) : Promise.resolve(null),
+      fetchPublicShop(validShopId, bypassCache),
+      validOnlineId
+        ? fetchOrderLinkPreviewLang(validShopId, validOnlineId, bypassCache)
+        : Promise.resolve(null),
     ]);
     resolvedLang = savedLinkLang ?? queryLang ?? 'en';
     const copy = PREVIEW_COPY[resolvedLang];
@@ -401,6 +402,18 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
       imageAlt = clampText(`${shop.name} — ${suffix}`, 160);
     }
   }
+
+  const canonicalUrl =
+    validShopId && validOnlineId
+      ? `${origin}/o/${encodeURIComponent(validShopId)}/${encodeURIComponent(validOnlineId)}/${resolvedLang}`
+      : (() => {
+          const shareParams = new URLSearchParams();
+          if (validShopId) shareParams.set('shop', validShopId);
+          if (safeTable) shareParams.set('table', safeTable);
+          if (queryLang) shareParams.set('lang', queryLang);
+          const qs = shareParams.toString();
+          return qs ? `${origin}/?${qs}` : `${origin}/`;
+        })();
 
   const ogLocale = PREVIEW_COPY[resolvedLang].ogLocale;
   const safeTitle = escapeHtml(title);
@@ -447,7 +460,10 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Vary', 'User-Agent');
-  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+  res.setHeader(
+    'Cache-Control',
+    bypassCache ? 'no-store, max-age=0' : 'public, s-maxage=0, must-revalidate'
+  );
   if ((req.method || 'GET').toUpperCase() === 'HEAD') {
     res.end();
     return;

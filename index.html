@@ -172,7 +172,8 @@
       (function () {
         try {
           var params = new URLSearchParams(window.location.search);
-          var shopId = params.get('shop');
+          var pathShopMatch = window.location.pathname.match(/^\/o\/([a-zA-Z0-9_-]+)\//);
+          var shopId = (pathShopMatch && pathShopMatch[1]) || params.get('shop');
           var isMenuPage = Boolean(shopId);
           var mode = isMenuPage
             ? (localStorage.getItem('sarpwe_menu_theme_' + shopId) ||

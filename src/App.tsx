@@ -27,10 +27,13 @@ type AppRoute =
 
 function parseInitialRoute(historyState?: unknown): AppRoute {
   const params = new URLSearchParams(window.location.search);
-  const shopId = params.get('shop');
+  const pathMatch = window.location.pathname.match(
+    /^\/o\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)(?:\/(?:my|en|th))?\/?$/
+  );
+  const shopId = pathMatch?.[1] || params.get('shop');
   if (shopId) {
-    const tableCode = params.get('table') || undefined;
-    const onlineLinkId = params.get('online') || undefined;
+    const tableCode = pathMatch ? undefined : params.get('table') || undefined;
+    const onlineLinkId = pathMatch?.[2] || params.get('online') || undefined;
     const stateObj =
       historyState && typeof historyState === 'object'
         ? (historyState as { fromOwnerApp?: boolean; returnTab?: DashboardTab; previewDesign?: string })
@@ -90,6 +93,7 @@ function TableTapApp() {
   const navigate = useCallback((nextRoute: AppRoute) => {
     setRoute(nextRoute);
     const url = new URL(window.location.href);
+    url.pathname = '/';
     url.search = '';
     if (nextRoute.view === 'menu') {
       url.searchParams.set('shop', nextRoute.shopId);

@@ -13,14 +13,9 @@ export function buildOnlineOrderUrl(
   linkId: string,
   previewLang?: 'my' | 'en' | 'th'
 ): string {
-  const base = `${window.location.origin}${window.location.pathname}`;
-  const params = new URLSearchParams();
-  params.set('shop', restaurantId);
-  params.set('online', linkId.trim());
-  if (previewLang === 'my' || previewLang === 'en' || previewLang === 'th') {
-    params.set('lang', previewLang);
-  }
-  return `${base}?${params.toString()}`;
+  const safeLang =
+    previewLang === 'my' || previewLang === 'en' || previewLang === 'th' ? previewLang : 'en';
+  return `${window.location.origin}/o/${encodeURIComponent(restaurantId)}/${encodeURIComponent(linkId.trim())}/${safeLang}`;
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -86,6 +81,9 @@ export function prewarmSharePreview(
   }
   if (langPart) {
     params.set('lang', langPart);
+  }
+  if (options?.force) {
+    params.set('fresh', '1');
   }
 
   void fetch(`/api/preview?${params.toString()}`, {
