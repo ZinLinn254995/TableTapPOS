@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tablettappos.vercel.app/sitemap.xml
+Sitemap: https://tabletappos.vercel.app/sitemap.xml

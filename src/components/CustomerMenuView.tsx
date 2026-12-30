@@ -78,6 +78,9 @@ import {
   fetchOwnerEffectivePlan,
   fetchPublicMenuItems,
   fetchPublicTables,
+  fetchRestaurantMenuDesign,
+  fetchRestaurantMenuTheme,
+  getCachedOwnerEffectivePlan,
   getCachedShopBundle,
   getPublicOrderLink,
   getRestaurantById,
@@ -98,7 +101,7 @@ import { BottomSheet } from './BottomSheet';
 import { CustomSelect } from './CustomSelect';
 import { ThemeSelector } from './ThemeSelector';
 import type { DashboardTab } from './OwnerDashboardView';
-import { buildTableMenuUrl, copyTextToClipboard } from '../utils/menuLink';
+import { buildTableMenuUrl, copyTextToClipboard, prewarmSharePreview } from '../utils/menuLink';
 import { cacheMenuDefaultTheme } from '../hooks/useTheme';
 
 interface CustomerMenuViewProps {
@@ -10001,8 +10004,17 @@ export function CustomerMenuView({
   const isOnlineMode = Boolean(onlineLinkId);
 
   const initialBundle = useMemo(() => getCachedShopBundle(restaurantId), [restaurantId]);
+  const initialPlanCache = useMemo(
+    () =>
+      initialBundle.restaurant?.ownerId
+        ? getCachedOwnerEffectivePlan(initialBundle.restaurant.ownerId, restaurantId)
+        : null,
+    [initialBundle.restaurant?.ownerId, restaurantId]
+  );
   const hasInitialBundle = Boolean(
     initialBundle.restaurant &&
+      initialBundle.menuDesign !== null &&
+      initialPlanCache !== null &&
       (!initialBundle.restaurant.isActive ||
         (initialBundle.menuItems !== null && initialBundle.tables !== null))
   );
@@ -10079,25 +10091,40 @@ export function CustomerMenuView({
     maxTablesPerShop: number;
     maxMenuItemsPerShop: number;
     isShopAllowedByPlan: boolean;
-  }>({
-    loaded: false,
-    planKey: 'free',
-    isLifetimePro: false,
-    allowLiveServiceCalls: true,
-    hidePoweredByBadge: false,
-    maxTablesPerShop: -1,
-    maxMenuItemsPerShop: -1,
-    isShopAllowedByPlan: true,
-  });
+  }>(() =>
+    initialPlanCache
+      ? {
+          loaded: true,
+          planKey: initialPlanCache.planKey,
+          isLifetimePro: initialPlanCache.isLifetimePro,
+          allowLiveServiceCalls: initialPlanCache.plan.features.allowLiveServiceCalls,
+          hidePoweredByBadge: initialPlanCache.plan.features.hidePoweredByBadge,
+          maxTablesPerShop: initialPlanCache.plan.maxTablesPerShop,
+          maxMenuItemsPerShop: initialPlanCache.plan.maxMenuItemsPerShop,
+          isShopAllowedByPlan: initialPlanCache.isShopAllowedByPlan,
+        }
+      : {
+          loaded: false,
+          planKey: 'free',
+          isLifetimePro: false,
+          allowLiveServiceCalls: true,
+          hidePoweredByBadge: false,
+          maxTablesPerShop: -1,
+          maxMenuItemsPerShop: -1,
+          isShopAllowedByPlan: true,
+        }
+  );
   const [savedMenuDesign, setSavedMenuDesign] = useState<MenuDesignId>(() =>
-    normalizeMenuDesignId(initialBundle.restaurant?.menuDesign)
+    initialBundle.menuDesign ?? normalizeMenuDesignId(initialBundle.restaurant?.menuDesign)
   );
   const [previewDesign, setPreviewDesign] = useState<MenuDesignId | null>(
     () => initialPreviewDesign ?? null
   );
   const [applyingDesign, setApplyingDesign] = useState(false);
   const [designSaveNotice, setDesignSaveNotice] = useState<'saved' | 'error' | null>(null);
-  const [savedMenuDefaultTheme, setSavedMenuDefaultTheme] = useState<MenuDefaultTheme>('light');
+  const [savedMenuDefaultTheme, setSavedMenuDefaultTheme] = useState<MenuDefaultTheme>(
+    () => initialBundle.menuDefaultTheme ?? 'light'
+  );
   const [savingDefaultTheme, setSavingDefaultTheme] = useState(false);
   const [guestLegalDoc, setGuestLegalDoc] = useState<'terms' | 'privacy' | null>(null);
   const [guestLegalLang, setGuestLegalLang] = useState<LandingLang>(() => getInitialLandingLang());
@@ -10265,8 +10292,13 @@ export function CustomerMenuView({
     let cancelled = false;
     async function load() {
       const cached = getCachedShopBundle(restaurantId);
+      const cachedPlan = cached.restaurant?.ownerId
+        ? getCachedOwnerEffectivePlan(cached.restaurant.ownerId, restaurantId)
+        : null;
       const hasCompleteCache = Boolean(
         cached.restaurant &&
+          cached.menuDesign !== null &&
+          cachedPlan !== null &&
           (!cached.restaurant.isActive || (cached.menuItems !== null && cached.tables !== null))
       );
 
@@ -10274,6 +10306,22 @@ export function CustomerMenuView({
         setRestaurant(cached.restaurant);
         setMenuItems(cached.menuItems ?? []);
         setTables(cached.tables ?? []);
+        setSavedMenuDesign(cached.menuDesign!);
+        if (cached.menuDefaultTheme) {
+          setSavedMenuDefaultTheme(cached.menuDefaultTheme);
+          cacheMenuDefaultTheme(restaurantId, cached.menuDefaultTheme);
+          onMenuDefaultThemeResolved?.(restaurantId, cached.menuDefaultTheme, false);
+        }
+        setPlanFeatures({
+          loaded: true,
+          planKey: cachedPlan!.planKey,
+          isLifetimePro: cachedPlan!.isLifetimePro,
+          allowLiveServiceCalls: cachedPlan!.plan.features.allowLiveServiceCalls,
+          hidePoweredByBadge: cachedPlan!.plan.features.hidePoweredByBadge,
+          maxTablesPerShop: cachedPlan!.plan.maxTablesPerShop,
+          maxMenuItemsPerShop: cachedPlan!.plan.maxMenuItemsPerShop,
+          isShopAllowedByPlan: cachedPlan!.isShopAllowedByPlan,
+        });
         if (!initialTableCode) {
           if (cached.tables && cached.tables.length > 0) {
             setSelectedTable((prev) => prev || cached.tables![0].code);
@@ -10282,7 +10330,7 @@ export function CustomerMenuView({
           }
         }
         setLoading(false);
-        if (refreshNonce === 0 && cached.isFresh) {
+        if (refreshNonce === 0 && cached.isFresh && cachedPlan!.isFresh) {
           return;
         }
       } else {
@@ -10292,8 +10340,17 @@ export function CustomerMenuView({
       setErrorMsg(null);
       setPausedByRules(false);
       try {
-        const shop = await getRestaurantById(restaurantId);
+        const [shop, initialDesign, initialTheme] = await Promise.all([
+          getRestaurantById(restaurantId),
+          fetchRestaurantMenuDesign(restaurantId),
+          fetchRestaurantMenuTheme(restaurantId),
+        ]);
         if (cancelled) return;
+        setSavedMenuDesign(initialDesign);
+        setSavedMenuDefaultTheme(initialTheme);
+        cacheMenuDefaultTheme(restaurantId, initialTheme);
+        onMenuDefaultThemeResolved?.(restaurantId, initialTheme, false);
+
         if (!shop) {
           setRestaurant(null);
           setLoading(false);
@@ -10301,7 +10358,27 @@ export function CustomerMenuView({
         }
         setRestaurant(shop);
 
+        const planPromise = shop.ownerId
+          ? fetchOwnerEffectivePlan(shop.ownerId, undefined, restaurantId).catch(() => null)
+          : Promise.resolve(null);
+
         if (!shop.isActive) {
+          const resolvedPlan = await planPromise;
+          if (cancelled) return;
+          if (resolvedPlan) {
+            setPlanFeatures({
+              loaded: true,
+              planKey: resolvedPlan.planKey,
+              isLifetimePro: resolvedPlan.isLifetimePro,
+              allowLiveServiceCalls: resolvedPlan.plan.features.allowLiveServiceCalls,
+              hidePoweredByBadge: resolvedPlan.plan.features.hidePoweredByBadge,
+              maxTablesPerShop: resolvedPlan.plan.maxTablesPerShop,
+              maxMenuItemsPerShop: resolvedPlan.plan.maxMenuItemsPerShop,
+              isShopAllowedByPlan: resolvedPlan.isShopAllowedByPlan,
+            });
+          } else {
+            setPlanFeatures((prev) => ({ ...prev, loaded: true }));
+          }
           setMenuItems([]);
           setTables([]);
           if (!initialTableCode) {
@@ -10310,12 +10387,27 @@ export function CustomerMenuView({
           return;
         }
 
-        const [items, shopTables, linkDoc] = await Promise.all([
+        const [items, shopTables, linkDoc, resolvedPlan] = await Promise.all([
           fetchPublicMenuItems(restaurantId),
           fetchPublicTables(restaurantId),
           onlineLinkId ? getPublicOrderLink(restaurantId, onlineLinkId).catch(() => null) : Promise.resolve(null),
+          planPromise,
         ]);
         if (cancelled) return;
+        if (resolvedPlan) {
+          setPlanFeatures({
+            loaded: true,
+            planKey: resolvedPlan.planKey,
+            isLifetimePro: resolvedPlan.isLifetimePro,
+            allowLiveServiceCalls: resolvedPlan.plan.features.allowLiveServiceCalls,
+            hidePoweredByBadge: resolvedPlan.plan.features.hidePoweredByBadge,
+            maxTablesPerShop: resolvedPlan.plan.maxTablesPerShop,
+            maxMenuItemsPerShop: resolvedPlan.plan.maxMenuItemsPerShop,
+            isShopAllowedByPlan: resolvedPlan.isShopAllowedByPlan,
+          });
+        } else {
+          setPlanFeatures((prev) => ({ ...prev, loaded: true }));
+        }
         setMenuItems(items);
         setTables(shopTables);
         if (onlineLinkId) {
@@ -10352,7 +10444,7 @@ export function CustomerMenuView({
     return () => {
       cancelled = true;
     };
-  }, [restaurantId, initialTableCode, onlineLinkId, refreshNonce]);
+  }, [restaurantId, initialTableCode, onlineLinkId, refreshNonce, onMenuDefaultThemeResolved]);
 
   useEffect(() => {
     if (!onlineLinkId) return;
@@ -10382,7 +10474,9 @@ export function CustomerMenuView({
 
   const restaurantOwnerId = restaurant?.ownerId ?? null;
   useEffect(() => {
-    if (!restaurantOwnerId) return;
+    if (!restaurantOwnerId || loading) return;
+    const cached = getCachedOwnerEffectivePlan(restaurantOwnerId, restaurantId);
+    if (cached?.isFresh) return;
     let active = true;
     void fetchOwnerEffectivePlan(restaurantOwnerId, undefined, restaurantId)
       .then(({ plan, planKey, isLifetimePro, isShopAllowedByPlan }) => {
@@ -10405,7 +10499,7 @@ export function CustomerMenuView({
     return () => {
       active = false;
     };
-  }, [restaurantOwnerId, restaurantId]);
+  }, [restaurantOwnerId, restaurantId, loading]);
 
   useEffect(() => {
     const unsub = subscribeToRestaurantMenuDesign(
@@ -11569,6 +11663,7 @@ export function CustomerMenuView({
                       <button
                         type="button"
                         onClick={async () => {
+                          prewarmSharePreview(restaurant.id);
                           const ok = await copyTextToClipboard(shareUrl);
                           if (!ok) return;
                           setCopiedMenuLink(true);

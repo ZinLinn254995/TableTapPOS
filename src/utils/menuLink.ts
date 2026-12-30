@@ -46,3 +46,34 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+const prewarmedShops = new Set<string>();
+
+export function prewarmSharePreview(
+  restaurantId: string,
+  options?: { onlineLinkId?: string; tableCode?: string }
+): void {
+  if (typeof window === 'undefined' || !restaurantId) return;
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') return;
+
+  const key = `${restaurantId}:${options?.onlineLinkId || ''}:${options?.tableCode || ''}`;
+  if (prewarmedShops.has(key)) return;
+  prewarmedShops.add(key);
+
+  const params = new URLSearchParams();
+  params.set('shop', restaurantId);
+  if (options?.onlineLinkId) {
+    params.set('online', options.onlineLinkId.trim());
+  } else if (options?.tableCode && options.tableCode.trim()) {
+    params.set('table', options.tableCode.trim());
+  }
+
+  void fetch(`/api/preview?${params.toString()}`, {
+    method: 'GET',
+    cache: 'no-store',
+    keepalive: true,
+  }).catch(() => {
+    prewarmedShops.delete(key);
+  });
+}

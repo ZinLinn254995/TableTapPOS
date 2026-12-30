@@ -34,7 +34,7 @@ import {
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
 import { CreatableSelectField } from './CreatableSelectField';
-import { buildTableMenuUrl, copyTextToClipboard } from '../utils/menuLink';
+import { buildTableMenuUrl, copyTextToClipboard, prewarmSharePreview } from '../utils/menuLink';
 
 interface OwnerTablesQrPanelProps {
   restaurant: Restaurant;
@@ -155,6 +155,7 @@ export function OwnerTablesQrPanel({
 
   async function handleCopyTableLink(tableCode: string, source: 'modal' | string) {
     const url = buildTableUrl(tableCode);
+    prewarmSharePreview(restaurant.id, { tableCode });
     const ok = await copyTextToClipboard(url);
     if (!ok) return;
     if (source === 'modal') {

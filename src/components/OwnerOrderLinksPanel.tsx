@@ -31,7 +31,7 @@ import {
   updateOrderLink,
 } from '../services/firestoreService';
 import { BottomSheet } from './BottomSheet';
-import { buildOnlineOrderUrl, copyTextToClipboard } from '../utils/menuLink';
+import { buildOnlineOrderUrl, copyTextToClipboard, prewarmSharePreview } from '../utils/menuLink';
 
 interface OwnerOrderLinksPanelProps {
   restaurant: Restaurant;
@@ -268,6 +268,7 @@ export function OwnerOrderLinksPanel({
 
   async function handleCopyLink(link: OrderLink) {
     const url = buildOnlineOrderUrl(restaurant.id, link.id);
+    prewarmSharePreview(restaurant.id, { onlineLinkId: link.id });
     const ok = await copyTextToClipboard(url);
     if (!ok) return;
     setCopiedId(link.id);
@@ -280,6 +281,7 @@ export function OwnerOrderLinksPanel({
 
   async function handleShareLink(link: OrderLink) {
     const url = buildOnlineOrderUrl(restaurant.id, link.id);
+    prewarmSharePreview(restaurant.id, { onlineLinkId: link.id });
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({

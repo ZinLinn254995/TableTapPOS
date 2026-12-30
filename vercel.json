@@ -37,7 +37,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(facebookexternalhit|FacebookExternalHit|Facebot|facebot|meta-externalagent|meta-externalfetcher|TelegramBot|Twitterbot|WhatsApp|Viber|Slackbot|Discordbot|LinkedInBot|Pinterest|SkypeUriPreview|Googlebot|bingbot|Applebot|vkShare|Iframely).*"
+          "value": ".*(facebookexternalhit|FacebookExternalHit|Facebot|facebot|facebookcatalog|FacebookCatalog|facebookplatform|FacebookPlatform|meta-externalagent|Meta-ExternalAgent|meta-externalfetcher|Meta-ExternalFetcher|TelegramBot|Twitterbot|WhatsApp|whatsapp|Viber|Slackbot|Discordbot|LinkedInBot|Pinterest|SkypeUriPreview|Googlebot|bingbot|Applebot|vkShare|Iframely|Line|Zalo).*"
         }
       ],
       "dest": "/api/preview"

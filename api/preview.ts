@@ -20,12 +20,25 @@ interface FirestoreDocumentResponse {
   fields?: Record<string, FirestoreStringValue | undefined>;
 }
 
-const DEFAULT_HOST = 'tablettappos.vercel.app';
+const DEFAULT_HOST = 'tabletappos.vercel.app';
 const DEFAULT_PROJECT_ID = 'gen-lang-client-0615205997';
 const DEFAULT_DATABASE_ID = 'ai-studio-95652cfb-f90d-4a82-b0ad-45cb1fb74f4f';
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const SAFE_HOST_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
-const FETCH_TIMEOUT_MS = 3500;
+const FETCH_TIMEOUT_MS = 2200;
+const SHOP_PREVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
+const SHOP_PREVIEW_CACHE_MAX = 200;
+
+interface CachedShopPreview {
+  name: string;
+  tagline: string;
+  cuisine: string;
+  city: string;
+  coverImage: string;
+  isActive: boolean;
+}
+
+const shopPreviewCache = new Map<string, { data: CachedShopPreview; cachedAt: number }>();
 
 function readEnv(key: string): string | undefined {
   const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
@@ -105,7 +118,7 @@ function resolvePreviewImage(
 
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     const url = `${origin}${trimmed}`;
-    return { url, width: '1200', height: '630', type: inferImageType(url) };
+    return { url, width: '', height: '', type: inferImageType(url) };
   }
 
   try {
@@ -115,7 +128,7 @@ function resolvePreviewImage(
       !isBlockedHostname(parsed.hostname)
     ) {
       const url = parsed.toString();
-      return { url, width: '1200', height: '630', type: inferImageType(url) };
+      return { url, width: '', height: '', type: inferImageType(url) };
     }
   } catch {
     return fallback;
@@ -134,14 +147,13 @@ function resolveOrigin(req: PreviewRequest): string {
   return `${proto}://${safeHost}`;
 }
 
-async function fetchPublicShop(shopId: string): Promise<{
-  name: string;
-  tagline: string;
-  cuisine: string;
-  city: string;
-  coverImage: string;
-  isActive: boolean;
-} | null> {
+async function fetchPublicShop(shopId: string): Promise<CachedShopPreview | null> {
+  const now = Date.now();
+  const cached = shopPreviewCache.get(shopId);
+  if (cached && now - cached.cachedAt < SHOP_PREVIEW_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
   const projectId = readEnv('FIREBASE_PROJECT_ID') || DEFAULT_PROJECT_ID;
   const databaseId = readEnv('FIREBASE_DATABASE_ID') || DEFAULT_DATABASE_ID;
 
@@ -149,9 +161,20 @@ async function fetchPublicShop(shopId: string): Promise<{
     return null;
   }
 
+  const fieldMask = [
+    'name',
+    'tagline',
+    'cuisine',
+    'city',
+    'coverImage',
+    'isActive',
+  ]
+    .map((f) => `mask.fieldPaths=${encodeURIComponent(f)}`)
+    .join('&');
+
   const endpoint =
     `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}` +
-    `/databases/${encodeURIComponent(databaseId)}/documents/restaurants/${encodeURIComponent(shopId)}`;
+    `/databases/${encodeURIComponent(databaseId)}/documents/restaurants/${encodeURIComponent(shopId)}?${fieldMask}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -162,7 +185,7 @@ async function fetchPublicShop(shopId: string): Promise<{
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) return cached?.data ?? null;
 
     const doc = (await response.json()) as FirestoreDocumentResponse;
     const fields = doc?.fields;
@@ -171,7 +194,7 @@ async function fetchPublicShop(shopId: string): Promise<{
     const name = fields.name?.stringValue?.trim() ?? '';
     if (!name) return null;
 
-    return {
+    const shop: CachedShopPreview = {
       name,
       tagline: fields.tagline?.stringValue?.trim() ?? '',
       cuisine: fields.cuisine?.stringValue?.trim() ?? '',
@@ -179,8 +202,15 @@ async function fetchPublicShop(shopId: string): Promise<{
       coverImage: fields.coverImage?.stringValue?.trim() ?? '',
       isActive: fields.isActive?.booleanValue !== false,
     };
+
+    if (shopPreviewCache.size >= SHOP_PREVIEW_CACHE_MAX) {
+      const oldestKey = shopPreviewCache.keys().next().value;
+      if (oldestKey) shopPreviewCache.delete(oldestKey);
+    }
+    shopPreviewCache.set(shopId, { data: shop, cachedAt: now });
+    return shop;
   } catch {
-    return null;
+    return cached?.data ?? null;
   } finally {
     clearTimeout(timer);
   }
@@ -269,8 +299,8 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
     <meta property="og:image" content="${safeImgUrl}" />
     ${image.url.startsWith('https://') ? `<meta property="og:image:secure_url" content="${safeImgUrl}" />` : ''}
     <meta property="og:image:type" content="${escapeHtml(image.type)}" />
-    <meta property="og:image:width" content="${escapeHtml(image.width)}" />
-    <meta property="og:image:height" content="${escapeHtml(image.height)}" />
+    ${image.width ? `<meta property="og:image:width" content="${escapeHtml(image.width)}" />` : ''}
+    ${image.height ? `<meta property="og:image:height" content="${escapeHtml(image.height)}" />` : ''}
     <meta property="og:image:alt" content="${safeImgAlt}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${safeTitle}" />
@@ -288,6 +318,11 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
 
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  res.setHeader('Vary', 'User-Agent');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=86400');
+  if ((req.method || 'GET').toUpperCase() === 'HEAD') {
+    res.end();
+    return;
+  }
   res.end(html);
 }

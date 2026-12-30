@@ -272,11 +272,44 @@ const restaurantCache = new Map<string, CacheEntry<Restaurant>>();
 const menuItemsCache = new Map<string, CacheEntry<MenuItem[]>>();
 const ownerTablesCache = new Map<string, CacheEntry<DiningTable[]>>();
 const publicTablesCache = new Map<string, CacheEntry<DiningTable[]>>();
+const menuDesignCache = new Map<string, CacheEntry<MenuDesignId>>();
+const menuThemeCache = new Map<string, CacheEntry<MenuDefaultTheme>>();
+const ownerEffectivePlanCache = new Map<
+  string,
+  CacheEntry<{
+    plan: PlanConfig;
+    planKey: PlanKey;
+    isLifetimePro: boolean;
+    isShopAllowedByPlan: boolean;
+  }>
+>();
+
+export function getCachedOwnerEffectivePlan(
+  ownerId: string,
+  restaurantId?: string
+): {
+  plan: PlanConfig;
+  planKey: PlanKey;
+  isLifetimePro: boolean;
+  isShopAllowedByPlan: boolean;
+  isFresh: boolean;
+} | null {
+  if (!ownerId) return null;
+  const key = `${ownerId}:${restaurantId || ''}`;
+  const entry = ownerEffectivePlanCache.get(key);
+  if (!entry) return null;
+  return {
+    ...entry.data,
+    isFresh: Date.now() - entry.fetchedAt < SHOP_CACHE_FRESH_MS,
+  };
+}
 
 export function getCachedShopBundle(restaurantId: string): {
   restaurant: Restaurant | null;
   menuItems: MenuItem[] | null;
   tables: DiningTable[] | null;
+  menuDesign: MenuDesignId | null;
+  menuDefaultTheme: MenuDefaultTheme | null;
   isFresh: boolean;
 } {
   const now = Date.now();
@@ -284,6 +317,8 @@ export function getCachedShopBundle(restaurantId: string): {
   const mEntry = menuItemsCache.get(restaurantId);
   const pubTEntry = publicTablesCache.get(restaurantId);
   const ownTEntry = ownerTablesCache.get(restaurantId);
+  const dEntry = menuDesignCache.get(restaurantId);
+  const thEntry = menuThemeCache.get(restaurantId);
 
   const tables = pubTEntry
     ? pubTEntry.data
@@ -296,6 +331,8 @@ export function getCachedShopBundle(restaurantId: string): {
   const isFresh = Boolean(
     rEntry &&
       now - rEntry.fetchedAt < SHOP_CACHE_FRESH_MS &&
+      dEntry &&
+      now - dEntry.fetchedAt < SHOP_CACHE_FRESH_MS &&
       (!rEntry.data.isActive ||
         (mEntry &&
           now - mEntry.fetchedAt < SHOP_CACHE_FRESH_MS &&
@@ -307,6 +344,8 @@ export function getCachedShopBundle(restaurantId: string): {
     restaurant: rEntry?.data ?? null,
     menuItems: mEntry?.data ?? null,
     tables,
+    menuDesign: dEntry?.data ?? null,
+    menuDefaultTheme: thEntry?.data ?? null,
     isFresh,
   };
 }
@@ -505,6 +544,22 @@ export function isSystemOrderLinkDocId(docId: string): boolean {
   );
 }
 
+export async function fetchRestaurantMenuDesign(restaurantId: string): Promise<MenuDesignId> {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId)) {
+    return 'classic';
+  }
+  try {
+    const snap = await getDoc(
+      doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_DESIGN_LINK_ID)
+    );
+    const designId = snap.exists() ? normalizeMenuDesignId(snap.data()?.label) : 'classic';
+    menuDesignCache.set(restaurantId, { data: designId, fetchedAt: Date.now() });
+    return designId;
+  } catch {
+    return menuDesignCache.get(restaurantId)?.data ?? 'classic';
+  }
+}
+
 export function subscribeToRestaurantMenuDesign(
   restaurantId: string,
   onData: (designId: MenuDesignId) => void,
@@ -517,6 +572,7 @@ export function subscribeToRestaurantMenuDesign(
     doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_DESIGN_LINK_ID),
     (snap) => {
       const designId = snap.exists() ? normalizeMenuDesignId(snap.data()?.label) : 'classic';
+      menuDesignCache.set(restaurantId, { data: designId, fetchedAt: Date.now() });
       onData(designId);
     },
     (err) => {
@@ -553,9 +609,26 @@ export async function saveRestaurantMenuDesign(
         updatedAt: serverTimestamp(),
       });
     }
+    menuDesignCache.set(restaurantId, { data: safeDesign, fetchedAt: Date.now() });
     return safeDesign;
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchRestaurantMenuTheme(restaurantId: string): Promise<MenuDefaultTheme> {
+  if (!BLUEPRINT_LIMITS.ID_PATTERN.test(restaurantId)) {
+    return 'light';
+  }
+  try {
+    const snap = await getDoc(
+      doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_THEME_LINK_ID)
+    );
+    const defaultTheme = snap.exists() ? normalizeMenuDefaultTheme(snap.data()?.label) : 'light';
+    menuThemeCache.set(restaurantId, { data: defaultTheme, fetchedAt: Date.now() });
+    return defaultTheme;
+  } catch {
+    return menuThemeCache.get(restaurantId)?.data ?? 'light';
   }
 }
 
@@ -571,6 +644,7 @@ export function subscribeToRestaurantMenuTheme(
     doc(db, 'restaurants', restaurantId, 'orderLinks', MENU_THEME_LINK_ID),
     (snap) => {
       const defaultTheme = snap.exists() ? normalizeMenuDefaultTheme(snap.data()?.label) : 'light';
+      menuThemeCache.set(restaurantId, { data: defaultTheme, fetchedAt: Date.now() });
       onData(defaultTheme);
     },
     (err) => {
@@ -4609,12 +4683,17 @@ export async function fetchOwnerEffectivePlan(
     const isLifetimePro = effectivePlan === 'pro' && newestSub?.expiresAtMs === null;
     const activePlan = effectivePlan === 'pro' ? resolvedPlans.pro : resolvedPlans.free;
     const isShopAllowedByPlan = await resolveShopAllowance(activePlan);
-    return {
+    const result = {
       plan: activePlan,
       planKey: effectivePlan,
       isLifetimePro,
       isShopAllowedByPlan,
     };
+    ownerEffectivePlanCache.set(`${ownerId}:${restaurantId || ''}`, {
+      data: result,
+      fetchedAt: Date.now(),
+    });
+    return result;
   } catch {
     const isShopAllowedByPlan = await resolveShopAllowance(resolvedPlans.free);
     return {
