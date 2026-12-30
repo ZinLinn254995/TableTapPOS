@@ -351,7 +351,10 @@ service cloud.firestore {
             && incoming().lastActiveAt == request.time
           )
         );
-      allow delete: if false;
+      allow delete: if isVerified()
+        && isValidId(ownerId)
+        && isAdmin()
+        && ownerId != request.auth.uid;
     }
 
     // 2. Public Restaurant Storefronts
@@ -381,10 +384,11 @@ service cloud.firestore {
         );
       allow delete: if isVerified()
         && isValidId(restaurantId)
+        && restaurantId != 'sys-sarpwe-platform'
         && (
           isSupportChatRoomId(restaurantId)
             ? isAdmin()
-            : existing().ownerId == request.auth.uid
+            : (existing().ownerId == request.auth.uid || isAdmin())
         );
 
       // 3. Menu Items Subcollection (Master Gate checks parent restaurant)
@@ -429,7 +433,7 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(itemId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
       }
 
       // 4. Dining Tables Subcollection (Master Gate checks parent restaurant)
@@ -470,7 +474,7 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(tableId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
       }
 
       // 4b. Online Customer Ordering Links Subcollection (Single-doc public get by unguessable ID; owner/admin list & owner-only write)
@@ -511,7 +515,7 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(linkId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
       }
 
       // 4c. Saved Delivery Riders Subcollection (Owner/Admin read & owner-only write)
@@ -548,7 +552,7 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(riderId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
       }
 
       // 4d. Shop Expenses Subcollection (Owner/Admin read & owner-only write)
@@ -587,7 +591,7 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(expenseId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
       }
 
       // 5. Owner Orders & Owner History Subcollection (Independent of Customer History)
@@ -655,10 +659,11 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(orderId)
+          && !(restaurantId == 'sys-sarpwe-platform' && orderId == 'plan-config-v1')
           && (
             isSupportChatRoomId(restaurantId)
               ? isAdmin()
-              : (existing().status in ['paid', 'cancelled'] && isRestaurantOwner(restaurantId))
+              : (isAdmin() || (existing().status in ['paid', 'cancelled'] && isRestaurantOwner(restaurantId)))
           );
       }
 
@@ -730,7 +735,7 @@ service cloud.firestore {
           && (
             isSupportChatRoomId(restaurantId)
               ? isAdmin()
-              : isRestaurantOwner(restaurantId)
+              : (isRestaurantOwner(restaurantId) || isAdmin())
           );
       }
 
@@ -741,13 +746,14 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             isRestaurantOwner(restaurantId)
+            || isAdmin()
             || (getRestaurant(restaurantId).data.isActive == true && (resource == null || existing().restaurantId == restaurantId))
           );
         allow list: if isValidId(restaurantId)
           && exists(/databases/$(database)/documents/restaurants/$(restaurantId))
           && (
             (resource.data.restaurantId == restaurantId && getRestaurant(restaurantId).data.isActive == true)
-            || (isVerified() && resource.data.restaurantId == restaurantId && isRestaurantOwner(restaurantId))
+            || (isVerified() && resource.data.restaurantId == restaurantId && (isRestaurantOwner(restaurantId) || isAdmin()))
           );
         allow create: if isValidId(restaurantId)
           && isValidId(requestId)
@@ -777,7 +783,7 @@ service cloud.firestore {
         allow delete: if isVerified()
           && isValidId(restaurantId)
           && isValidId(requestId)
-          && isRestaurantOwner(restaurantId);
+          && (isRestaurantOwner(restaurantId) || isAdmin());
       }
     }
 
@@ -801,7 +807,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt']);
       allow delete: if isVerified()
         && isValidId(imageId)
-        && existing().ownerId == request.auth.uid;
+        && (existing().ownerId == request.auth.uid || isAdmin());
     }
 
     // 9. Immutable Policy & Legal Consent Audit Trail (Append-only, server-timestamped)

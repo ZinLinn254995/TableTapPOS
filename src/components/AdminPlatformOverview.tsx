@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  AlertTriangle,
   Bell,
   Bike,
   CalendarClock,
@@ -20,6 +21,7 @@ import {
   ShoppingBag,
   Store,
   Sun,
+  Trash2,
   Users,
   UtensilsCrossed,
   Wallet,
@@ -281,6 +283,7 @@ interface AdminOverviewTabProps {
   totals: AdminPlatformTotals | null;
   metricsLoading: boolean;
   onSelectUser: (u: AdminUserSummary) => void;
+  onViewMenu?: (u: AdminUserSummary, shopId?: string) => void;
   onFilterUsersBy: (filter: {
     userFilter?: 'all' | 'pro' | 'free' | 'admins' | 'suspended';
     activityFilter?: ActivityBucket | 'all' | 'active_24h' | 'active_7d';
@@ -293,6 +296,7 @@ export function AdminOverviewTab({
   totals,
   metricsLoading,
   onSelectUser,
+  onViewMenu,
   onFilterUsersBy,
 }: AdminOverviewTabProps) {
   const [shopSearch, setShopSearch] = useState('');
@@ -451,6 +455,23 @@ export function AdminOverviewTab({
               );
             })}
           </div>
+
+          {totals.usersInactive > 0 && (
+            <button
+              type="button"
+              onClick={() => onFilterUsersBy({ activityFilter: 'inactive' })}
+              className="w-full h-8 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+            >
+              <span className="flex items-center gap-1.5">
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Review {totals.usersInactive} inactive (&gt;30d) account
+                  {totals.usersInactive === 1 ? '' : 's'} · Free only
+                </span>
+              </span>
+              <span className="font-mono text-[10px]">Manual cleanup →</span>
+            </button>
+          )}
         </div>
 
         {/* Setup Completeness + Plan & Compliance Watchlist */}
@@ -763,6 +784,9 @@ export function AdminOverviewTab({
                   <th className="px-3 py-2 whitespace-nowrap text-right border-l border-[#EFECE6] dark:border-white/[0.06]">
                     Last Active
                   </th>
+                  {onViewMenu && (
+                    <th className="px-3 py-2 whitespace-nowrap text-right">Menu</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EFECE6] dark:divide-white/[0.06] text-xs">
@@ -845,6 +869,24 @@ export function AdminOverviewTab({
                       <td className="px-3 py-2.5 whitespace-nowrap text-right font-mono text-[11px] text-[#646873] dark:text-[#9499A6] border-l border-[#EFECE6] dark:border-white/[0.06]">
                         {formatRelativeTime(s.lastActivityMs)}
                       </td>
+                      {onViewMenu && (
+                        <td className="px-3 py-2.5 whitespace-nowrap text-right">
+                          {owner && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onViewMenu(owner, s.shopId);
+                              }}
+                              title="View menu (Read-Only)"
+                              className="h-7 px-2 inline-flex items-center gap-1 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/45 border border-[#E5E3DC] dark:border-white/[0.08] text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] cursor-pointer"
+                            >
+                              <UtensilsCrossed className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span>View</span>
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -868,6 +910,8 @@ interface AdminUserDetailSheetProps {
   onClose: () => void;
   onManagePlan: (u: AdminUserSummary) => void;
   onOpenChat?: (uid: string) => void;
+  onRequestDelete?: (u: AdminUserSummary) => void;
+  onViewMenu?: (u: AdminUserSummary, shopId: string) => void;
 }
 
 export function AdminUserDetailSheet({
@@ -876,6 +920,8 @@ export function AdminUserDetailSheet({
   onClose,
   onManagePlan,
   onOpenChat,
+  onRequestDelete,
+  onViewMenu,
 }: AdminUserDetailSheetProps) {
   return (
     <BottomSheet
@@ -1047,9 +1093,25 @@ export function AdminUserDetailSheet({
                           {s.menuDefaultTheme ? ` (${s.menuDefaultTheme})` : ''}
                         </p>
                       </div>
-                      <span className="font-mono text-[10px] text-[#646873] dark:text-[#9499A6]">
-                        {formatRelativeTime(s.lastActivityMs)}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono text-[10px] text-[#646873] dark:text-[#9499A6]">
+                          {formatRelativeTime(s.lastActivityMs)}
+                        </span>
+                        {onViewMenu && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const owner = userSummary;
+                              onClose();
+                              onViewMenu(owner, s.shopId);
+                            }}
+                            className="h-7 px-2.5 rounded-lg bg-[#F5F4F0] dark:bg-[#1B1F29] hover:border-amber-500/45 border border-[#E5E3DC] dark:border-white/[0.08] text-[11px] font-bold text-[#141720] dark:text-[#F5F3EE] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <UtensilsCrossed className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>View Menu</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
@@ -1109,28 +1171,306 @@ export function AdminUserDetailSheet({
             </div>
           </div>
 
-          <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-end gap-2 shrink-0">
-            {onOpenChat && (
+          <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-between gap-2 shrink-0">
+            <div>
+              {onRequestDelete && !userSummary.hasAdminAccess && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = userSummary;
+                    onClose();
+                    onRequestDelete(target);
+                  }}
+                  className="h-9 px-3 text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {onOpenChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenChat(userSummary.uid);
+                  }}
+                  className="h-9 px-3.5 text-xs font-bold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl cursor-pointer"
+                >
+                  Open Chat
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   onClose();
-                  onOpenChat(userSummary.uid);
+                  onManagePlan(userSummary);
                 }}
-                className="h-9 px-3.5 text-xs font-bold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-amber-500/45 rounded-xl cursor-pointer"
+                className="h-9 px-4 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl cursor-pointer"
               >
-                Open Chat
+                Manage Plan
               </button>
-            )}
+            </div>
+          </div>
+        </>
+      )}
+    </BottomSheet>
+  );
+}
+
+interface AdminDeleteAccountSheetProps {
+  targets: AdminUserSummary[];
+  metricsByUserId: Record<string, AdminUserMetrics>;
+  deleting: boolean;
+  progressLabel: string | null;
+  errorMsg: string | null;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+export function AdminDeleteAccountSheet({
+  targets,
+  metricsByUserId,
+  deleting,
+  progressLabel,
+  errorMsg,
+  onClose,
+  onConfirm,
+}: AdminDeleteAccountSheetProps) {
+  const [confirmText, setConfirmText] = useState('');
+  const isOpen = targets.length > 0;
+  const requiredWord = 'DELETE';
+  const canConfirm = confirmText.trim().toUpperCase() === requiredWord && !deleting;
+
+  const summary = useMemo(() => {
+    let shops = 0;
+    let menus = 0;
+    let tables = 0;
+    let links = 0;
+    let orders = 0;
+    let images = 0;
+    let activeRecentCount = 0;
+    let expiredProCount = 0;
+
+    for (const u of targets) {
+      const m = metricsByUserId[u.uid];
+      if (u.plan === 'pro' && u.isExpired) expiredProCount += 1;
+      if (m) {
+        shops += m.shopsTotal;
+        menus += m.menuTotal;
+        tables += m.tablesTotal;
+        links += m.linksTotal;
+        orders += m.ordersTotal;
+        images += m.galleryImagesCount + m.rootGalleryImagesCount;
+        if (
+          m.activityBucket === 'online' ||
+          m.activityBucket === 'today' ||
+          m.activityBucket === 'week' ||
+          m.activityBucket === 'month'
+        ) {
+          activeRecentCount += 1;
+        }
+      } else {
+        shops += u.shops.length;
+      }
+    }
+
+    return { shops, menus, tables, links, orders, images, activeRecentCount, expiredProCount };
+  }, [targets, metricsByUserId]);
+
+  const handleClose = () => {
+    if (deleting) return;
+    setConfirmText('');
+    onClose();
+  };
+
+  return (
+    <BottomSheet
+      open={isOpen}
+      onClose={handleClose}
+      maxWidthClass="sm:max-w-lg"
+      handleStyle="bar"
+      ariaLabel="Confirm Permanent Account Deletion"
+    >
+      {isOpen && (
+        <>
+          <div
+            data-sheet-drag-handle="true"
+            className="px-5 py-3.5 border-b border-[#EFECE6] dark:border-white/[0.06] flex items-center justify-between gap-3 shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+          >
+            <div className="min-w-0 flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                  {targets.length === 1
+                    ? 'Delete Inactive Free Account'
+                    : `Delete ${targets.length} Inactive Free Accounts`}
+                </h3>
+                <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                  Free accounts only (30d+ inactive) · Same Gmail can re-register fresh
+                </p>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onManagePlan(userSummary);
-              }}
-              className="h-9 px-4 text-xs font-bold text-[#0B0D11] bg-amber-500 hover:bg-amber-400 rounded-xl cursor-pointer"
+              disabled={deleting}
+              onClick={handleClose}
+              aria-label="Close"
+              className="w-9 h-9 rounded-xl bg-[#ECEAE3] dark:bg-[#1B1F29] hover:bg-[#E2DFD5] text-[#141720] dark:text-[#F5F3EE] flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
             >
-              Manage Plan
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
+            {/* Caution badges if deleting expired-Pro (now Free) or recently active accounts */}
+            {(summary.activeRecentCount > 0 || summary.expiredProCount > 0) && (
+              <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-500/35 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                <p className="font-bold flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Double-check before deleting</span>
+                </p>
+                {summary.activeRecentCount > 0 && (
+                  <p>
+                    • <b>{summary.activeRecentCount}</b> selected account
+                    {summary.activeRecentCount === 1 ? ' was' : 's were'} active within the last 30 days.
+                  </p>
+                )}
+                {summary.expiredProCount > 0 && (
+                  <p>
+                    • <b>{summary.expiredProCount}</b> selected account
+                    {summary.expiredProCount === 1 ? ' was' : 's were'} previously Pro (now expired and reverted to Free).
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Account list preview */}
+            <div className="max-h-36 overflow-y-auto rounded-xl border border-[#E5E3DC] dark:border-white/[0.08] divide-y divide-[#EFECE6] dark:divide-white/[0.06] bg-[#FAF9F6] dark:bg-[#1B1F29]/50">
+              {targets.map((u) => {
+                const m = metricsByUserId[u.uid];
+                return (
+                  <div
+                    key={u.uid}
+                    className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#141720] dark:text-[#F5F3EE] truncate">
+                        {u.displayName || 'Pending Sign-In'}
+                      </p>
+                      <p className="text-[11px] text-[#646873] dark:text-[#9499A6] truncate">
+                        {u.email || u.uid}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {m && (
+                        <ActivityStatusBadge
+                          bucket={m.activityBucket}
+                          lastActiveMs={m.lastActiveAtMs}
+                          compact
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Data impact grid */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+              {[
+                { label: 'Shops', val: summary.shops },
+                { label: 'Menus', val: summary.menus },
+                { label: 'Links', val: summary.links },
+                { label: 'Tables', val: summary.tables },
+                { label: 'Orders', val: summary.orders },
+                { label: 'Uploads', val: summary.images },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="p-2 rounded-xl bg-rose-500/8 border border-rose-500/20"
+                >
+                  <p className="font-mono text-sm font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">
+                    {item.val}
+                  </p>
+                  <p className="text-[10px] font-semibold text-[#646873] dark:text-[#9499A6]">
+                    {item.label}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-[#646873] dark:text-[#9499A6] space-y-1 leading-relaxed">
+              <p>
+                Only <b>Free Plan</b> accounts inactive for 30+ days are eligible (active Pro &amp;
+                Lifetime accounts are protected). This permanently removes owner profiles,
+                subscription records, shops, menus, tables, online order links, orders, riders,
+                expenses, uploaded gallery images, and support chat threads from Firestore.
+              </p>
+              <p>
+                Deleted users can <b>sign back in anytime with the same Gmail</b> to open a brand-new
+                Free account. Immutable legal consent audit logs (<code className="font-mono">policyConsentLogs</code>) remain append-only.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#141720] dark:text-[#F5F3EE]">
+                Type <span className="font-mono text-rose-600 dark:text-rose-400">DELETE</span> to
+                confirm permanent removal
+              </label>
+              <input
+                type="text"
+                value={confirmText}
+                disabled={deleting}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="Type DELETE"
+                autoComplete="off"
+                className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.12] focus:outline-none focus:border-rose-500 font-mono text-sm font-bold text-[#141720] dark:text-[#F5F3EE]"
+              />
+            </div>
+
+            {progressLabel && (
+              <div className="p-2.5 rounded-xl bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] text-xs font-mono text-[#141720] dark:text-[#F5F3EE]">
+                {progressLabel}
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-700 dark:text-rose-300">
+                {errorMsg}
+              </div>
+            )}
+          </div>
+
+          <div className="px-5 py-3.5 pb-safe border-t border-[#EFECE6] dark:border-white/[0.06] bg-[#F5F4F0] dark:bg-[#0B0D11] flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleClose}
+              className="h-9 px-4 text-xs font-bold bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-xl cursor-pointer disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!canConfirm}
+              onClick={() => {
+                setConfirmText('');
+                onConfirm();
+              }}
+              className="h-9 px-4 text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 disabled:bg-rose-600/40 disabled:cursor-not-allowed rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>
+                {deleting
+                  ? 'Deleting...'
+                  : targets.length === 1
+                    ? 'Delete Permanently'
+                    : `Delete ${targets.length} Accounts`}
+              </span>
             </button>
           </div>
         </>

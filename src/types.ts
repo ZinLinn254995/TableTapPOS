@@ -1830,7 +1830,18 @@ export interface UserSubscription {
   updatedAtMs: number;
 }
 
-export const CURRENT_POLICY_VERSION = '2026-12';
+export const CURRENT_POLICY_VERSION = '2026-12-v3';
+
+export interface AdminDeleteAccountResult {
+  uid: string;
+  deletedShops: number;
+  deletedSubDocs: number;
+  deletedGalleryImages: number;
+  deletedChatRoom: boolean;
+  deletedSystemDocs: number;
+  deletedOwnerProfile: boolean;
+  warnings: string[];
+}
 
 export type PolicyLanguage = 'my' | 'en' | 'th';
 export type PolicyAcceptanceSource = 'pre_auth_landing' | 'post_auth_gate' | 'reconsent_update';

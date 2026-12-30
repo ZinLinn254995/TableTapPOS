@@ -39,6 +39,7 @@ import {
   SAMPLE_MENU_ITEMS,
   SAMPLE_TABLES,
   type ActivityBucket,
+  type AdminDeleteAccountResult,
   type AdminGrantRecord,
   type AdminPlatformTotals,
   type AdminShopStats,
@@ -5832,6 +5833,300 @@ export async function fetchAdminPlatformMetrics(
       warnings: Array.from(warningsSet),
       loadedAtMs: nowMs,
     },
+  };
+}
+
+/**
+ * Permanently removes an inactive Free-plan non-admin user's Firestore data on manual Admin action:
+ * - Strictly refuses active Pro / Lifetime accounts (only effectivePlan === 'free' allowed)
+ * - All owned non-system restaurants + subcollections (menuItems, tables, orderLinks, riders, expenses, customerHistory, serviceRequests, orders incl. GAL-/SRV-/HID-/settings)
+ * - Root /galleryImages owned by the user
+ * - Support chat room (sys-chat-{uid}) and its messages
+ * - System subscription/profile/policy mirror docs inside sys-sarpwe-platform/orders and co-admin vaults
+ * - Updates user-index-v1 to remove the UID
+ * - Private /owners/{uid} profile
+ * Same Gmail can immediately sign back in to open a fresh Free account (owners/{uid} and user-{uid} are recreated cleanly).
+ * Note: Immutable policyConsentLogs remain append-only for audit compliance.
+ */
+export async function adminDeleteUserAccountData(
+  target: { uid: string; email?: string; shopIds?: string[] },
+  actingAdmin: User
+): Promise<AdminDeleteAccountResult> {
+  const targetUid = (target.uid || '').trim();
+  if (!targetUid || !BLUEPRINT_LIMITS.ID_PATTERN.test(targetUid)) {
+    throw new Error('Invalid user UID.');
+  }
+  if (targetUid === actingAdmin.uid) {
+    throw new Error('You cannot delete your own currently signed-in admin account.');
+  }
+  if (target.email && isAdminEmail(target.email)) {
+    throw new Error('The Primary Admin account cannot be deleted.');
+  }
+
+  const ctx = await fetchVerifiedAdminContext();
+  const hasGrant = ctx.grants.some(
+    (g) =>
+      g.uid === targetUid ||
+      (target.email && g.email && g.email.toLowerCase() === target.email.trim().toLowerCase())
+  );
+  if (hasGrant) {
+    throw new Error('Revoke Admin Access before deleting an administrator account.');
+  }
+
+  // Hard guard: verify target is NOT on an active Pro or Lifetime plan across platform & co-admin vaults
+  const subDocIdCheck = getUserSubDocId(targetUid);
+  let newestSub: UserSubscription | null = null;
+  for (const vaultId of ctx.verifiedVaultIds) {
+    try {
+      const sSnap = await getDoc(doc(db, 'restaurants', vaultId, 'orders', subDocIdCheck));
+      if (sSnap.exists()) {
+        const parsed = parseUserSubOrderData(sSnap.id, sSnap.data());
+        if (parsed && (!newestSub || parsed.updatedAtMs >= newestSub.updatedAtMs)) {
+          newestSub = parsed;
+        }
+      }
+    } catch {
+      // Ignore unreachable co-admin vaults
+    }
+  }
+  if (newestSub) {
+    const { effectivePlan } = resolveEffectivePlanKey(newestSub, Date.now());
+    if (effectivePlan === 'pro') {
+      throw new Error(
+        'Only Free accounts can be deleted. Active Pro and Lifetime accounts are protected.'
+      );
+    }
+  }
+
+  const warnings: string[] = [];
+  let deletedShops = 0;
+  let deletedSubDocs = 0;
+  let deletedGalleryImages = 0;
+  let deletedChatRoom = false;
+  let deletedSystemDocs = 0;
+  let deletedOwnerProfile = false;
+
+  const isPermError = (err: unknown): boolean => {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : String(err);
+    return code === 'permission-denied' || msg.toLowerCase().includes('permission');
+  };
+
+  const wipeSubcollectionBounded = async (
+    restaurantId: string,
+    subName:
+      | 'menuItems'
+      | 'tables'
+      | 'orderLinks'
+      | 'riders'
+      | 'expenses'
+      | 'customerHistory'
+      | 'serviceRequests'
+      | 'orders'
+  ): Promise<number> => {
+    let removed = 0;
+    const colRef = collection(db, 'restaurants', restaurantId, subName);
+    try {
+      while (true) {
+        const snap = await getDocs(
+          query(colRef, where('restaurantId', '==', restaurantId), limit(100))
+        );
+        if (snap.empty) break;
+        await deleteCollectionInBatches(snap.docs);
+        removed += snap.docs.length;
+        if (snap.size < 100) break;
+      }
+    } catch (err) {
+      warnings.push(
+        isPermError(err)
+          ? `Permission denied deleting ${subName} in shop ${restaurantId}. Publish updated firestore.rules.`
+          : `Could not fully clear ${subName} in shop ${restaurantId}.`
+      );
+    }
+    return removed;
+  };
+
+  // 1. Discover all non-system shops owned by this user
+  const shopIds = new Set<string>(
+    (target.shopIds || []).filter(
+      (id) => Boolean(id) && BLUEPRINT_LIMITS.ID_PATTERN.test(id) && !isSystemShopId(id)
+    )
+  );
+  try {
+    const ownedSnap = await getDocs(
+      query(collection(db, 'restaurants'), where('ownerId', '==', targetUid), limit(200))
+    );
+    for (const d of ownedSnap.docs) {
+      if (!isSystemShopId(d.id)) {
+        shopIds.add(d.id);
+      }
+    }
+  } catch (err) {
+    if (isPermError(err)) {
+      warnings.push('Permission denied querying restaurants for this owner.');
+    }
+  }
+
+  for (const shopId of shopIds) {
+    const subNames = [
+      'menuItems',
+      'tables',
+      'orderLinks',
+      'riders',
+      'expenses',
+      'customerHistory',
+      'serviceRequests',
+      'orders',
+    ] as const;
+    for (const subName of subNames) {
+      deletedSubDocs += await wipeSubcollectionBounded(shopId, subName);
+    }
+
+    try {
+      await deleteDoc(doc(db, 'restaurants', shopId));
+      deletedShops += 1;
+    } catch (err) {
+      warnings.push(
+        isPermError(err)
+          ? `Permission denied deleting restaurant ${shopId}. Publish updated firestore.rules.`
+          : `Could not delete restaurant ${shopId}.`
+      );
+    }
+
+    restaurantCache.delete(shopId);
+    menuItemsCache.delete(shopId);
+    ownerTablesCache.delete(shopId);
+    publicTablesCache.delete(shopId);
+  }
+
+  // 2. Delete root /galleryImages owned by this user
+  try {
+    while (true) {
+      const galSnap = await getDocs(
+        query(collection(db, 'galleryImages'), where('ownerId', '==', targetUid), limit(100))
+      );
+      if (galSnap.empty) break;
+      await deleteCollectionInBatches(galSnap.docs);
+      deletedGalleryImages += galSnap.docs.length;
+      if (galSnap.size < 100) break;
+    }
+  } catch (err) {
+    warnings.push(
+      isPermError(err)
+        ? 'Permission denied deleting galleryImages. Publish updated firestore.rules.'
+        : 'Could not fully delete galleryImages.'
+    );
+  }
+
+  // 3. Delete support chat room & messages
+  try {
+    const roomId = getSupportChatRoomId(targetUid);
+    const roomSnap = await getDoc(doc(db, 'restaurants', roomId));
+    if (roomSnap.exists()) {
+      await deleteSupportChatThreadPermanently(targetUid);
+      deletedChatRoom = true;
+    }
+  } catch (err) {
+    warnings.push(
+      isPermError(err)
+        ? 'Permission denied deleting support chat room.'
+        : 'Could not delete support chat room.'
+    );
+  }
+
+  // 4. Delete subscription, profile sync, and policy agreement mirror docs in sys-sarpwe-platform
+  const subDocId = getUserSubDocId(targetUid);
+  const profDocId = getUserProfileSyncDocId(targetUid);
+  const agrPrefix = `agr-${sanitizeCode(targetUid, 'user', 92)}-`;
+
+  try {
+    const sysSnap = await getDocs(
+      query(
+        collection(db, 'restaurants', PLATFORM_CONFIG_SHOP_ID, 'orders'),
+        where('restaurantId', '==', PLATFORM_CONFIG_SHOP_ID),
+        limit(500)
+      )
+    );
+    const toDelete: QueryDocumentSnapshot<DocumentData>[] = [];
+    let indexUids: string[] | null = null;
+    for (const d of sysSnap.docs) {
+      if (d.id === PLATFORM_PLAN_DOC_ID) continue;
+      if (d.id === SYS_USER_INDEX_DOC_ID) {
+        indexUids = parseUserIndexData(d.data());
+        continue;
+      }
+      if (d.id === subDocId || d.id === profDocId || d.id.startsWith(agrPrefix)) {
+        toDelete.push(d);
+      }
+    }
+    if (toDelete.length > 0) {
+      await deleteCollectionInBatches(toDelete);
+      deletedSystemDocs += toDelete.length;
+    }
+    if (indexUids && indexUids.includes(targetUid)) {
+      const nextUids = indexUids.filter((id) => id !== targetUid);
+      const indexRef = doc(
+        db,
+        'restaurants',
+        PLATFORM_CONFIG_SHOP_ID,
+        'orders',
+        SYS_USER_INDEX_DOC_ID
+      );
+      try {
+        await deleteDoc(indexRef);
+        await setDoc(indexRef, buildUserIndexPayload(nextUids));
+      } catch {
+        // Non-blocking index rebuild
+      }
+    }
+  } catch (err) {
+    warnings.push(
+      isPermError(err)
+        ? 'Permission denied deleting system user records. Publish updated firestore.rules.'
+        : 'Could not clean system subscription/profile records.'
+    );
+  }
+
+  // Also check co-admin vaults for user-{uid}
+  for (const vaultId of ctx.verifiedVaultIds) {
+    if (vaultId === PLATFORM_CONFIG_SHOP_ID) continue;
+    try {
+      const vRef = doc(db, 'restaurants', vaultId, 'orders', subDocId);
+      const vSnap = await getDoc(vRef);
+      if (vSnap.exists()) {
+        await deleteDoc(vRef);
+        deletedSystemDocs += 1;
+      }
+    } catch {
+      // Non-blocking vault cleanup
+    }
+  }
+
+  // 5. Delete private /owners/{uid} profile
+  try {
+    const ownerRef = doc(db, 'owners', targetUid);
+    const ownerSnap = await getDoc(ownerRef);
+    if (ownerSnap.exists()) {
+      await deleteDoc(ownerRef);
+      deletedOwnerProfile = true;
+    }
+  } catch (err) {
+    warnings.push(
+      isPermError(err)
+        ? 'Permission denied deleting /owners profile. Publish updated firestore.rules.'
+        : 'Could not delete /owners profile.'
+    );
+  }
+
+  return {
+    uid: targetUid,
+    deletedShops,
+    deletedSubDocs,
+    deletedGalleryImages,
+    deletedChatRoom,
+    deletedSystemDocs,
+    deletedOwnerProfile,
+    warnings,
   };
 }
 

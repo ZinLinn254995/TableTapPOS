@@ -16,9 +16,11 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Store,
+  Trash2,
   UserMinus,
   UserPlus,
   Users,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -47,6 +49,7 @@ import {
 } from '../types';
 import { t } from '../i18n';
 import {
+  adminDeleteUserAccountData,
   adminUpdateUserSubscription,
   ensurePlatformConfigShop,
   fetchAdminDashboardData,
@@ -59,8 +62,10 @@ import {
   subscribeToAllSupportChatRooms,
 } from '../services/firestoreService';
 import { AdminChatPage } from './AdminChatPage';
+import { AdminMenuViewerSheet } from './AdminMenuViewerSheet';
 import {
   ActivityStatusBadge,
+  AdminDeleteAccountSheet,
   AdminKpiGrid,
   AdminOverviewTab,
   AdminUserDetailSheet,
@@ -174,6 +179,19 @@ export function AdminDashboardView({
   const [platformTotals, setPlatformTotals] = useState<AdminPlatformTotals | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(false);
   const [detailUser, setDetailUser] = useState<AdminUserSummary | null>(null);
+  const [menuViewerState, setMenuViewerState] = useState<{
+    user: AdminUserSummary;
+    shopId?: string | null;
+  } | null>(null);
+  const [selectedDeleteUids, setSelectedDeleteUids] = useState<Set<string>>(() => new Set());
+  const [deleteTargets, setDeleteTargets] = useState<AdminUserSummary[]>([]);
+  const [deletingAccounts, setDeletingAccounts] = useState(false);
+  const [deleteProgressLabel, setDeleteProgressLabel] = useState<string | null>(null);
+  const [deleteErrorMsg, setDeleteErrorMsg] = useState<string | null>(null);
+  const [deleteResultNotice, setDeleteResultNotice] = useState<{
+    text: string;
+    warnings: string[];
+  } | null>(null);
   const [savedPlans, setSavedPlans] = useState<PlatformPlansConfig>(() =>
     clonePlansConfig(DEFAULT_PLATFORM_PLANS)
   );
@@ -263,6 +281,87 @@ export function AdminDashboardView({
     },
     [user]
   );
+
+  const isAccountDeletable = useCallback(
+    (u: AdminUserSummary) =>
+      u.uid !== user.uid &&
+      !u.hasAdminAccess &&
+      !u.isPrimaryAdmin &&
+      u.effectivePlan === 'free' &&
+      metricsByUserId[u.uid]?.activityBucket === 'inactive',
+    [metricsByUserId, user.uid]
+  );
+
+  const toggleSelectDeleteUid = useCallback((uid: string) => {
+    setSelectedDeleteUids((prev) => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  }, []);
+
+  const handleOpenDeleteTargets = useCallback(
+    (targets: AdminUserSummary[]) => {
+      const allowed = targets.filter(isAccountDeletable);
+      if (allowed.length === 0) return;
+      setDeleteErrorMsg(null);
+      setDeleteProgressLabel(null);
+      setDeleteTargets(allowed);
+    },
+    [isAccountDeletable]
+  );
+
+  const handleConfirmDeleteAccounts = useCallback(async () => {
+    if (deleteTargets.length === 0 || deletingAccounts) return;
+    setDeletingAccounts(true);
+    setDeleteErrorMsg(null);
+    const warnings: string[] = [];
+    let removedUsers = 0;
+    let totalShops = 0;
+    let totalSubDocs = 0;
+    let totalImages = 0;
+
+    try {
+      for (let i = 0; i < deleteTargets.length; i += 1) {
+        const target = deleteTargets[i];
+        setDeleteProgressLabel(
+          `Deleting ${i + 1} / ${deleteTargets.length}: ${target.email || target.displayName || target.uid}...`
+        );
+        const result = await adminDeleteUserAccountData(
+          {
+            uid: target.uid,
+            email: target.email,
+            shopIds: target.shops.map((s) => s.id),
+          },
+          user
+        );
+        removedUsers += 1;
+        totalShops += result.deletedShops;
+        totalSubDocs += result.deletedSubDocs;
+        totalImages += result.deletedGalleryImages;
+        if (result.warnings.length > 0) {
+          warnings.push(...result.warnings);
+        }
+      }
+
+      setDeleteTargets([]);
+      setSelectedDeleteUids(new Set());
+      setDeleteProgressLabel(null);
+      setDeleteResultNotice({
+        text: `Removed ${removedUsers} account${removedUsers === 1 ? '' : 's'} (${totalShops} shop${totalShops === 1 ? '' : 's'}, ${totalSubDocs} sub-docs, ${totalImages} gallery images).`,
+        warnings: Array.from(new Set(warnings)),
+      });
+      await loadAll(true);
+    } catch (err) {
+      setDeleteErrorMsg(
+        err instanceof Error ? err.message : 'Failed to delete selected account(s).'
+      );
+      setDeleteProgressLabel(null);
+    } finally {
+      setDeletingAccounts(false);
+    }
+  }, [deleteTargets, deletingAccounts, loadAll, user]);
 
   useEffect(() => {
     void loadAll(false);
@@ -1400,6 +1499,7 @@ export function AdminDashboardView({
               totals={platformTotals}
               metricsLoading={metricsLoading}
               onSelectUser={(u) => setDetailUser(u)}
+              onViewMenu={(u, shopId) => setMenuViewerState({ user: u, shopId: shopId || null })}
               onFilterUsersBy={(next) => {
                 if (next.userFilter) setUserFilter(next.userFilter);
                 if (next.activityFilter) setActivityFilter(next.activityFilter);
@@ -1488,7 +1588,7 @@ export function AdminDashboardView({
                       { id: 'all', label: 'All' },
                       { id: 'active_24h', label: '24h' },
                       { id: 'active_7d', label: '7d' },
-                      { id: 'inactive', label: 'Inactive' },
+                      { id: 'inactive', label: 'Inactive 30d+' },
                     ] as const
                   ).map((item) => (
                     <button
@@ -1543,10 +1643,81 @@ export function AdminDashboardView({
                   ))}
                 </div>
               </div>
-              <span className="text-[11px] font-mono text-[#646873] dark:text-[#9499A6] tabular-nums">
-                Showing {filteredUsers.length} of {users.length}
-              </span>
+              <div className="flex items-center gap-2">
+                {(() => {
+                  const deletableInactive = filteredUsers.filter(isAccountDeletable);
+                  if (deletableInactive.length === 0) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDeleteUids(new Set(deletableInactive.map((u) => u.uid)));
+                      }}
+                      className="h-8 px-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 text-[11px] font-bold text-rose-700 dark:text-rose-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3 shrink-0" />
+                      <span>Select 30d+ Inactive Free ({deletableInactive.length})</span>
+                    </button>
+                  );
+                })()}
+                <span className="text-[11px] font-mono text-[#646873] dark:text-[#9499A6] tabular-nums whitespace-nowrap">
+                  Showing {filteredUsers.length} of {users.length}
+                </span>
+              </div>
             </div>
+
+            {selectedDeleteUids.size > 0 && (
+              <div className="px-3.5 py-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-rose-800 dark:text-rose-200">
+                  {selectedDeleteUids.size} inactive Free account{selectedDeleteUids.size === 1 ? '' : 's'} selected (same Gmail can re-register fresh)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDeleteUids(new Set())}
+                    className="h-7 px-2.5 rounded-lg bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenDeleteTargets(users.filter((u) => selectedDeleteUids.has(u.uid)))
+                    }
+                    className="h-7 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Delete Selected ({selectedDeleteUids.size})</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {deleteResultNotice && (
+              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{deleteResultNotice.text}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteResultNotice(null)}
+                    aria-label="Dismiss"
+                    className="w-6 h-6 rounded-lg hover:bg-emerald-500/15 flex items-center justify-center cursor-pointer text-emerald-800 dark:text-emerald-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {deleteResultNotice.warnings.length > 0 && (
+                  <ul className="list-disc pl-5 text-[11px] text-amber-800 dark:text-amber-200 space-y-0.5">
+                    {deleteResultNotice.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {filteredUsers.length === 0 ? (
               <div className="bg-white dark:bg-[#13161D] border border-[#E5E3DC] dark:border-white/[0.08] rounded-2xl p-8 text-center text-sm text-[#646873] dark:text-[#9499A6]">
@@ -1558,6 +1729,9 @@ export function AdminDashboardView({
                   <table className="w-full border-collapse text-left">
                     <thead>
                       <tr className="bg-[#F5F4F0] dark:bg-[#1B1F29]/70 border-b border-[#EFECE6] dark:border-white/[0.06] text-[10px] lg:text-[11px] font-bold uppercase tracking-wider text-[#646873] dark:text-[#9499A6]">
+                        <th className="pl-3.5 pr-1 py-2 lg:pl-4 lg:py-2.5 w-8">
+                          <span className="sr-only">Select</span>
+                        </th>
                         <th className="px-3.5 py-2 lg:px-4 lg:py-2.5 font-bold whitespace-nowrap">
                           User (Name &amp; Gmail)
                         </th>
@@ -1595,11 +1769,31 @@ export function AdminDashboardView({
                         const isUserAdmin = u.hasAdminAccess;
                         const showChatButton = u.uid !== user.uid && !u.hasAdminAccess;
 
+                        const canDelete = isAccountDeletable(u);
+                        const isSelected = selectedDeleteUids.has(u.uid);
+
                         return (
                           <tr
                             key={u.uid}
-                            className="hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02] transition-colors"
+                            className={`transition-colors ${
+                              isSelected
+                                ? 'bg-rose-500/5 hover:bg-rose-500/8'
+                                : 'hover:bg-[#FAF9F6] dark:hover:bg-white/[0.02]'
+                            }`}
                           >
+                            {/* 0. Manual Cleanup Selection Checkbox */}
+                            <td className="pl-3.5 pr-1 py-2.5 lg:pl-4 w-8">
+                              {canDelete ? (
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => toggleSelectDeleteUid(u.uid)}
+                                  aria-label={`Select ${u.email || u.displayName || u.uid} for deletion`}
+                                  className="w-3.5 h-3.5 rounded accent-rose-600 cursor-pointer"
+                                />
+                              ) : null}
+                            </td>
+
                             {/* 1. User Identity (Single Line) */}
                             <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap">
                               <div className="flex items-center gap-2.5">
@@ -1691,9 +1885,20 @@ export function AdminDashboardView({
                             <td className="px-3 py-2.5 whitespace-nowrap border-l border-[#EFECE6] dark:border-white/[0.06]">
                               {metricsByUserId[u.uid] ? (
                                 <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-[#4A4E59] dark:text-[#C8CCD6]">
-                                  <span title="Menu Items">
-                                    <b>{metricsByUserId[u.uid].menuTotal}</b>m
-                                  </span>
+                                  {u.shops.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      title="View Menu Items (Read-Only)"
+                                      onClick={() => setMenuViewerState({ user: u })}
+                                      className="hover:text-emerald-600 dark:hover:text-emerald-400 underline decoration-dotted underline-offset-2 cursor-pointer"
+                                    >
+                                      <b>{metricsByUserId[u.uid].menuTotal}</b>m
+                                    </button>
+                                  ) : (
+                                    <span title="Menu Items">
+                                      <b>{metricsByUserId[u.uid].menuTotal}</b>m
+                                    </span>
+                                  )}
                                   <span className="text-[#C8C4BA] dark:text-white/20">·</span>
                                   <span title="Order Links">
                                     <b>{metricsByUserId[u.uid].linksTotal}</b>l
@@ -1799,6 +2004,17 @@ export function AdminDashboardView({
                             {/* 4. Compact Minimalist Action Buttons */}
                             <td className="px-3.5 py-2.5 lg:px-4 whitespace-nowrap text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
+                                {u.shops.length > 0 && (
+                                  <button
+                                    type="button"
+                                    title="View restaurant menu (Read-Only)"
+                                    onClick={() => setMenuViewerState({ user: u })}
+                                    className="h-7 px-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#141720] dark:text-[#F5F3EE] bg-[#F5F4F0] dark:bg-[#1B1F29] border border-[#E5E3DC] dark:border-white/[0.08] hover:border-emerald-500/45 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <UtensilsCrossed className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span className="hidden xl:inline">Menu</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   title="View activity & shop stats"
@@ -1825,6 +2041,17 @@ export function AdminDashboardView({
                                 >
                                   Manage Plan
                                 </button>
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    title="Permanently delete account & database records"
+                                    aria-label={`Delete ${u.email || u.displayName || u.uid}`}
+                                    onClick={() => handleOpenDeleteTargets([u])}
+                                    className="h-7 w-7 inline-flex items-center justify-center rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 transition-colors cursor-pointer shrink-0"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -2069,6 +2296,35 @@ export function AdminDashboardView({
             ? (uid) => openChatWithCustomer(uid)
             : undefined
         }
+        onRequestDelete={
+          detailUser && isAccountDeletable(detailUser)
+            ? (u) => handleOpenDeleteTargets([u])
+            : undefined
+        }
+        onViewMenu={(u, shopId) => setMenuViewerState({ user: u, shopId })}
+      />
+
+      <AdminMenuViewerSheet
+        userSummary={menuViewerState?.user || null}
+        initialShopId={menuViewerState?.shopId || null}
+        metrics={
+          menuViewerState?.user ? metricsByUserId[menuViewerState.user.uid] || null : null
+        }
+        onClose={() => setMenuViewerState(null)}
+      />
+
+      <AdminDeleteAccountSheet
+        targets={deleteTargets}
+        metricsByUserId={metricsByUserId}
+        deleting={deletingAccounts}
+        progressLabel={deleteProgressLabel}
+        errorMsg={deleteErrorMsg}
+        onClose={() => {
+          setDeleteTargets([]);
+          setDeleteErrorMsg(null);
+          setDeleteProgressLabel(null);
+        }}
+        onConfirm={() => void handleConfirmDeleteAccounts()}
       />
 
       {/* Grant & Manage Admin Access BottomSheet (Primary Admin Only) */}

@@ -300,14 +300,14 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
       subtitle: 'စတင်အသုံးမပြုမီ သိထားသင့်သည့် အရေးကြီးဆုံးအချက်များ',
       promises: [
         'သင့်ဆိုင်ဒေတာကို သင်သာပိုင်ဆိုင်သည် — မည်သည့်ပြင်ပကြော်ငြာသမားထံမျှ မရောင်းချပါ၊ အချိန်မရွေး Export/Delete တောင်းဆိုနိုင်ပါသည်။',
-        'Pro သက်တမ်းကုန်လျှင် Graceful Pause ဖြင့် Menu နှင့် ဒေတာများကို အနည်းဆုံး ၁၂ လ လုံခြုံစွာ ထိန်းသိမ်းပေးထားပါမည်။',
+        'ရက်ပေါင်း ၃၀ ဆက်တိုက် Active မဖြစ်သည့် Free အကောင့်များကိုသာ Admin မှ Manual စစ်ဆေးပြီး ပိတ်သိမ်း၍ Database ထဲမှ အပြီးပိုင်ဖယ်ရှားနိုင်ပါသည် (ထို Gmail ဖြင့်ပင် အကောင့်အသစ် ပြန်ဖွင့်နိုင်ပါသည်)။',
         'ဧည့်သည်များ App ဒေါင်းရန်၊ Login ဝင်ရန် မလိုဘဲ QR စကင်န်ဖတ်ရုံဖြင့် စက္ကန့်ပိုင်းအတွင်း မှာယူနိုင်ပါသည်။',
       ],
     },
     changeHighlights: {
       title: 'ယခုဗားရှင်းတွင် အဓိက တိုးမြှင့်ထားသော အချက်များ',
       bullets: [
-        'Pro သက်တမ်းကုန်ပြီးနောက် Graceful Pause တွင် ဒေတာ အနည်းဆုံး ၁၂ လ ထိန်းသိမ်းမှုနှင့် ကြိုတင်အသိပေး Archive မူဝါဒ ထည့်သွင်းထားပါသည်။',
+        'ရက်ပေါင်း ၃၀ အတွင်း Active မဖြစ်သည့် Free အကောင့်များကိုသာ Admin မှ Manual ပိတ်သိမ်း/ဖယ်ရှားနိုင်ပြီး၊ ထို Gmail ဖြင့်ပင် အကောင့်အသစ် ပြန်လည်ဖွင့်လှစ်နိုင်ကြောင်း တိကျစွာ သတ်မှတ်ထားပါသည်။',
         'Online Order Link များ (အမည်၊ ဖုန်းနံပါတ်၊ ပို့ဆောင်ရန်လိပ်စာ/Maps လင့်ခ်)၊ Expense မှတ်တမ်းနှင့် Browser အသိပေးချက် (Notifications) ဆိုင်ရာ ကိုယ်ရေးအချက်အလက် ရှင်းလင်းချက်များ ဖြည့်စွက်ထားပါသည်။',
         'Free / Pro Plan ကန့်သတ်ချက်များ (Online Order Link Free=4 / Pro=Unlimited)၊ MMK ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းမှုနှင့် PDPA Data Export/Delete အခွင့်အရေးများကို တိကျစွာ ဖော်ပြထားပါသည်။',
       ],
@@ -353,8 +353,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             body: 'စနစ်တစ်ခုလုံးကို HTTPS စာဝှက်စနစ်နှင့် Firebase Authentication လုံခြုံရေးစည်းမျဉ်းများဖြင့် ကာကွယ်ထားပါသည်။ Landing Page ဘာသာစကားရွေးချယ်မှု၊ Theme၊ အော်ဒါအသံသတိပေးချက် ချိန်ညှိမှုနှင့် ဧည့်သည်အော်ဒါမှတ်တမ်း အတိုချုပ်တို့ကိုသာ Browser ၏ localStorage တွင် သိမ်းဆည်းပါသည်။ Browser / System Push Notifications များကို ဆိုင်ရှင်မှ ကိုယ်တိုင် ခွင့်ပြုချက် (Permission) ပေးထားမှသာ အော်ဒါအသစ်နှင့် ဧည့်သည်ခေါ်ဆိုမှုများအတွက် ပြသပေးပါမည်။',
           },
           {
-            heading: '၅။ ဒေတာပြန်လည်တောင်းယူခွင့်နှင့် အကောင့်အပြီးဖျက်သိမ်းခွင့် (PDPA)',
-            body: 'ဆိုင်ရှင်များသည် မိမိတို့ဆိုင်၏ ဒေတာများကို ပြန်လည်တောင်းယူခြင်း (Data Export) သို့မဟုတ် အကောင့်နှင့်တကွ ဒေတာအားလုံး အပြီးတိုင်ဖျက်သိမ်းပေးရန် App အတွင်းရှိ Support Chat မှတစ်ဆင့် တောင်းဆိုနိုင်ပြီး ရက်ပေါင်း ၃၀ အတွင်း အပြီးသတ် ဆောင်ရွက်ပေးပါမည်။',
+            heading: '၅။ ဒေတာပြန်လည်တောင်းယူခွင့်၊ အကောင့်အပြီးဖျက်သိမ်းခွင့်နှင့် ရက် ၃၀ Active မဖြစ်သည့် Free အကောင့်များ',
+            body: 'ဆိုင်ရှင်များသည် မိမိတို့ဆိုင်၏ ဒေတာများကို ပြန်လည်တောင်းယူခြင်း (Data Export) သို့မဟုတ် အကောင့်နှင့်တကွ ဒေတာအားလုံး အပြီးတိုင်ဖျက်သိမ်းပေးရန် App အတွင်းရှိ Support Chat မှတစ်ဆင့် တောင်းဆိုနိုင်ပြီး ရက်ပေါင်း ၃၀ အတွင်း အပြီးသတ် ဆောင်ရွက်ပေးပါမည်။ ထို့အပြင် ရက်ပေါင်း ၃၀ ဆက်တိုက် Active မဖြစ်သော Free Plan အကောင့်များကိုသာ Admin မှ လူကိုယ်တိုင်စစ်ဆေးပြီး ပိတ်သိမ်း၍ Database ထဲမှ အပြီးပိုင်ဖယ်ရှားပိုင်ခွင့်ရှိပါသည် (Active Pro နှင့် Lifetime အကောင့်များကို မဖယ်ရှားပါ)။ ဖယ်ရှားပြီးသော ဆိုင်၊ မီနူး၊ စားပွဲ၊ Order Link၊ အော်ဒါမှတ်တမ်း၊ ဓာတ်ပုံနှင့် Chat ဒေတာများကို ပြန်လည်ရယူနိုင်မည် မဟုတ်သော်လည်း၊ ထို Gmail ဖြင့်ပင် အချိန်မရွေး ပြန်လည်ဝင်ရောက်၍ အကောင့်အသစ်အဖြစ် စတင်ဖွင့်လှစ်နိုင်ပါသည်။ (မူဝါဒသဘောတူညီချက် စာရင်းစစ်မှတ်တမ်း audit log ကိုသာ ဥပဒေအရ ဆက်လက်ထိန်းသိမ်းထားပါမည်။)',
           },
           {
             heading: '၆။ ငွေပေးချေမှု စလစ်ဓာတ်ပုံ (KPay / Wave Slip) လုံခြုံစွာ ထိန်းသိမ်းပုံ',
@@ -378,7 +378,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '၃။ စနစ်အဆင့်မြှင့်တင်မှုနှင့် ဝန်ဆောင်မှုရပ်ဆိုင်းခြင်း',
-            body: 'ကုမ္ပဏီသည် စနစ်ပိုင်းဆိုင်ရာ တိုးတက်ကောင်းမွန်စေရန် အဆင့်မြှင့်တင်မှုများ ပြုလုပ်ပိုင်ခွင့်ရှိပါသည်။ စည်းကမ်းချက် ချိုးဖောက်မှု သို့မဟုတ် တရားမဝင်လုပ်ငန်းများတွင် အသုံးပြုကြောင်း တွေ့ရှိပါက အသုံးပြုခွင့်ကို ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းနိုင်ပါသည်။',
+            body: 'ကုမ္ပဏီသည် စနစ်ပိုင်းဆိုင်ရာ တိုးတက်ကောင်းမွန်စေရန် အဆင့်မြှင့်တင်မှုများ ပြုလုပ်ပိုင်ခွင့်ရှိပါသည်။ စည်းကမ်းချက် ချိုးဖောက်မှု သို့မဟုတ် တရားမဝင်လုပ်ငန်းများတွင် အသုံးပြုကြောင်း တွေ့ရှိပါက အသုံးပြုခွင့်ကို ယာယီ သို့မဟုတ် အပြီးတိုင် ရပ်ဆိုင်းနိုင်ပါသည်။ ထို့အပြင် ရက်ပေါင်း ၃၀ ဆက်တိုက် Active မဖြစ်သည့် Free Plan အကောင့်များကို Admin မှ Manual စစ်ဆေးပြီး ပိတ်သိမ်း၍ Database ထဲမှ အပြီးပိုင်ဖယ်ရှားနိုင်ပါသည် — ဖယ်ရှားခံရသော်လည်း ထို Gmail ဖြင့်ပင် အကောင့်အသစ် ပြန်လည်ဖွင့်လှစ်နိုင်ပါသည်။',
           },
           {
             heading: '၄။ မူပိုင်ခွင့်နှင့် တာဝန်ခံမှုကန့်သတ်ချက်',
@@ -409,8 +409,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             body: 'နောက်လ/နောက်နှစ် သက်တမ်းတိုးခြင်းကို အချိန်မရွေး ရပ်နားနိုင်ပါသည်။ စနစ်ချို့ယွင်းချက်ကြောင့် ဝန်ဆောင်မှုကို အသုံးမပြုနိုင်သည့် ကိစ္စရပ်များတွင် ငွေပေးချေပြီး ၇ ရက်အတွင်း Admin Support Chat မှတစ်ဆင့် ငွေပြန်အမ်းရန် တောင်းဆိုစစ်ဆေးနိုင်ပါသည်။ ဝန်ဆောင်မှု စတင်အသုံးပြုပြီးနောက် စိတ်ပြောင်း၍ ပယ်ဖျက်ခြင်းအတွက် ကျန်ရှိရက်များကို ငွေပြန်အမ်းမည် မဟုတ်ပါ။',
           },
           {
-            heading: '၄။ Graceful Pause ဒေတာထိန်းသိမ်းမှုနှင့် MMK ပြန်အမ်းငွေ ရှင်းလင်းချက်',
-            body: 'Pro Plan သက်တမ်းကုန်ဆုံးပြီးနောက် Graceful Pause အခြေအနေတွင် ဆိုင်၏ Menu နှင့် ဒေတာများကို အနည်းဆုံး ၁၂ လတိတိ လုံခြုံစွာ ထိန်းသိမ်းထားပေးပါမည်။ ၁၂ လကျော်လွန်သည်အထိ အသုံးပြုခြင်းမရှိသော အကောင့်များကို ကြိုတင်အသိပေးပြီးမှသာ Archive ပြုလုပ်နိုင်ပါသည်။ MMK ဖြင့် ပေးသွင်းပြီးသား သက်တမ်းတိုးကြေးများကို ဝန်ဆောင်မှုစတင်ဖွင့်လှစ်ပြီးနောက် ပြန်အမ်းငွေ (Refund) မပေးသော်လည်း စနစ်ချို့ယွင်းမှုကြောင့် ဖြစ်ပေါ်သော ကိစ္စရပ်များကို ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းပေးပါမည်။',
+            heading: '၄။ ရက် ၃၀ Active မဖြစ်သည့် Free အကောင့်များနှင့် MMK ပြန်အမ်းငွေ ရှင်းလင်းချက်',
+            body: 'Active ဖြစ်နေသော Pro Plan နှင့် Lifetime Plan အကောင့်များကို ရက် ၃၀ မဝင်ရုံဖြင့် ဖယ်ရှားမည်မဟုတ်ပါ။ Pro သက်တမ်းကုန်ဆုံး၍ Free Plan သို့ ပြန်ရောက်သွားသော အကောင့်များ အပါအဝင် မည်သည့် Free Plan အကောင့်မဆို ရက်ပေါင်း ၃၀ ဆက်တိုက် Active မဖြစ်ပါက Admin မှ လူကိုယ်တိုင်စစ်ဆေးပြီး ပိတ်သိမ်း၍ Database ထဲမှ အပြီးပိုင်ဖယ်ရှားနိုင်ပါသည်။ ဖယ်ရှားပြီးနောက်ပိုင်း ထို Gmail ဖြင့်ပင် အချိန်မရွေး အကောင့်အသစ် ပြန်ဖွင့်၍ ဆိုင်အသစ် စတင်နိုင်ပါသည်။ MMK ဖြင့် ပေးသွင်းပြီးသား သက်တမ်းတိုးကြေးများကို ဝန်ဆောင်မှုစတင်ဖွင့်လှစ်ပြီးနောက် ပြန်အမ်းငွေ (Refund) မပေးသော်လည်း စနစ်ချို့ယွင်းမှုကြောင့် ဖြစ်ပေါ်သော ကိစ္စရပ်များကို ၇ ရက်အတွင်း စိစစ်ဖြေရှင်းပေးပါမည်။',
           },
           {
             heading: '၅။ လက်ခံသော ပြည်တွင်းငွေပေးချေမှု စနစ်များ (KBZPay & Wave Money)',
@@ -450,14 +450,14 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
       subtitle: 'What matters most before you open your Table Tap shop',
       promises: [
         'You own your restaurant data — we never sell it to advertisers, and you can request export or deletion anytime.',
-        'If Pro expires, your menu and shop records remain safely kept in Graceful Pause for at least 12 months.',
+        'Only Free Plan accounts inactive for 30 consecutive days may be closed and permanently removed from the database by manual Admin review — and you can always register again using the same Gmail.',
         'Diners scan and order in seconds with zero app downloads, zero guest logins, and no extra friction.',
       ],
     },
     changeHighlights: {
       title: 'What changed in this policy update',
       bullets: [
-        'Added explicit 12-month Graceful Pause data retention guarantee with prior notice before archiving inactive accounts.',
+        'Clarified 30-day inactivity policy: applies ONLY to Free Plan accounts (active Pro/Lifetime accounts are protected), removed manually by Admin, and the same Gmail may re-register anytime as a fresh account.',
         'Disclosed Online Order Link delivery fields (name, phone, address/Maps link), Expense Tracking records, and optional browser order notifications.',
         'Clarified plan quotas (including Online Order Links: Free=4 / Pro=Unlimited), MMK 7-day verification rules, and 30-day PDPA export/deletion rights.',
       ],
@@ -503,8 +503,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             body: 'All traffic uses HTTPS encryption with server-forced Firestore security rules. Browser localStorage is used strictly for landing page language selection, interface theme preferences, audio alert preferences, and temporary guest receipt tracking. Optional browser/system push notifications run via a local service worker only after explicit permission is granted by the merchant.',
           },
           {
-            heading: '5. Data Export & Account Deletion Rights (PDPA Alignment)',
-            body: 'Merchants may request a structured export of their shop data or permanent deletion of their account and all associated records at any time via In-App Support Chat; verified requests are completed within 30 calendar days.',
+            heading: '5. Data Export, Deletion Rights & 30-Day Inactive Free Accounts (PDPA Alignment)',
+            body: 'Merchants may request a structured export of their shop data or permanent deletion of their account and all associated records at any time via In-App Support Chat; verified requests are completed within 30 calendar days. In addition, Free Plan accounts with no recorded activity for 30 consecutive calendar days may be closed and permanently deleted from the database following manual review by an administrator (active Pro and Lifetime accounts are excluded). Removed shop profiles, menus, tables, order links, orders, uploaded images, and support chat records cannot be recovered, but the owner may sign back in anytime using the same Gmail to start a brand-new account. Immutable policy consent audit logs are retained solely as legal compliance records.',
           },
           {
             heading: '6. Payment Screenshot Privacy (KBZPay & Wave Money)',
@@ -528,7 +528,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '3. Service Updates & Account Enforcement',
-            body: 'We continuously maintain and improve platform reliability. Simple Way Technology Company Limited reserves the right to suspend or terminate accounts engaged in unlawful commerce, fraud, or attempts to circumvent plan limits or security controls.',
+            body: 'We continuously maintain and improve platform reliability. Simple Way Technology Company Limited reserves the right to suspend or terminate accounts engaged in unlawful commerce, fraud, or attempts to circumvent plan limits or security controls. Free Plan accounts that remain inactive for 30 consecutive calendar days may also be closed and permanently removed from the database after manual Admin review; owners may re-register anytime using the same Gmail to start fresh.',
           },
           {
             heading: '4. Intellectual Property & Limitation of Liability',
@@ -559,8 +559,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             body: 'Merchants may choose not to renew at the end of any billing cycle. Refund requests are honored within 7 calendar days of activation if a verified platform defect prevents core ordering functionality. Change-of-mind cancellations after commercial service activation are non-refundable for the current cycle.',
           },
           {
-            heading: '4. Graceful Pause Retention & MMK Refund Clarity',
-            body: 'Upon Pro Plan expiration, your shop menu and records remain safely preserved in Graceful Pause for at least 12 months. Accounts inactive beyond 12 months may be archived only after prior notice. Activated MMK subscription fees are non-refundable for partial periods, except verified billing or critical technical errors reported within 7 days.',
+            heading: '4. 30-Day Inactive Free Accounts & MMK Refund Clarity',
+            body: 'Active Pro and Lifetime accounts are never deleted for 30-day inactivity. Only Free Plan accounts (including expired Pro accounts reverted to Free) that show no activity for 30 consecutive calendar days may be closed and permanently removed from the database upon manual Admin review. After removal, owners may sign back in anytime with the same Gmail to open a fresh Free account. Activated MMK subscription fees are non-refundable for partial periods, except verified billing or critical technical errors reported within 7 days.',
           },
           {
             heading: '5. Accepted Local Payment Methods (KBZPay & Wave Money)',
@@ -600,14 +600,14 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
       subtitle: 'สิ่งสำคัญที่เจ้าของร้านควรรู้ก่อนเริ่มใช้งาน Table Tap',
       promises: [
         'ข้อมูลร้านค้าเป็นของคุณ 100% — เราไม่ขายข้อมูลให้ผู้ลงโฆษณา และคุณสามารถขอส่งออกหรือลบข้อมูลได้ตลอดเวลา',
-        'เมื่อแพ็กเกจ Pro หมดอายุ เมนูและข้อมูลร้านจะถูกเก็บรักษาไว้อย่างปลอดภัยในสถานะ Graceful Pause อย่างน้อย 12 เดือน',
+        'เฉพาะบัญชี Free Plan ที่ไม่มีการใช้งานติดต่อกัน 30 วันเท่านั้นที่อาจถูกปิดและลบออกจากฐานข้อมูลถาวรหลังการตรวจสอบโดย Admin (สามารถใช้ Gmail เดิมสมัครใหม่ได้ตลอดเวลา)',
         'ลูกค้าสแกน QR สั่งอาหารได้ทันทีในไม่กี่วินาที ไม่ต้องโหลดแอปและไม่ต้องสมัครบัญชี',
       ],
     },
     changeHighlights: {
       title: 'สรุปการอัปเดตในนโยบายฉบับนี้',
       bullets: [
-        'เพิ่มการรับประกันเก็บข้อมูลในสถานะ Graceful Pause อย่างน้อย 12 เดือน พร้อมแจ้งเตือนล่วงหน้าก่อนจัดเก็บถาวร',
+        'ระบุเงื่อนไขบัญชีไม่เคลื่อนไหว 30 วันอย่างชัดเจน: ใช้เฉพาะบัญชี Free Plan เท่านั้น (บัญชี Pro/Lifetime ที่ยังใช้งานอยู่จะไม่ถูกลบ) ดำเนินการโดย Admin และใช้ Gmail เดิมเปิดบัญชีใหม่ได้ตลอดเวลา',
         'ระบุรายละเอียดข้อมูลการจัดส่งจาก Online Order Link (ชื่อ เบอร์โทร ที่อยู่/ลิงก์ Maps) บันทึกค่าใช้จ่าย (Expenses) และการแจ้งเตือนผ่านเบราว์เซอร์',
         'ระบุความชัดเจนของโควตาแพ็กเกจ (รวม Online Order Link Free=4 / Pro=ไม่จำกัด) การตรวจสอบ MMK 7 วัน และสิทธิ์ Data Export/ลบข้อมูลตาม PDPA ภายใน 30 วัน',
       ],
@@ -653,8 +653,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             body: 'การเชื่อมต่อทั้งหมดใช้การเข้ารหัส HTTPS และกฎความปลอดภัยระดับเซิร์ฟเวอร์ ส่วน localStorage ใช้บันทึกค่าภาษาของหน้าแรก ธีมสี ค่าเสียงแจ้งเตือน และใบเสร็จออเดอร์ชั่วคราวของลูกค้า การแจ้งเตือนผ่านเบราว์เซอร์/ระบบ (Push Notifications) จะทำงานเฉพาะเมื่อเจ้าของร้านอนุญาตสิทธิ์ด้วยตนเองเท่านั้น',
           },
           {
-            heading: '5. สิทธิ์ในการขอรับข้อมูลและการลบบัญชีถาวร (PDPA)',
-            body: 'เจ้าของร้านสามารถขอส่งออกข้อมูลร้านค้า (Data Export) หรือขอลบบัญชีและข้อมูลทั้งหมดอย่างถาวรได้ทุกเมื่อผ่าน Support Chat ภายในแอป โดยคำขอที่ยืนยันตัวตนแล้วจะดำเนินการให้แล้วเสร็จภายใน 30 วัน',
+            heading: '5. สิทธิ์ในการขอรับข้อมูล การลบบัญชีถาวร และบัญชี Free ไม่เคลื่อนไหว 30 วัน (PDPA)',
+            body: 'เจ้าของร้านสามารถขอส่งออกข้อมูลร้านค้า (Data Export) หรือขอลบบัญชีและข้อมูลทั้งหมดอย่างถาวรได้ทุกเมื่อผ่าน Support Chat ภายในแอป โดยคำขอที่ยืนยันตัวตนแล้วจะดำเนินการให้แล้วเสร็จภายใน 30 วัน นอกจากนี้ เฉพาะบัญชี Free Plan ที่ไม่มีการใช้งานหรือกิจกรรมใดๆ ติดต่อกัน 30 วันอาจถูกปิดและลบออกจากฐานข้อมูลอย่างถาวรหลังการตรวจสอบด้วยตนเองโดย Admin (บัญชี Pro และ Lifetime ที่ยังไม่หมดอายุจะไม่ถูกลบ) ข้อมูลที่ลบแล้วจะไม่สามารถกู้คืนได้ แต่สามารถใช้ Gmail เดิมเข้าสู่ระบบเพื่อเปิดบัญชีใหม่ได้ตลอดเวลา (บันทึกการยินยอมนโยบายที่แก้ไขไม่ได้จะถูกเก็บไว้เพื่อการตรวจสอบเท่านั้น)',
           },
           {
             heading: '6. ความเป็นส่วนตัวของสลิปการโอนเงิน (KBZPay & Wave Money)',
@@ -678,7 +678,7 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
           },
           {
             heading: '3. การอัปเดตระบบและการระงับบัญชี',
-            body: 'บริษัทมีสิทธิ์ปรับปรุงและอัปเดตระบบอย่างต่อเนื่อง และขอสงวนสิทธิ์ในการระงับหรือยกเลิกบัญชีหากพบการใช้งานที่ผิดกฎหมาย ฉ้อโกง หรือพยายามหลีกเลี่ยงข้อจำกัดของแพ็กเกจ',
+            body: 'บริษัทมีสิทธิ์ปรับปรุงและอัปเดตระบบอย่างต่อเนื่อง และขอสงวนสิทธิ์ในการระงับหรือยกเลิกบัญชีหากพบการใช้งานที่ผิดกฎหมาย ฉ้อโกง หรือพยายามหลีกเลี่ยงข้อจำกัดของแพ็กเกจ รวมถึงบัญชี Free Plan ที่ไม่มีการใช้งานติดต่อกัน 30 วันซึ่งอาจถูกปิดและลบออกจากฐานข้อมูลถาวรหลังการตรวจสอบโดย Admin โดยเจ้าของยังสามารถใช้ Gmail เดิมเปิดบัญชีใหม่ได้ตลอดเวลา',
           },
           {
             heading: '4. ทรัพย์สินทางปัญญาและข้อจำกัดความรับผิด',
@@ -709,8 +709,8 @@ export const POLICY_BUNDLES: Record<LandingLang, PolicyBundle> = {
             body: 'ร้านค้าสามารถหยุดต่ออายุในรอบถัดไปได้ทุกเมื่อ หากเกิดข้อผิดพลาดทางเทคนิคของระบบจนไม่สามารถใช้งานได้ สามารถแจ้งตรวจสอบเพื่อขอคืนเงินภายใน 7 วันนับจากวันที่เปิดใช้งาน ส่วนกรณีเปลี่ยนใจหลังเปิดใช้งานแล้วจะไม่สามารถขอคืนเงินสำหรับรอบบิลปัจจุบันได้',
           },
           {
-            heading: '4. การเก็บรักษาข้อมูล Graceful Pause และการคืนเงิน MMK',
-            body: 'เมื่อแพ็กเกจ Pro หมดอายุ ข้อมูลเมนูและร้านค้าของคุณจะถูกเก็บรักษาไว้อย่างปลอดภัยในสถานะ Graceful Pause อย่างน้อย 12 เดือน บัญชีที่ไม่มีการใช้งานเกิน 12 เดือนอาจถูกจัดเก็บถาวรหลังจากแจ้งเตือนล่วงหน้า ค่าบริการที่เปิดใช้งานแล้วไม่สามารถขอคืนเงินบางส่วนได้ ยกเว้นกรณีระบบขัดข้องหรือเรียกเก็บเงินผิดพลาดที่แจ้งภายใน 7 วัน',
+            heading: '4. บัญชี Free ไม่เคลื่อนไหว 30 วันและการคืนเงิน MMK',
+            body: 'บัญชี Pro และ Lifetime ที่ยังใช้งานอยู่จะไม่ถูกลบจากการไม่มีการใช้งาน 30 วัน เฉพาะบัญชี Free Plan (รวมถึง Pro ที่หมดอายุและกลับสู่แพ็กเกจ Free) ที่ไม่มีการใช้งานติดต่อกัน 30 วันเท่านั้นที่อาจถูกปิดและลบออกจากฐานข้อมูลอย่างถาวรหลังการตรวจสอบด้วยตนเองโดย Admin และเจ้าของสามารถใช้ Gmail เดิมกลับมาเปิดบัญชีใหม่ได้ตลอดเวลา ค่าบริการที่เปิดใช้งานแล้วไม่สามารถขอคืนเงินบางส่วนได้ ยกเว้นกรณีระบบขัดข้องหรือเรียกเก็บเงินผิดพลาดที่แจ้งภายใน 7 วัน',
           },
           {
             heading: '5. ช่องทางการชำระเงินที่รองรับ (KBZPay & Wave Money)',
