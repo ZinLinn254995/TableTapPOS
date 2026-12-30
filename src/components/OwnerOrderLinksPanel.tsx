@@ -76,21 +76,21 @@ const PREVIEW_LANG_OPTIONS: Array<{
     id: 'my',
     label: 'မြန်မာ',
     shortLabel: 'MY',
-    onlineSuffix: 'အွန်လိုင်းမှာယူရန်',
+    onlineSuffix: 'မီနူးကြည့်ပြီး အွန်လိုင်းမှတိုက်ရိုက်မှာယူနိုင်ပါသည်',
     onlineAction: 'မီနူးကြည့်ပြီး အွန်လိုင်းမှ တိုက်ရိုက်မှာယူနိုင်ပါသည် — App ဒေါင်းစရာမလိုပါ။',
   },
   {
     id: 'en',
     label: 'English',
     shortLabel: 'EN',
-    onlineSuffix: 'Online Order',
+    onlineSuffix: 'Browse menu & order online',
     onlineAction: 'Browse the menu and place your online order now — no app download required.',
   },
   {
     id: 'th',
     label: 'ไทย',
     shortLabel: 'TH',
-    onlineSuffix: 'สั่งออนไลน์',
+    onlineSuffix: 'ดูเมนูและสั่งอาหารออนไลน์ได้ทันที',
     onlineAction: 'ดูเมนูและสั่งอาหารออนไลน์ได้ทันที — ไม่ต้องดาวน์โหลดแอป',
   },
 ];
@@ -482,13 +482,11 @@ export function OwnerOrderLinksPanel({
   ) {
     const selected = getPreviewLangOption(lang);
     const metaParts = [restaurant.cuisine, restaurant.city].filter(Boolean).join(' · ');
-    const previewDesc = restaurant.tagline
-      ? metaParts
-        ? `${restaurant.tagline} (${metaParts}) — ${selected.onlineAction}`
-        : `${restaurant.tagline} — ${selected.onlineAction}`
-      : metaParts
-        ? `${metaParts} — ${selected.onlineAction}`
-        : selected.onlineAction;
+    const previewDesc = metaParts
+      ? restaurant.tagline
+        ? `${metaParts} — ${restaurant.tagline}`
+        : metaParts
+      : restaurant.tagline || selected.onlineAction;
     const hostLabel =
       typeof window !== 'undefined' && window.location.host
         ? window.location.host

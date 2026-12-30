@@ -62,7 +62,7 @@ const PREVIEW_COPY: Record<
 > = {
   en: {
     ogLocale: 'en_US',
-    onlineSuffix: 'Online Order',
+    onlineSuffix: 'Browse menu & order online',
     tableSuffix: (table) => `Table ${table} Menu`,
     menuSuffix: 'Digital Menu',
     onlineAction: 'Browse the menu and place your online order now — no app download required.',
@@ -73,7 +73,7 @@ const PREVIEW_COPY: Record<
   },
   my: {
     ogLocale: 'my_MM',
-    onlineSuffix: 'အွန်လိုင်းမှာယူရန်',
+    onlineSuffix: 'မီနူးကြည့်ပြီး အွန်လိုင်းမှတိုက်ရိုက်မှာယူနိုင်ပါသည်',
     tableSuffix: (table) => `စားပွဲ ${table} မီနူး`,
     menuSuffix: 'ဒစ်ဂျစ်တယ်မီနူး',
     onlineAction: 'မီနူးကြည့်ပြီး အွန်လိုင်းမှ တိုက်ရိုက်မှာယူနိုင်ပါသည် — App ဒေါင်းစရာမလိုပါ။',
@@ -83,7 +83,7 @@ const PREVIEW_COPY: Record<
   },
   th: {
     ogLocale: 'th_TH',
-    onlineSuffix: 'สั่งออนไลน์',
+    onlineSuffix: 'ดูเมนูและสั่งอาหารออนไลน์ได้ทันที',
     tableSuffix: (table) => `เมนูโต๊ะ ${table}`,
     menuSuffix: 'เมนูดิจิทัล',
     onlineAction: 'ดูเมนูและสั่งอาหารออนไลน์ได้ทันที — ไม่ต้องดาวน์โหลดแอป',
@@ -384,22 +384,20 @@ export default async function handler(req: PreviewRequest, res: PreviewResponse)
         : safeTable
           ? copy.tableSuffix(safeTable)
           : copy.menuSuffix;
-      title = clampText(`${shop.name} — ${suffix}`, 140);
+      title = clampText(`${shop.name} — ${suffix}`, 180);
 
       const metaParts = [shop.cuisine, shop.city].filter(Boolean).join(' · ');
-      const actionLine = validOnlineId ? copy.onlineAction : copy.menuAction;
+      const fallbackDesc = validOnlineId ? copy.onlineAction : copy.menuAction;
 
-      const rawDesc = shop.tagline
-        ? metaParts
-          ? `${shop.tagline} (${metaParts}) — ${actionLine}`
-          : `${shop.tagline} — ${actionLine}`
-        : metaParts
-          ? `${metaParts} — ${actionLine}`
-          : actionLine;
+      const rawDesc = metaParts
+        ? shop.tagline
+          ? `${metaParts} — ${shop.tagline}`
+          : metaParts
+        : shop.tagline || fallbackDesc;
 
       description = clampText(rawDesc, 320);
       image = resolvePreviewImage(shop.coverImage, origin);
-      imageAlt = clampText(`${shop.name} — ${suffix}`, 160);
+      imageAlt = clampText(`${shop.name} — ${suffix}`, 180);
     }
   }
 
